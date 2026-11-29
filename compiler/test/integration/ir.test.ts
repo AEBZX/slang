@@ -8,11 +8,11 @@ describe('ir 管线集成', () => {
         const block0 = tool.code.get(0)
         //函数引用注册:块 id 经 value 形态源写入符号槽
         expect(block0.some((i: any) => i instanceof MOV && i.right.type === 'value')).toBe(true)
-        //bootstrap:JMP reg 形态直接指向 main 的体块
+        //bootstrap:JMP 槽间接(entry 槽内容 = main 体块号)
         const bootstrap = block0.find((i: any) => i.constructor.name === 'JMP')
         expect(bootstrap).toBeDefined()
-        expect(bootstrap.target.type).toBe('reg')
-        expect(tool.entry_id).toBe(bootstrap.target.data)
+        expect(bootstrap.target.type).toBe('value')
+        expect(bootstrap.target.data).toBe(tool.entry_id)
     })
 
     it('lambda 体在独立块中', () => {

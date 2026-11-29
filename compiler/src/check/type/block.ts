@@ -13,7 +13,7 @@ import {
 } from '../../utils'
 import {add_ref, instance_field, slang_check_visitor, symbol_iden, type_view} from '../tool'
 const Type_File:slang_check_visitor=(ast:File,scope,call)=>{
-    scope=scope.enter()
+    scope=scope.enter(false,true)
     for(const link of ast.links)
         scope.set(link.as,type_view(scope.get(link.module.join('.'))))
     symbol_iden(ast.children,scope)
@@ -23,7 +23,7 @@ const Type_File:slang_check_visitor=(ast:File,scope,call)=>{
 }
 const Type_Module:slang_check_visitor=(ast:Module,scope,call)=>{
     ast.type=new BlockType(ast.global_local,ast.children.filter(i=>!i.modifiers._private))
-    scope=scope.enter()
+    scope=scope.enter(false,true)
     scope.set('up',new BlockType(scope.global.path.split('.'),ast.children))
     symbol_iden(ast.children,scope)
     for(const item of ast.children)
@@ -31,14 +31,14 @@ const Type_Module:slang_check_visitor=(ast:Module,scope,call)=>{
     scope=scope.leave()
 }
 const Type_Value:slang_check_visitor=(ast:Value,scope,call)=>{
-    scope=scope.enter()
+    scope=scope.enter(false,true)
     for(const item of ast.children)
         call(item,3,scope)
     scope=scope.leave()
 }
 const Type_Class_Interface:slang_check_visitor=(ast:Class|Interface,scope,call)=>{
     ast.type=new BlockType(ast.global_local,ast.children.filter(i=>!i.modifiers._private))
-    scope=scope.enter()
+    scope=scope.enter(false,true)
     scope.set('up',new BlockType(ast.global_local,ast.children.filter(i=>!i.modifiers.unstatic)))
     scope.set('this',new ReferenceType(new ClassType(ast.global_local,instance_field(ast.children,true))))
     if(ast.implement!=null){
@@ -52,7 +52,7 @@ const Type_Class_Interface:slang_check_visitor=(ast:Class|Interface,scope,call)=
 }
 const Type_Function:slang_check_visitor=(ast:Function,scope,call)=>{
     ast.type=new LambdaType(ast.generic,ast.params,ast.return_type,true,ast.name)
-    scope=scope.enter()
+    scope=scope.enter(true)
     for(const [name,type] of ast.generic)
         scope.set_generic(name,type)
     for(const [name,type] of ast.params)

@@ -51,7 +51,7 @@ export class HPreDecrementExpr extends HFixExpr{
     }
 }
 export class HArgumentsExpr extends HFixExpr{
-    constructor(public target:HExpr,public args:HExpr[]) {
+    constructor(public target:HExpr,public args:HExpr[],public void_ret:boolean=false) {
         super()
     }
 }

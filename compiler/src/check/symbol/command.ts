@@ -1,4 +1,4 @@
-import {slang_check_visitor} from '../tool'
+import {Scope, slang_check_visitor} from '../tool'
 import {
     Assign,
     Await, Delete,
@@ -16,8 +16,12 @@ const Symbol_Assign:slang_check_visitor=(ast:Assign,scope,call)=>{
     call(ast.value,2,scope)
 }
 const Symbol_VarDecl:slang_check_visitor=(ast:VarDecl,scope,call)=>{
-    if(scope.get(ast.name))
-        scope.thr('变量重复定义',ast)
+    let s:Scope|null=scope
+    while(s){
+        if(s.symbol.get(ast.name)){scope.thr('变量重复定义',ast);break}
+        if(s.func)break
+        s=s.parent
+    }
     scope.set(ast.name,ast.t)
     call(ast.t,2,scope)
     call(ast.value,2,scope)

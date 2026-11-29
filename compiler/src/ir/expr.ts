@@ -59,6 +59,10 @@ const G_HLambdaExpr:slang_ir_factory=(data:HLambdaExpr,tool,call)=>{
     tool.replace(id)
     tool.push(new ALLOC(IRArgs.reg(data.offset),IRArgs.reg(data.offset_max+data.catch_list.length)))
     const temp=tool.temp[0]
+    const catch_map=new Map<number,number>()
+    for(const [index,id] of data.catch_list.entries())
+        catch_map.set(id, data.offset_max + index)
+    tool.catches=catch_map
     //俘获捕获的内存
     for(const [index,id] of data.catch_list.entries()){
         tool.push(new BINARY('add',IRArgs.reg(temp),IRArgs.value(data.offset),IRArgs.reg(data.offset_max+index)))
@@ -133,8 +137,9 @@ const G_Arguments:slang_ir_factory=(data:HArgumentsExpr,tool,call)=>{
     const target=IRArgs.reg(tool.temp[0])
     expr_set(target,data.target,tool,call)
     tool.push(new CALL(to_v(target),IRArgs.reg(1)))
-    //pop返回值出来
-    tool.push(new POP(set_arg))
+    //非 void:POP 返回值;void 被调方不推返回值,直接 POP 帧链
+    if(!data.void_ret)
+        tool.push(new POP(set_arg))
     //恢复alloc
     tool.push(new POP(IRArgs.reg(tool.offset.get(tool.block_id))))
 }

@@ -58,7 +58,7 @@ export class HScope extends PeepholeScope{
     }
     alloc_get(name:string){
         if(this.symbol_get(name))return this.alloc_offset
-        return this.parent.alloc_get(name)
+        return this.parent?.alloc_get(name)??this.alloc_offset
     }
     id():number{
         if(!this.func)return this.parent.id()

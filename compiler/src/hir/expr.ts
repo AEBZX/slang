@@ -10,7 +10,7 @@ import {
     HPostIncrementExpr, HPreDecrementExpr, HPreIncrementExpr,
     HReferenceExpr, HTernaryExpr, IdentifierExpr, IncrementPostfix, IncrementPrefix, IndexPostfix,
     LambdaExpression, MemberPostfix, NewPrefix, NotPrefix,
-    NumberLiteral, ReferencePrefix, TernaryExpression
+    NumberLiteral, ReferencePrefix, TernaryExpression, VoidType
 } from '../utils'
 
 const H_Number:slang_hir_visitor=(node:NumberLiteral,scope,call)=>{
@@ -91,7 +91,8 @@ const H_Member:slang_hir_visitor=(node:MemberPostfix,scope,call)=>{
         scope.symbol_get(global_name),chain.offset,chain.catch_,chain.alloc_offset),global_name,chain.chain.slice(end_index))
 }
 const H_Arguments:slang_hir_visitor=(node:ArgumentsPostfix,scope,call)=>{
-    return new HArgumentsExpr(call(node.expr,scope),node.args.map(i=>call(i,scope)))
+    const void_ret=node.type instanceof VoidType
+    return new HArgumentsExpr(call(node.expr,scope),node.args.map(i=>call(i,scope)),void_ret)
 }
 const H_PreInc:slang_hir_visitor=(node:IncrementPrefix,scope,call)=>{
     return new HPreIncrementExpr(call(node.expr,scope))

@@ -372,8 +372,8 @@ BINARY 子号：`add 0 / sub 1 / mul 2 / div 3 / mod 4 / shl 5 / shr 6 / and 7 /
 ## 9.5 Calling convention [isa.call]
 
 - **[isa.call]/1** 帧模型：每个函数帧为一条 `ALLOC` 分配的堆块（帧块）；帧块句柄保存于该函数的帧 offset 槽，帧内变量与参数以块内偏移指称，绝对槽址 = 句柄内容 + 偏移。
-- **[isa.call]/2** 调用方序列：`PUSH value(自身帧 offset)`（保存帧链）→ 逐实参求值并 `PUSH value(实参)` → `CALL(value(目标槽), frame=1)` → `POP dst`（接收返回值）→ `POP`（恢复帧 offset）。目标槽内容为被调函数的块号，运行期求得（函数引用注册见 [isa.call]/4）。
-- **[isa.call]/3** 被调方序列：`ALLOC 帧, size` 开帧 → 体执行 → 返回值 `PUSH value(结果)` → `RET(frame=1)`。实参与形参的对应及形参槽偏移由编译器布局，VM 仅按值栈 LIFO 配对 PUSH/POP。
+- **[isa.call]/2** 调用方序列：`PUSH value(自身帧 offset)`（保存帧链）→ 逐实参求值并 `PUSH value(实参)` → `CALL(value(目标槽), frame=1)` → 非 void 调用 `POP dst`（接收返回值）→ `POP`（恢复帧 offset）。目标槽内容为被调函数的块号，运行期求得（函数引用注册见 [isa.call]/4）。
+- **[isa.call]/3** 被调方序列：`ALLOC 帧, size` 开帧 → 体执行 → 非 void 以 `PUSH value(结果)` 交付返回值（显式 `return`；缺失为 [ub.ret]），void 不推任何返回值 → `RET(frame=1)`。实参与形参的对应及形参槽偏移由编译器布局；CALL/RET 以栈标记界定本次调用的栈段，实参与被调方临时随 `RET` 一并出栈。
 - **[isa.call]/4** 函数引用注册：块 0 为注册区，对每个函数以 value 形态间接写将「符号槽 ← 该函数的块号」；入口块号以 bootstrap `JMP(reg(入口块), frame=0)` 固定于注册区末尾。
 - **[isa.call]/5** `unstatic` 函数经接收者调用时，接收者占据实参首位（[runtime.call]/5）。
 

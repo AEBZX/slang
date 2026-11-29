@@ -10,8 +10,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
 endif()
-
-#默认连测试一起构建;分发时 -DSLANG_BUILD_TESTS=OFF 就只产出 vm.exe(也不会去拉 Catch2)
 option(SLANG_BUILD_TESTS "构建测试(vm_test)" ON)
 
 set(SLANG_VM_SOURCES lib/utils.cpp
@@ -50,10 +48,7 @@ function(slang_check_single_exe target)
     endif()
 endfunction()
 
-add_executable(vm main.cpp ${SLANG_VM_SOURCES}
-        lib/decode.cpp
-        lib/ins/data.cpp
-        lib/ins/instruction.h)
+add_executable(vm main.cpp ${SLANG_VM_SOURCES})
 if(WIN32)
     target_link_libraries(vm PRIVATE ws2_32)
 endif()

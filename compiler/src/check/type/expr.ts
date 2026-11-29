@@ -1,4 +1,5 @@
 import {
+    Scope,
     type_view,
     param_best,
     param_check,
@@ -47,8 +48,15 @@ const Type_Null:slang_check_visitor=(ast:NullLiteral,scope,call)=>{
     ast.type=new VoidType()
 }
 const Type_Identifier:slang_check_visitor=(ast:IdentifierExpr,scope,call)=>{
-    if(!(scope.block_parent.get(ast.name)||scope.global.get(ast.name)||scope.symbol.get(ast.name)))
-        ast.catch_=true
+    let s:Scope|null=scope
+    let crossed=false
+    let found=false
+    while(s){
+        if(s.symbol.get(ast.name)){found=!crossed||s.block;break}
+        if(s.func)crossed=true
+        s=s.parent
+    }
+    if(!found)ast.catch_=true
     ast.type=new ReferenceType(scope.get(ast.name),'identifier')
 }
 const Type_Array:slang_check_visitor=(ast:ArrayExpression,scope,call)=>{
@@ -65,7 +73,8 @@ const Type_Lambda:slang_check_visitor=(ast:LambdaExpression,scope,call)=>{
         call(generic,3,scope)
     for(const param of ast.params.values())
         call(param,3,scope)
-    scope=scope.enter()
+    //func=true:lambda 是函数边界,捕获判定以它为界
+    scope=scope.enter(true)
     for(const [name,type] of ast.generic)
         scope.set_generic(name,type)
     for(const [name,type] of ast.params)

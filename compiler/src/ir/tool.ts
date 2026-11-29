@@ -74,8 +74,7 @@ export class IRTool extends PeepholeScope{
     set_arg:IRArgs
     entry_id:number
     params:number[]
-    //捕获的偏移量
-    catches:Map<number,number>
+    catches:Map<number,number>=new Map()
     //临时变量槽
     temp:number[]
     replace(id:number){
