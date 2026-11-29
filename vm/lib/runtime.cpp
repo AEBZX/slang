@@ -1,121 +1,74 @@
-#include <algorithm>
-
 #include "../main.h"
-static constexpr size_t gc_task_limit=4096;
-runtime::Manage::Manage(const std::unordered_map<int,std::vector<instruction_task>>& commands,const int max_id){
-    _stop = false;
-    data::reserve(max_id);
-    for (auto& [id,command] : commands)
-        this->code[id]=command;
-}
-runtime::Manage::~Manage() = default;
-std::vector<std::vector<runtime::instruction_task>>* runtime::Manage::get(const int id)
+
+runtime::VMemoryPage::VMemoryPage(int use_num)
 {
-    return &code[id];
+    page_use = true;
+    for (int i = 0; i < use_num; i++)
+        _use[i] = true;
+    for (int i = 0; i < SLANG_PAGE_SIZE; i++)
+        _lock[i] = false;
+    for (auto& i : data)
+        i.null = true;
 }
-void runtime::Manage::delete_reg(const int id)
+
+runtime::VMemoryPage::~VMemoryPage() = default;
+
+void runtime::VMemoryPage::free()
 {
-    reg.erase(id);
+    page_use = false;
+    for (auto& i : data)
+        i.null = true;
 }
-void runtime::Manage::stop()
+
+void runtime::VMemoryPage::free(uint8_t index)
 {
-    _stop=true;
+    _use[index] = false;
 }
-void runtime::Manage::malloc(const int _id , const int frame, const Runtime* extends)
+
+bool runtime::VMemoryPage::use()
 {
-    const int runtime_id=this->runtime_max++;
-    runtime[runtime_id].father=this;
-    if (extends!=nullptr)
-    {
-        runtime[runtime_id].param=extends->param;
-        runtime[runtime_id].stack=extends->stack;
-        runtime[runtime_id].out=extends->out;
-    }
-    runtime[runtime_id].frame={.block = _id,.frame = frame};
-    runtime[runtime_id].start();
+    return page_use;
 }
-void runtime::Manage::start()
+
+bool runtime::VMemoryPage::use(uint8_t index)
 {
-    malloc(0,0,nullptr);
-    data::scheduler().spawn([&]()
-    {
-        while (true)
-        {
-            if (_stop)break;
-            std::vector<instruction_task> tasks;
-            {
-                std::lock_guard lk(this->queue_mtx);
-                tasks = this->run_queue;
-            }
-            int ok_num=0;
-            //遍历找到可执行的任务扔给协程执行
-            for (auto& task : tasks)
-            {
-                if (task.ok)
-                {
-                    ok_num++;
-                    continue;
-                }
-                if (!task.cond(task.runtime,task.param1,task.param2,task.param3))continue;
-                data::scheduler().spawn([&]()
-                {
-                    task.ins(task.runtime,task.param1,task.param2,task.param3);
-                    task.ok=true;
-                });
-                {
-                    std::lock_guard w(wait_mtx);
-                    _continue = true;
-                }
-            }
-            if (ok_num>=gc_task_limit)gc();
-            cv.notify_all();
-            std::unique_lock idle(wait_mtx);
-            cv.wait_for(idle, std::chrono::milliseconds(2),[this] { return _stop || _continue; });
-            _continue = false;
-        }
-    });
+    return _use[index];
 }
-runtime::Runtime::Runtime()
+
+bool runtime::VMemoryPage::lock(uint8_t index)
 {
+    if (is_lock(index))return false;
+    _lock[index] = true;
+    return true;
 }
-runtime::Runtime::~Runtime()
+
+bool runtime::VMemoryPage::is_lock(uint8_t index)
 {
+    return _lock[index];
 }
-void runtime::Runtime::start()
+
+void runtime::VMemoryPage::unlock(uint8_t index)
 {
-    data::scheduler().spawn([&]()
-    {
-        while (true)
-        {
-            if (father->_stop)break;
-            std::vector<std::vector<instruction_task>>* ins = father->get(frame.block);
-            std::vector<instruction_task> last={};
-            for (auto& task :*ins)
-            {
-                for (auto& command : task)
-                {
-                    if (!last.empty())
-                    {
-                        command.cond = [&](Runtime* runtime, int param1, int param2, int param3)->bool
-                        {
-                            for (const auto& last_command : last)
-                            {
-                                if (!last_command.ok)
-                                    return false;
-                            }
-                            return command.cond(runtime,param1,param2,param3);
-                        };
-                    }
-                    data::scheduler().spawn([&]()
-                    {
-                        command.lock(command.runtime,command.param1,command.param2,command.param3);
-                        command.ins(command.runtime,command.param1,command.param2,command.param3);
-                        command.free(command.runtime,command.param1,command.param2,command.param3);
-                        command.ok=true;
-                    });
-                }
-                last=task;
-            }
-        }
-    });
+    _lock[index] = false;
+}
+
+data::reg& runtime::VMemoryPage::operator[](uint8_t index)
+{
+    return data[index];
+}
+
+runtime::VMemory::VMemory()=default;
+runtime::VMemory::~VMemory()=default;
+data::reg& runtime::VMemory::operator[](uint32_t index)
+{
+    uint32_t page_index=index/SLANG_PAGE_SIZE;
+    uint32_t data_index=index%SLANG_PAGE_SIZE;
+    if (!pages[page_index].use(data_index))malloc(page_index);
+    return pages[page_index][data_index];
+}
+unsigned long long runtime::VMemory::malloc(uint32_t size)
+{
+    //分配的页数
+    uint32_t page_num=size/SLANG_PAGE_SIZE;
+    if (size%SLANG_PAGE_SIZE)page_num++;
 }

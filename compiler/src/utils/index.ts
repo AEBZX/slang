@@ -15,7 +15,7 @@ export {Parser}
 export * from './model/ast'
 export * from './lib/lexer'
 export function convert(s: string): string | string[][] {
-    const max = '2147483647'
+    const int_max = '4294967296'
     const strip = (x: string) => x.replace(/^0+(?=\d)/, "")
     const cmp = (a: string, b: string) => {
         a = strip(a); b = strip(b)
@@ -39,17 +39,22 @@ export function convert(s: string): string | string[][] {
         let q = '', rem = ''
         for (const c of a) {
             rem = strip(rem + c)
+            if (rem === '') continue
             let d = 0
             while (cmp(rem, b) >= 0) { rem = sub(rem, b); d++ }
             q += d
         }
-        q = strip(q)
+        q = strip(q) === '' ? '0' : strip(q)
         return [q, rem]
     }
-    const n = strip(s)
-    if (cmp(n, max) < 0) return n
-    const [intPart, intRem] = divmod(n, max)
-    const decPart = strip(s.replace(/0+$/, ''))
-    const [decQuot, decRem] = divmod(decPart, max)
-    return [[intPart, intRem], [decQuot, decRem]]
+    //按小数点拆分整数部分与小数部分
+    const dot = s.indexOf('.')
+    const int_raw = dot == -1 ? s : s.slice(0, dot)
+    const frac_raw = dot == -1 ? '' : s.slice(dot + 1).replace(/0+$/, '')
+    const int_num = strip(int_raw) === '' ? '0' : int_raw
+    //整数部分 < 2^32:整值直接表示(含小数)
+    if (cmp(int_num, int_max) < 0) return s
+    const [intQuot, intRem] = divmod(int_num, int_max)
+    const [fracQuot, fracRem] = divmod(frac_raw === '' ? '0' : frac_raw, int_max)
+    return [[intQuot, intRem], [fracQuot, fracRem]]
 }

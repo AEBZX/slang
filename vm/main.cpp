@@ -1,5 +1,7 @@
 #include "main.h"
-static std::string acp_to_utf8(const char* s) {
+
+static std::string acp_to_utf8(const char* s)
+{
     if (!s) return {};
     const int wlen = MultiByteToWideChar(CP_ACP, 0, s, -1, nullptr, 0);
     std::wstring w(wlen, L'\0');
@@ -10,15 +12,16 @@ static std::string acp_to_utf8(const char* s) {
     if (!u8.empty() && u8.back() == '\0') u8.pop_back();
     return u8;
 }
+
 int main(const int argc, char** argv)
 {
     std::vector<std::string> args;
-    for (int i=0;i<argc;i++)
+    for (int i = 0; i < argc; i++)
         args.push_back(acp_to_utf8(argv[i]));
     util::init(args);
-    if (args.size()<2)
+    if (args.size() < 2)
     {
-        std::cout<<"不能执行滚木";
+        std::cout << "不能执行滚木";
         return 0;
     }
     return 0;

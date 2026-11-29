@@ -6,46 +6,57 @@ void data::SpinLock::lock() noexcept
         while (f.test(std::memory_order_relaxed))
             SLANG_SCHED_PAUSE();
 }
+
 void data::SpinLock::unlock() noexcept
 {
     f.clear(std::memory_order_release);
 }
+
 void data::WorkQueue::push_back(Task t)
 {
-    SpinGuard g(lk); d.push_back(t);
+    SpinGuard g(lk);
+    d.push_back(t);
 }
+
 bool data::WorkQueue::pop_back(Task& out)
 {
     SpinGuard g(lk);
     if (d.empty())
         return false;
-    out = d.back(); d.pop_back();
+    out = d.back();
+    d.pop_back();
     return true;
 }
+
 bool data::WorkQueue::steal(Task& out)
 {
     SpinGuard g(lk);
     if (d.empty())
         return false;
-    out = d.front(); d.pop_front();
+    out = d.front();
+    d.pop_front();
     return true;
 }
+
 size_t data::WorkQueue::size()
 {
     SpinGuard g(lk);
     return d.size();
 }
+
 bool data::WorkQueue::empty()
 {
     SpinGuard g(lk);
     return d.empty();
 }
+
 bool data::Scheduler::has_any_work() const
 {
     for (auto& q : qs)
         if (!q->empty()) return true;
     return false;
 }
+
 size_t data::Scheduler::pick_queue() const
 {
     if (n <= 1) return 0;
@@ -53,6 +64,7 @@ size_t data::Scheduler::pick_queue() const
     size_t a = r % n, b = (r >> 13) % n;
     return qs[a]->size() <= qs[b]->size() ? a : b;
 }
+
 bool data::Scheduler::steal_any(const size_t idx, Task& out) const
 {
     if (n <= 1)
@@ -68,18 +80,23 @@ bool data::Scheduler::steal_any(const size_t idx, Task& out) const
     }
     return false;
 }
+
 bool data::Scheduler::take_any(const size_t idx, Task& out) const
 {
     if (qs[idx]->pop_back(out))
         return true;
     return steal_any(idx, out);
 }
-void data::Scheduler::wake() {
-    if (sleepers.load(std::memory_order_acquire) > 0) {
+
+void data::Scheduler::wake()
+{
+    if (sleepers.load(std::memory_order_acquire) > 0)
+    {
         std::lock_guard<std::mutex> g(mtx);
         cv.notify_one();
     }
 }
+
 void data::Scheduler::run(const Task t)
 {
     if (!t)
@@ -88,7 +105,9 @@ void data::Scheduler::run(const Task t)
     if (t.done())
         t.destroy();
 }
+
 static thread_local data::Task* g_yield_slot = nullptr;
+
 void data::Scheduler::run_one(const size_t idx, const Task t)
 {
     Task yielded = nullptr;
@@ -101,14 +120,19 @@ void data::Scheduler::run_one(const size_t idx, const Task t)
     qs[idx]->push_back(yielded);
     wake();
 }
-void data::Scheduler::worker_loop(const size_t idx) {
+
+void data::Scheduler::worker_loop(const size_t idx)
+{
     g_current_worker = static_cast<int>(idx);
     int spins = 0;
-    while (running.load(std::memory_order_relaxed)) {
+    while (running.load(std::memory_order_relaxed))
+    {
         Task t = nullptr;
         if (take_any(idx, t))
         {
-            spins = 0; run_one(idx, t); continue;
+            spins = 0;
+            run_one(idx, t);
+            continue;
         }
         if (spins < SPIN_LIMIT)
         {
@@ -126,7 +150,9 @@ void data::Scheduler::worker_loop(const size_t idx) {
         spins = 0;
     }
 }
-data::Scheduler::Scheduler(size_t workers) {
+
+data::Scheduler::Scheduler(size_t workers)
+{
     if (workers == 0)
     {
         workers = std::thread::hardware_concurrency();
@@ -144,24 +170,30 @@ data::Scheduler::Scheduler(size_t workers) {
             worker_loop(i);
         });
 }
+
 data::Scheduler::~Scheduler()
 {
     shutdown();
 }
+
 void data::Scheduler::post(Task t)
 {
     qs[pick_queue()]->push_back(t);
     wake();
 }
+
 void data::Scheduler::submit(Coro c)
 {
     post(c.handle());
 }
+
 data::YieldAwaiter data::Scheduler::yield() noexcept
 {
-    return YieldAwaiter{ this };
+    return YieldAwaiter{this};
 }
-void data::Scheduler::yield_self(Task t) {
+
+void data::Scheduler::yield_self(Task t)
+{
     //在 worker 里:交给 run_one 在 resume 返回后入队,避免被别的 worker 提前偷走
     if (g_yield_slot != nullptr)
     {
@@ -174,6 +206,7 @@ void data::Scheduler::yield_self(Task t) {
     else post(t);
     wake();
 }
+
 void data::Scheduler::shutdown()
 {
     {

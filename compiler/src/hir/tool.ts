@@ -13,7 +13,7 @@ import {
 } from '../utils'
 export type slang_hir_visitor =(node:ASTTree, scope:HScope, call:(node:ASTTree,s?:HScope)=>HIRTree)=>HIRTree
 export class HScope extends PeepholeScope{
-    public index:number=1
+    public index:number=0
     public link:Map<string,string>=new Map()
     public symbol:Map<string,number>=new Map()
     public unstatic_mark:number[]=[]

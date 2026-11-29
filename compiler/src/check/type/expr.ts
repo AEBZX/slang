@@ -92,9 +92,8 @@ const Type_Inc_Dec:slang_check_visitor=(ast:IncrementPostfix|DecrementPostfix,sc
     if(fast_operation(scope,ast,ast instanceof IncrementPostfix?'++':'--',ast.expr.type))
         return
     ast.type=new NumberType()
-    if(ast.expr.type instanceof ReferenceType&&ast.expr.type.t instanceof NumberType)
-        return
-    if(fast_cast(scope,ast.expr,ast.expr.type,new NumberType()))
+    //内置路径:操作数必须是 number 左值(引用)——剥全部引用层后判断
+    if(ast.expr.type instanceof ReferenceType&&to_right(ast.expr.type) instanceof NumberType)
         return
     scope.thr('++/--只能应用于左值number类型,或者应用到重载',ast)
 }
@@ -128,8 +127,8 @@ const Type_Index:slang_check_visitor=(ast:IndexPostfix,scope,call)=> {
     ast.type=new VoidType()
     if (fast_operation(scope,ast,'[]',ast.expr.type,ast.index))
         return
-    if (ast.expr.type instanceof ArrayType && ast.index.type instanceof NumberType) {
-        ast.type = new ReferenceType(ast.expr.type.t, 'identifier')
+    if (to_right(ast.expr.type) instanceof ArrayType && ast.index.type instanceof NumberType) {
+        ast.type = new ReferenceType((to_right(ast.expr.type) as ArrayType).t, 'identifier')
         return
     }
     const cast_expr=fast_cast(scope,ast,ast.expr.type,new ArrayType(new VoidType()))
@@ -231,14 +230,12 @@ const Type_PreInc_Dec:slang_check_visitor=(ast:IncrementPrefix|DecrementPrefix,s
     //先看重载,prefix++直接填
     if(fast_operation(scope,ast,ast instanceof IncrementPrefix?'++':'--',ast.expr.type))
         return
-    if(ast.expr.type instanceof NumberType){
+    //内置路径:操作数必须是 number 左值(引用)——剥全部引用层后判断
+    if(ast.expr.type instanceof ReferenceType&&to_right(ast.expr.type) instanceof NumberType){
         ast.type=new NumberType()
         return
     }
-    //转换
-    if(fast_cast(scope,ast,ast.expr.type,new NumberType()))
-        return
-    scope.thr('不是number,也没前置++/--重载,还没转换',ast)
+    scope.thr('++/--只能应用于左值number类型,或者应用到重载',ast)
 }
 const Type_Not:slang_check_visitor=(ast:NotPrefix,scope,call)=>{
     call(ast.expr,3,scope)

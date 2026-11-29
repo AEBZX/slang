@@ -85,6 +85,13 @@ const D_Arguments:slang_desugar_visitor=(node:ArgumentsPostfix,call)=>{
 }
 const D_Prefix:slang_desugar_visitor=(node:PrefixExpression,call)=>{
     node.expr=call(node.expr) as Expression
+    //内置负号:脱糖为 0 - 操作数(重载负号由 oper 指称,走 de_operation)
+    if(node instanceof MinusPrefix&&node.oper==null){
+        const ret=new BinaryExpression(new NumberLiteral('0'),node.expr,'-')
+        ret.cast=node.cast
+        node.cast=null
+        return de_ref(ret.cast==null?ret:<Expression>call(de_cast(ret.cast,ret)))
+    }
     if(node.oper!=null)node=call(de_operation(node,node.expr,node.oper)) as any
     if(node instanceof NewPrefix)node=node.expr as any
     return de_ref(node.cast==null?node:<Expression>call(de_cast(node.cast,node)))

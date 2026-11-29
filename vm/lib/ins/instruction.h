@@ -2,10 +2,10 @@
 #define INSTRUCTION_H
 #include "../../main.h"
 #define _reg(A,B) int A=B;
-#define _value(A) rt->father->reg[A].value
-#define _nolock(A) !rt->father->lock[A]
-#define _lock(A) rt->father->lock[A]=true;
-#define _free(A) rt->father->lock[A]=false;
+#define _value(A) rt->father->memory[A].value
+#define _nolock(A) !rt->father->memory.is_lock(A)
+#define _lock(A) rt->father->memory.lock(A);
+#define _free(A) rt->father->memory.unlock(A);
 #define _head (runtime::Runtime* rt,const int param1,const int param2,const int param3)
 #define INSTRUCTION_NO_PARAM(A,...) void A##_ _head\
     {\
