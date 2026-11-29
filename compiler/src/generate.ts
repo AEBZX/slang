@@ -1,51 +1,52 @@
 import {
+    ALLOC,
     BINARY,
     BIT_NOT,
     CALL,
     ControlStream, ControlStreamCond,
-    CZ, DELETE, GC, IN, INT, INT_GET, INT_REGISTER, IRArgs,
+    CZ, DELETE, IN, INT, INT_GET, INT_REGISTER, IRArgs,
     IRTree,
     JMP,
     JZ,
     MOV,
     NOT, OFFSET_GET,
-    OFFSET_SET, OUT, PARAM_LOAD, PARAM_SET,
+    OFFSET_SET, OUT,
     POP,
     PUSH, REF,
     RET,
-    THREAD,
+    THREAD, THREAD_ONLY,
     TZ
 } from './utils'
 import Generate from './utils/lib/generate'
 import {OPTTool} from './optimize/tool'
+import {slang_ir_factory} from './ir/tool'
 //指令4字节,3参数12字节,共16字节
 export type slang_generate_visitor=(data:IRTree)=>Buffer
 const CommandOffset=new Map<any,number>([
     [MOV,0],
     [REF,1],
-    [JZ,2],
-    [CZ,3],
-    [TZ,4],
-    [JMP,5],
-    [CALL,6],
-    [THREAD,7],
-    [RET,8],
-    [PUSH,9],
-    [POP,10],
-    [OFFSET_SET,11],
-    [OFFSET_GET,12],
-    [PARAM_LOAD,13],
-    [PARAM_SET,14],
+    [ALLOC,2],
+    [THREAD_ONLY,3],
+    [JZ,4],
+    [CZ,5],
+    [TZ,6],
+    [JMP,7],
+    [CALL,8],
+    [THREAD,9],
+    [RET,10],
+    [PUSH,11],
+    [POP,12],
+    [OFFSET_SET,13],
+    [OFFSET_GET,14],
     [IN,15],
     [OUT,16],
-    [GC,17],
-    [DELETE,18],
-    [INT,19],
-    [INT_REGISTER,20],
-    [INT_GET,21],
-    [NOT,22],
-    [BIT_NOT,23],
-    [BINARY,24]
+    [DELETE,17],
+    [INT,18],
+    [INT_REGISTER,19],
+    [INT_GET,20],
+    [NOT,21],
+    [BIT_NOT,22],
+    [BINARY,23]
 ])
 const BinaryOffset=new Map<string,number>([
     ['add',0],
@@ -87,6 +88,8 @@ function fill(data:IRTree,v1:IRArgs=null,v2:IRArgs=null,v3:IRArgs=null){
 }
 const G_MOV:slang_generate_visitor=(data:MOV)=>fill(data,data.left,data.right)
 const G_REF:slang_generate_visitor=(data:REF)=>fill(data,data.left,data.right)
+const G_ALLOC:slang_generate_visitor=(data:ALLOC)=>fill(data,data.target,data.size)
+const G_THREAD_ONLY:slang_generate_visitor=(data:THREAD_ONLY)=>fill(data,data.ir)
 const G_JZ:slang_generate_visitor=(data:JZ)=>fill(data,data.target,data.frame,data.cond)
 const G_CZ:slang_generate_visitor=(data:CZ)=>fill(data,data.target,data.frame,data.cond)
 const G_TZ:slang_generate_visitor=(data:TZ)=>fill(data,data.target,data.frame,data.cond)
@@ -98,12 +101,9 @@ const G_PUSH:slang_generate_visitor=(data:PUSH)=>fill(data,data.target)
 const G_POP:slang_generate_visitor=(data:POP)=>fill(data)
 const G_OFFSET_SET:slang_generate_visitor=(data:OFFSET_SET)=>fill(data,data.target,data.offset,data.value)
 const G_OFFSET_GET:slang_generate_visitor=(data:OFFSET_GET)=>fill(data,data.data,data.target,data.offset)
-const G_PARAM_LOAD:slang_generate_visitor=(data:PARAM_LOAD)=>fill(data,data.data,data.param)
-const G_PARAM_SET:slang_generate_visitor=(data:PARAM_SET)=>fill(data,data.param,data.value,data.value)
 const G_IN:slang_generate_visitor=(data:IN)=>fill(data,data.oper,data.target)
 const G_OUT:slang_generate_visitor=(data:OUT)=>fill(data,data.oper,data.target)
-const G_GC:slang_generate_visitor=(data:GC)=>fill(data)
-const G_DELETE:slang_generate_visitor=(data:DELETE)=>fill(data,data.data)
+const G_DELETE:slang_generate_visitor=(data:DELETE)=>fill(data,data.data,data.offset)
 const G_INT:slang_generate_visitor=(data:INT)=>fill(data,data.data)
 const G_INT_REGISTER:slang_generate_visitor=(data:INT_REGISTER)=>fill(data,data.block)
 const G_INT_GET:slang_generate_visitor=(data:INT_GET)=>fill(data,data.left)
@@ -124,11 +124,8 @@ export default new Generate().use(new Map<any,slang_generate_visitor>([
     [POP,G_POP],
     [OFFSET_SET,G_OFFSET_SET],
     [OFFSET_GET,G_OFFSET_GET],
-    [PARAM_LOAD,G_PARAM_LOAD],
-    [PARAM_SET,G_PARAM_SET],
     [IN,G_IN],
     [OUT,G_OUT],
-    [GC,G_GC],
     [DELETE,G_DELETE],
     [INT,G_INT],
     [INT_REGISTER,G_INT_REGISTER],
@@ -143,14 +140,6 @@ export default new Generate().use(new Map<any,slang_generate_visitor>([
     let max_id=Buffer.alloc(8)
     max_id.writeBigUint64BE(BigInt(scope.index))
     head.push(max_id)
-    let pool:Buffer[]=[]
-    pool.push(Buffer.from('POOL_START','utf-8'))
-    for(const data of scope.pool){
-        let pool_data=Buffer.alloc(4)
-        pool_data.writeUint32BE(data)
-        pool.push(pool_data)
-    }
-    pool.push(Buffer.from('POOL_END','utf-8'))
     let code:Buffer[]=[]
     code.push(Buffer.from('CODE_START','utf-8'))
     for(const [number,data] of scope.code){
@@ -165,5 +154,5 @@ export default new Generate().use(new Map<any,slang_generate_visitor>([
         code.push(...code_data)
     }
     code.push(Buffer.from('CODE_END','utf-8'))
-    return Buffer.concat([...head,...pool,...code])
+    return Buffer.concat([...head,...code])
 })

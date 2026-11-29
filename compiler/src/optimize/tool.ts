@@ -22,7 +22,7 @@ export const CMPMap=new Map([
 ])
 export type slang_opt_visitor =(data:IRTree, tool:OPTTool, bid:number, index:number)=>void
 export class OPTTool extends PeepholeScope{
-    constructor(public code:Map<number,IRTree[]>,public pool:Set<number>,public index:number=0) {
+    constructor(public code:Map<number,IRTree[]>,public index:number=0) {
         super(null,null)
     }
 }

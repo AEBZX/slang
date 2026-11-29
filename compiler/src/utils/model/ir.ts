@@ -25,6 +25,17 @@ export class REF extends IRTree{
         super()
     }
 }
+//将这个id注册为每个线程一份,自身没有在从父线程找
+export class THREAD_ONLY extends IRTree{
+    constructor(public ir:IRArgs) {
+        super()
+    }
+}
+export class ALLOC extends IRTree{
+    constructor(public target:IRArgs,public size:IRArgs) {
+        super()
+    }
+}
 export class BINARY extends IRTree{
     constructor(public id:string,public result:IRArgs,public left:IRArgs,public right:IRArgs) {
         super()
@@ -68,7 +79,7 @@ export class PUSH extends IRTree{
     }
 }
 export class POP extends IRTree{
-    constructor() {
+    constructor(public target:IRArgs) {
         super()
     }
 }
@@ -92,23 +103,9 @@ export class OUT extends IRTree{
         super()
     }
 }
-export class GC extends IRTree{
-    constructor() {
-        super()
-    }
-}
 export class DELETE extends IRTree{
-    constructor(public data:IRArgs) {
-        super()
-    }
-}
-export class PARAM_SET extends IRTree{
-    constructor(public param:IRArgs,public value:IRArgs) {
-        super()
-    }
-}
-export class PARAM_LOAD extends IRTree{
-    constructor(public data:IRArgs,public param:IRArgs) {
+    //释放指针里的内存
+    constructor(public data:IRArgs,public offset:IRArgs) {
         super()
     }
 }

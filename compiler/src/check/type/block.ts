@@ -11,7 +11,7 @@ import {
     Operation,
     Cast, ReferenceType, ClassType, ArrayType
 } from '../../utils'
-import {instance_field, slang_check_visitor, symbol_iden, type_view} from '../tool'
+import {add_ref, instance_field, slang_check_visitor, symbol_iden, type_view} from '../tool'
 const Type_File:slang_check_visitor=(ast:File,scope,call)=>{
     scope=scope.enter()
     for(const link of ast.links)
@@ -56,7 +56,7 @@ const Type_Function:slang_check_visitor=(ast:Function,scope,call)=>{
     for(const [name,type] of ast.generic)
         scope.set_generic(name,type)
     for(const [name,type] of ast.params)
-        scope.set(name,type)
+        scope.set(name,add_ref(type))
     for(const type of ast.generic.values())
         call(type,3,scope)
     for(const type of ast.params.values())

@@ -18,7 +18,7 @@ set(SLANG_VM_SOURCES lib/utils.cpp
         main.h
         lib/data.cpp
         lib/runtime.cpp
-        lib/instruction.cpp
+        lib/instruction.h
         lib/decode.cpp)
 
 function(slang_static_runtime target)
@@ -51,7 +51,9 @@ function(slang_check_single_exe target)
 endfunction()
 
 add_executable(vm main.cpp ${SLANG_VM_SOURCES}
-        lib/decode.cpp)
+        lib/decode.cpp
+        lib/ins/data.cpp
+        lib/ins/instruction.h)
 if(WIN32)
     target_link_libraries(vm PRIVATE ws2_32)
 endif()

@@ -1,19 +1,19 @@
 import {
+    ALLOC,
     BINARY,
     BIT_NOT,
     CALL,
-    CZ, DELETE, GC, HExpr, HIdentifierExpr, HIndexExpr,
-    HIRTree, HReferenceExpr, IN,
+    CZ, DELETE, HExpr, HIdentifierExpr, HIndexExpr,
+    HIRTree, HReferenceExpr, IdentifierExpr, IN,
     IRArgs, IRTree,
     JMP,
     JZ,
     MOV,
     NOT, OFFSET_GET, OFFSET_SET, OUT,
-    PARAM_LOAD, PARAM_SET,
     POP,
-    PUSH,
+    PUSH, REF,
     RET,
-    THREAD,
+    THREAD, THREAD_ONLY,
     TZ
 } from '../utils'
 import {PeepholeScope} from '../utils/lib/tool'
@@ -36,6 +36,7 @@ export const BinaryDict=new Map([
 export const VMMap=new Map<string,(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>IRTree>([
     //mov 目标槽,源取槽里的值
     ['mov',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new MOV(p1,to_v(p2))],
+    ['alloc',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new ALLOC(p1,to_v(p2))],
     //二元运算 目标槽=左 op 右,两个操作数都取槽里的值
     ['add',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new BINARY('add',p1,to_v(p2),to_v(p3))],
     ['sub',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new BINARY('sub',p1,to_v(p2),to_v(p3))],
@@ -58,24 +59,23 @@ export const VMMap=new Map<string,(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>IRTree>([
     ['ret',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new RET(p1)],
     //push/pop/delete 操作的是槽本身
     ['push',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new PUSH(p1)],
-    ['pop',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new POP()],
-    ['param_load',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new PARAM_LOAD(p1,to_v(p2))],
-    ['param_set',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new PARAM_SET(to_v(p1),to_v(p2))],
+    ['pop',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new POP(p1)],
     //offset_* 目标槽用 reg,对象与键取槽里的值
     ['offset_set',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new OFFSET_SET(to_v(p1),to_v(p2),to_v(p3))],
     ['offset_get',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new OFFSET_GET(p1,to_v(p2),to_v(p3))],
-    ['delete',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new DELETE(p1)],
-    ['gc',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new GC()],
+    ['delete',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new DELETE(p1,p2)],
     ['in',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new IN(to_v(p1),to_v(p2))],
     ['out',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new OUT(to_v(p1),to_v(p2))]
 ])
 export class IRTool extends PeepholeScope{
     code:Map<number,IRTree[]>=new Map()
+    offset:Map<number,number>=new Map()
     block_id:number=0
     set_arg:IRArgs
     entry_id:number
-    const_pool:Set<number>=new Set()
     params:number[]
+    //临时变量槽
+    temp:number[]
     replace(id:number){
         this.block_id=id
     }
@@ -93,6 +93,14 @@ export class IRTool extends PeepholeScope{
     constructor(public _id:number=0) {
         super(null,null)
         this.create(0)
+        //把临时变量注册为全局唯一
+        const temp1=this.id()
+        const temp2=this.id()
+        const temp3=this.id()
+        this.code.get(0).push(new THREAD_ONLY(IRArgs.reg(temp1)))
+        this.code.get(0).push(new THREAD_ONLY(IRArgs.reg(temp2)))
+        this.code.get(0).push(new THREAD_ONLY(IRArgs.reg(temp3)))
+        this.temp=[temp1,temp2,temp3]
     }
 }
 export function expr_set(arg:IRArgs,data:HExpr,tool:IRTool,call:(data:HIRTree)=>void){
@@ -103,8 +111,13 @@ export function to_v(arg:IRArgs){
     return IRArgs.value(arg.data)
 }
 export function left_addr(set_arg:IRArgs,target:HExpr,tool:IRTool,call:(data:HIRTree)=>void){
-    if(target instanceof HIdentifierExpr)
+    if(target instanceof HIdentifierExpr){
+        if(target.offset){
+            tool.push(new BINARY('add',set_arg,IRArgs.value(tool.offset.get(tool.block_id)),IRArgs.reg(target.name)))
+            return
+        }
         tool.push(new MOV(set_arg,IRArgs.reg(target.name)))
+    }
     if(target instanceof HReferenceExpr){
         const address=IRArgs.reg(tool.id())
         expr_set(address,target.target,tool,call)

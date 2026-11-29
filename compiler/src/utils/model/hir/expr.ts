@@ -10,7 +10,7 @@ export class HNumberLiteral extends HLiteral{
 }
 export class HNullLiteral extends HLiteral{}
 export class HIdentifierExpr extends HPrimaryExpr{
-    constructor(public name:number) {
+    constructor(public name:number,public offset:boolean) {
         super()
     }
 }
@@ -20,7 +20,7 @@ export class HArrayExpr extends HPrimaryExpr{
     }
 }
 export class HLambdaExpr extends HPrimaryExpr{
-    constructor(public params:number[],public commands:HCommand) {
+    constructor(public params:number[],public commands:HCommand,public offset:number,public offset_max:number) {
         super()
     }
 }

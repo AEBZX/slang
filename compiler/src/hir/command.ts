@@ -15,7 +15,7 @@ import {slang_hir_visitor} from './tool'
 
 const H_AAssign:slang_hir_visitor=(node:AAssign,scope,call)=>{
     if(node.data instanceof IdentifierExpr&&!scope.symbol_get(node.data.name))
-        scope.symbol_set(node.data.name,scope.global_id())
+        scope.symbol_set(node.data.name,scope.id())
     return new HAssign(call(node.data),call(node.value,scope))
 }
 const H_Await:slang_hir_visitor=(node:Await,scope,call)=>{
@@ -43,7 +43,7 @@ const H_If:slang_hir_visitor=(node:IfStatement,scope,call)=>{
     return new HIfStatement(call(node.condition,scope),call(node.commands,scope),call(node.else_,scope))
 }
 const H_Try:slang_hir_visitor=(node:TryStatement,scope,call)=>{
-    const id=scope.global_id()
+    const id=scope.id()
     scope=scope.enter()
     scope.symbol_set(node.catch_.iden,id)
     const catch_=call(node.catch_.command,scope)

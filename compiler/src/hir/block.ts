@@ -30,7 +30,7 @@ const H_Variable:slang_hir_visitor=(node:Variable,scope,call)=>{
     scope=scope.enter()
     const value=call(node.value,scope)
     scope=scope.leave()
-    return new HVariable(scope.symbol_get(node.name),value,node.name=='main'||node.name=='main@0')
+    return new HVariable(scope.symbol_get(node.name),value,node.name=='main'||node.name=='main@0'&&!node.modifiers.unstatic)
 }
 export default new Map<any,slang_hir_visitor>([
     [File,H_File],

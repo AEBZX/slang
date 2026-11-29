@@ -504,3 +504,7 @@ export function fast_cast(scope:Scope,ast:Expression,data:Type,qiw:Type){
         :'cast@'+cast.id
     return true
 }
+export function add_ref(type:Type){
+    if(type instanceof ReferenceType)return type
+    return new ReferenceType(type,'identifier')
+}

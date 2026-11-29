@@ -15,12 +15,6 @@ describe('optimize: 透传行为', () => {
         expect(opt_tool.code).toBe(ir_tool.code)
     })
 
-    it('常量池原样保留', () => {
-        const {ir_tool, opt_tool} = optimize_same('app: module { main: void() { var x: number = 5; } }')
-        expect(opt_tool.pool).toBe(ir_tool.const_pool)
-        expect([...opt_tool.pool]).toContain(5)
-    })
-
     it('id 计数不变', () => {
         const {ir_tool, opt_tool} = optimize_same('app: module { main: void() { var x: number = 1; x = 2; } }')
         expect(opt_tool.index).toBe(ir_tool._id)

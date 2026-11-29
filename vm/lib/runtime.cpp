@@ -2,23 +2,13 @@
 
 #include "../main.h"
 static constexpr size_t gc_task_limit=4096;
-runtime::Manage::Manage(const std::unordered_map<int,std::vector<std::vector<instruction_task>>>& commands,const int max_id){
+runtime::Manage::Manage(const std::unordered_map<int,std::vector<instruction_task>>& commands,const int max_id){
     _stop = false;
     data::reserve(max_id);
     for (auto& [id,command] : commands)
         this->code[id]=command;
 }
-runtime::Manage::~Manage()
-{
-}
-void runtime::Manage::gc()
-{
-    std::lock_guard lk(this->queue_mtx);
-    std::erase_if(this->run_queue, [](const instruction_task& x)
-    {
-        return x.ok;
-    });
-}
+runtime::Manage::~Manage() = default;
 std::vector<std::vector<runtime::instruction_task>>* runtime::Manage::get(const int id)
 {
     return &code[id];

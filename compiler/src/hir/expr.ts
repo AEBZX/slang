@@ -20,19 +20,20 @@ const H_Array:slang_hir_visitor=(node:ArrayExpression,scope,call)=>{
     return new HArrayExpr(node.elements.map(i=>call(i)))
 }
 const H_Identifier:slang_hir_visitor=(node:IdentifierExpr,scope,call)=>{
-    return new HIdentifierExpr(scope.symbol_get(node.name))
+    return new HIdentifierExpr(scope.symbol_get(node.name),scope.symbol_func_get(node.name)!=null)
 }
 const H_Lambda:slang_hir_visitor=(node:LambdaExpression,scope,call)=>{
-    scope=scope.enter()
+    scope=scope.enter(true)
     //把label都注册进来
     register_label(scope,node.body)
-    const params=Array.from(node.params.keys()).map(i=>scope.global_id())
+    const params=Array.from(node.params.keys()).map(i=>scope.id())
     let index=0
     for(const i of node.params.keys())
         scope.symbol_set(i,params[index++])
     const body=call(node.body,scope)
+    const max_offset=scope.id()
     scope=scope.leave()
-    return new HLambdaExpr(params,body)
+    return new HLambdaExpr(params,body,scope.global_id(),max_offset)
 }
 const H_PostInc:slang_hir_visitor=(node:IncrementPostfix,scope,call)=>{
     return new HPostIncrementExpr(call(node.expr,scope))
@@ -66,7 +67,7 @@ const H_Member:slang_hir_visitor=(node:MemberPostfix,scope,call)=>{
     if(scope.link_get(chain[0])!=null)chain[0]=scope.link_get(chain[0])
     //第一个如果是block就继续,否则处理成index链
     if(scope.get_mark(scope.symbol_get(chain[0])))
-        return chain_index(new HIdentifierExpr(scope.symbol_get(chain[0])),chain[0],chain.slice(1))
+        return chain_index(new HIdentifierExpr(scope.symbol_get(chain[0]),true),chain[0],chain.slice(1))
     //不是block,那么收集尽量长的block,处理成index链
     let end_index=0
     let global_name:string=''
@@ -77,7 +78,7 @@ const H_Member:slang_hir_visitor=(node:MemberPostfix,scope,call)=>{
         else break
         end_index++
     }
-    return chain_index(new HIdentifierExpr(scope.symbol_get(global_name)),global_name,chain.slice(end_index))
+    return chain_index(new HIdentifierExpr(scope.symbol_get(global_name),false),global_name,chain.slice(end_index))
 }
 const H_Arguments:slang_hir_visitor=(node:ArgumentsPostfix,scope,call)=>{
     return new HArgumentsExpr(call(node.expr,scope),node.args.map(i=>call(i,scope)))

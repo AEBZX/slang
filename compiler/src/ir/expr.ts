@@ -1,6 +1,7 @@
 ﻿import {BinaryDict, expr_set, left_addr, slang_ir_factory, to_v} from './tool'
 import {
-    BINARY, BIT_NOT, CALL, CZ, HAddressExpr, HArgumentsExpr,
+    ALLOC,
+    BINARY, BIT_NOT, CALL, CZ, DELETE, HAddressExpr, HArgumentsExpr,
     HArrayExpr, HBinaryExpr, HBitNotExpr,
     HIdentifierExpr, HIndexExpr,
     HLambdaExpr, HNotExpr,
@@ -9,12 +10,9 @@ import {
     HTernaryExpr,
     IRArgs,
     MOV, NOT, OFFSET_GET,
-    OFFSET_SET,
-    PARAM_LOAD, PARAM_SET, POP, PUSH, REF
+    OFFSET_SET, POP, PUSH, REF, THREAD_ONLY
 } from '../utils'
-
 const G_Number:slang_ir_factory=(data:HNumberLiteral,tool,call)=>{
-    tool.const_pool.add(data.value)
     tool.push(new MOV(tool.set_arg,IRArgs.reg(data.value)))
 }
 const G_Null:slang_ir_factory=(data:HNullLiteral,tool,call)=>{
@@ -22,31 +20,45 @@ const G_Null:slang_ir_factory=(data:HNullLiteral,tool,call)=>{
     tool.push(new MOV(tool.set_arg,IRArgs.value(0)))
 }
 const G_IdentifierExpr:slang_ir_factory=(data:HIdentifierExpr,tool,call)=>{
+    if(data.offset){
+        const temp=tool.temp[0]
+        tool.push(new BINARY('add',IRArgs.reg(temp),IRArgs.reg(data.name),IRArgs.reg(tool.offset.get(tool.block_id))))
+        tool.push(new REF(tool.set_arg,IRArgs.value(temp)))
+        return
+    }
     tool.push(new MOV(tool.set_arg,IRArgs.value(data.name)))
 }
 const G_ArrayExpr:slang_ir_factory=(data:HArrayExpr,tool,call)=>{
     const set_arg=tool.set_arg
-    const value_arg=IRArgs.reg(tool.id())
+    const value_arg=IRArgs.reg(tool.temp[0])
     for(const [index,value] of data.elements.entries()){
         expr_set(value_arg,value,tool,call)
         tool.push(new OFFSET_SET(set_arg,IRArgs.reg(index),value_arg))
     }
 }
 const G_HLambdaExpr:slang_ir_factory=(data:HLambdaExpr,tool,call)=>{
+    //在初始化把alloc的指针注册成线程唯一防止多线程乱飞
+    tool.code.get(0).push(new THREAD_ONLY(IRArgs.reg(data.offset)))
     const id=tool.create()
     const now=tool.block_id
     tool.params=data.params
+    tool.offset.set(tool.block_id,data.offset)
     tool.push(new MOV(tool.set_arg,IRArgs.reg(id)))
     tool.replace(id)
-    for(const [index,param] of data.params.entries())
-        tool.push(new PARAM_LOAD(IRArgs.reg(param),IRArgs.reg(index+1)))
+    tool.push(new ALLOC(IRArgs.reg(data.offset),IRArgs.reg(data.offset_max)))
+    //把参数都pop出来
+    const temp=tool.temp[0]
+    for(const i of data.params.reverse()){
+        tool.push(new BINARY('add',IRArgs.reg(temp),IRArgs.reg(i),IRArgs.value(data.offset)))
+        tool.push(new PUSH(IRArgs.value(temp)))
+    }
     call(data.commands)
     tool.replace(now)
 }
 const G_IndexExpr:slang_ir_factory=(data:HIndexExpr,tool,call)=>{
     const set_arg=tool.set_arg
-    const offset=IRArgs.reg(tool.id())
-    const index=IRArgs.reg(tool.id())
+    const offset=IRArgs.reg(tool.temp[0])
+    const index=IRArgs.reg(tool.temp[1])
     expr_set(offset,data.target,tool,call)
     expr_set(index,data.index,tool,call)
     tool.push(new OFFSET_GET(set_arg,offset,index))
@@ -54,36 +66,36 @@ const G_IndexExpr:slang_ir_factory=(data:HIndexExpr,tool,call)=>{
 }
 const G_PostInc:slang_ir_factory=(data:HPostIncrementExpr,tool,call)=>{
     const set_arg=tool.set_arg
-    const expr=IRArgs.reg(tool.id())
+    const expr=IRArgs.reg(tool.temp[0])
     expr_set(expr,data.target,tool,call)
     tool.push(new MOV(set_arg,to_v(expr)))
-    const left_address=IRArgs.reg(tool.id())
+    const left_address=IRArgs.reg(tool.temp[1])
     left_addr(left_address,data.target,tool,call)
     tool.push(new BINARY('add',to_v(left_address),to_v(expr),IRArgs.reg(1)))
 }
 const G_PostDec:slang_ir_factory=(data:HPostDecrementExpr,tool,call)=>{
     const set_arg=tool.set_arg
-    const expr=IRArgs.reg(tool.id())
+    const expr=IRArgs.reg(tool.temp[0])
     expr_set(expr,data.target,tool,call)
     tool.push(new MOV(set_arg,to_v(expr)))
-    const left_address=IRArgs.reg(tool.id())
+    const left_address=IRArgs.reg(tool.temp[1])
     left_addr(left_address,data.target,tool,call)
     tool.push(new BINARY('sub',to_v(left_address),to_v(expr),IRArgs.reg(1)))
 }
 const G_PreInc:slang_ir_factory=(data:HPreIncrementExpr,tool,call)=>{
     const set_arg=tool.set_arg
-    const expr=IRArgs.reg(tool.id())
+    const expr=IRArgs.reg(tool.temp[0])
     expr_set(expr,data.target,tool,call)
-    const left_address=IRArgs.reg(tool.id())
+    const left_address=IRArgs.reg(tool.temp[1])
     left_addr(left_address,data.target,tool,call)
     tool.push(new BINARY('add',to_v(left_address),to_v(expr),IRArgs.reg(1)))
     tool.push(new MOV(set_arg,to_v(expr)))
 }
 const G_PreDec:slang_ir_factory=(data:HPreDecrementExpr,tool,call)=>{
     const set_arg=tool.set_arg
-    const expr=IRArgs.reg(tool.id())
+    const expr=IRArgs.reg(tool.temp[0])
     expr_set(expr,data.target,tool,call)
-    const left_address=IRArgs.reg(tool.id())
+    const left_address=IRArgs.reg(tool.temp[1])
     left_addr(left_address,data.target,tool,call)
     tool.push(new BINARY('sub',to_v(left_address),to_v(expr),IRArgs.reg(1)))
     tool.push(new MOV(set_arg,to_v(expr)))
@@ -91,29 +103,31 @@ const G_PreDec:slang_ir_factory=(data:HPreDecrementExpr,tool,call)=>{
 const G_Arguments:slang_ir_factory=(data:HArgumentsExpr,tool,call)=>{
     const set_arg=tool.set_arg
     const param=tool.params
-    const param_set_arg=IRArgs.reg(tool.id())
-    for(const [index,value] of data.args.entries()){
-        expr_set(param_set_arg,value,tool,call)
-        tool.push(new PARAM_SET(IRArgs.reg(index+1),param_set_arg))
+    const param_set_arg=tool.temp[0]
+    tool.push(new PUSH(IRArgs.value(tool.offset.get(tool.block_id))))
+    for(const value of data.args.values()){
+        expr_set(IRArgs.reg(param_set_arg),value,tool,call)
+        tool.push(new PUSH(IRArgs.value(param_set_arg)))
     }
     for(const i of param)
         tool.push(new PUSH(IRArgs.reg(i)))
-    const target=IRArgs.reg(tool.id())
+    const target=IRArgs.reg(tool.temp[0])
     expr_set(target,data.target,tool,call)
     tool.push(new CALL(to_v(target),IRArgs.reg(1)))
-    for(const i of param)
-        tool.push(new POP())
-    tool.push(new PARAM_LOAD(set_arg,IRArgs.reg(0)))
+    //pop返回值出来
+    tool.push(new POP(set_arg))
+    //恢复alloc
+    tool.push(new POP(IRArgs.reg(tool.offset.get(tool.block_id))))
 }
 const G_Not:slang_ir_factory=(data:HNotExpr,tool,call)=>{
     const set_arg=tool.set_arg
-    const expr=IRArgs.reg(tool.id())
+    const expr=IRArgs.reg(tool.temp[0])
     expr_set(expr,data.target,tool,call)
     tool.push(new NOT(set_arg,to_v(expr)))
 }
 const G_BitNot:slang_ir_factory=(data:HBitNotExpr,tool,call)=>{
     const set_arg=tool.set_arg
-    const expr=IRArgs.reg(tool.id())
+    const expr=IRArgs.reg(tool.temp[0])
     expr_set(expr,data.target,tool,call)
     tool.push(new BIT_NOT(set_arg,to_v(expr)))
 }
@@ -123,23 +137,23 @@ const G_Address:slang_ir_factory=(data:HAddressExpr,tool,call)=>{
 }
 const G_Reference:slang_ir_factory=(data:HReferenceExpr,tool,call)=>{
     const set_arg=tool.set_arg
-    const address=IRArgs.reg(tool.id())
+    const address=IRArgs.reg(tool.temp[0])
     expr_set(address,data.target,tool,call)
     tool.push(new REF(set_arg,to_v(address)))
 }
 const G_Binary:slang_ir_factory=(data:HBinaryExpr,tool,call)=>{
     const set_arg=tool.set_arg
-    const left=IRArgs.reg(tool.id())
-    const right=IRArgs.reg(tool.id())
+    const left=IRArgs.reg(tool.temp[0])
+    const right=IRArgs.reg(tool.temp[1])
     expr_set(left,data.left,tool,call)
     expr_set(right,data.right,tool,call)
     tool.push(new BINARY(BinaryDict.get(data.op),set_arg,to_v(left),to_v(right)))
 }
 const G_Ternary:slang_ir_factory=(data:HTernaryExpr,tool,call)=>{
     const set_arg=tool.set_arg
-    const cond=IRArgs.reg(tool.id())
-    const left=IRArgs.reg(tool.id())
-    const right=IRArgs.reg(tool.id())
+    const cond=IRArgs.reg(tool.temp[0])
+    const left=IRArgs.reg(tool.temp[1])
+    const right=IRArgs.reg(tool.temp[2])
     const true_block=IRArgs.reg(tool.create())
     const false_block=IRArgs.reg(tool.create())
     const now=tool.block_id

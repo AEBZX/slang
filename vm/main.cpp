@@ -1,7 +1,3 @@
-/*
- *VM实现
- *在Windows上的C++实现
- */
 #include "main.h"
 static std::string acp_to_utf8(const char* s) {
     if (!s) return {};

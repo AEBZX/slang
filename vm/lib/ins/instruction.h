@@ -1,10 +1,18 @@
-#include "../main.h"
+#ifndef INSTRUCTION_H
+#define INSTRUCTION_H
+#include "../../main.h"
 #define _reg(A,B) int A=B;
-#define _value(A,B) double A=number_of(rt->father->reg[B].bind,rt);
+#define _value(A,B) int A=rt->father->reg[B].value;
 #define _head (runtime::Runtime* rt,const int param1,const int param2,const int param3)
 #define INSTRUCTION_NO_PARAM(A,...) void A##_ _head\
     {\
         __VA_ARGS__\
+    }\
+    void A##_lock _head\
+    {\
+    }\
+    void A##_free _head\
+    {\
     }
 #define INSTRUCTION_ONE_PARAM(A,...) void A##_reg _head\
     {\
@@ -15,6 +23,15 @@
     {\
         _value(p1,param1)\
         __VA_ARGS__\
+    }\
+    void A##_lock_reg _head\
+    {\
+        rt\
+    }\
+    void A##\
+    void A##_free_reg _head\
+    {\
+        \
     }
 #define INSTRUCTION_TWO_PARAM(A,...) void A##_reg_reg _head\
     {\
@@ -96,3 +113,4 @@
         _value(p3,param3)\
         __VA_ARGS__\
     }
+#endif

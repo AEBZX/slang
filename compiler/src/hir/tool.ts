@@ -11,7 +11,6 @@ import {
     MemberPostfix,
     Module, TryStatement
 } from '../utils'
-import {Scope} from "../check/tool";
 export type slang_hir_visitor =(node:ASTTree, scope:HScope, call:(node:ASTTree,s?:HScope)=>HIRTree)=>HIRTree
 export class HScope extends PeepholeScope{
     public index:number=1
@@ -22,6 +21,7 @@ export class HScope extends PeepholeScope{
     public global:HScope
     public parent:HScope
     public path=''
+    public func=false
     constructor(parent:HScope,global:HScope,path:string='') {
         super(parent,global)
         this.path=path
@@ -50,14 +50,21 @@ export class HScope extends PeepholeScope{
     symbol_get(name:string):number{
         return this.symbol.get(name)||this?.parent?.symbol_get(name)||this?.global?.symbol_get(name)
     }
-    id(){
+    symbol_func_get(name:string):number{
+        if(this.func)return this.symbol.get(name)
+        return this.symbol.get(name)||this?.parent?.symbol_func_get(name)
+    }
+    id():number{
+        if(!this.func)return this.parent.id()
         return this.index++
     }
     global_id(){
         return this.global.id()
     }
-    enter():HScope{
-        return new HScope(this,this.global,this.path)
+    enter(is_func=false):HScope{
+        let ret=new HScope(this,this.global,this.path)
+        ret.func=is_func
+        return ret
     }
     leave():HScope{
         return this.parent

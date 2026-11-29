@@ -11,118 +11,110 @@ import {
     IRArgs,
     JMP, ListCommand,
     MOV, NOT, OFFSET_GET,
-    OFFSET_SET, PARAM_SET, RET, THREAD, TryStatement
+    OFFSET_SET, PUSH, RET, THREAD, TryStatement
 } from '../utils'
-import IR from '../utils/lib/ir'
-const G_Assign:slang_ir_factory=(data:HAssign,tool,call)=>{
-    const right_id=IRArgs.reg(tool.id())
-    expr_set(right_id,data.value,tool,call)
-    const left_address=IRArgs.reg(tool.id())
-    left_addr(left_address,data.data,tool,call)
-    tool.push(new MOV(to_v(left_address),to_v(right_id)))
+const I_Assign:slang_ir_factory=(data:HAssign,tool,call)=>{
+    const left=tool.temp[0]
+    const right=tool.temp[1]
+    left_addr(IRArgs.reg(left),data.data,tool,call)
+    expr_set(IRArgs.reg(right),data.value,tool,call)
+    tool.push(new MOV(IRArgs.value(left),IRArgs.value(right)))
 }
-const G_Label:slang_ir_factory=(data:HLabel,tool,call)=>{
+const I_Label:slang_ir_factory=(data:HLabel,tool,call)=>{
+    tool.offset.set(data.name,tool.offset.get(tool.block_id))
     tool.push(new JMP(IRArgs.reg(data.name),IRArgs.reg(0)))
     tool.create(data.name)
-    tool.replace(data.name)
+    tool.block_id=data.name
 }
-const G_Goto:slang_ir_factory=(data:HGoto,tool,call)=>{
+const I_Goto:slang_ir_factory=(data:HGoto,tool,call)=>{
     tool.push(new JMP(IRArgs.reg(data.label),IRArgs.reg(0)))
 }
-const G_VM:slang_ir_factory=(data:HVM,tool,call)=>{
-    const p1=IRArgs.value(tool.id())
-    const p2=IRArgs.value(tool.id())
-    const p3=IRArgs.value(tool.id())
-    expr_set(p1,data.param[0],tool,call)
-    expr_set(p2,data.param[1],tool,call)
-    expr_set(p3,data.param[2],tool,call)
-    tool.push(VMMap.get(data.data)(p1,p2,p3))
+const I_VM:slang_ir_factory=(data:HVM,tool,call)=>{
+    const param1=tool.temp[0]
+    const param2=tool.temp[1]
+    const param3=tool.temp[2]
+    expr_set(IRArgs.reg(param1),data.param[0],tool,call)
+    expr_set(IRArgs.reg(param2),data.param[1],tool,call)
+    expr_set(IRArgs.reg(param3),data.param[2],tool,call)
+    tool.push(VMMap.get(data.data)(IRArgs.reg(param1),IRArgs.reg(param2),IRArgs.reg(param3)))
 }
-const G_Return:slang_ir_factory=(data:HReturn,tool,call)=>{
-    //约定param[0]是ret
-    const id=IRArgs.reg(tool.id())
-    expr_set(id,data.data,tool,call)
-    tool.push(new PARAM_SET(IRArgs.reg(0),id))
+const I_Return:slang_ir_factory=(data:HReturn,tool,call)=>{
+    const temp=tool.temp[0]
+    expr_set(IRArgs.reg(temp),data.data,tool,call)
+    tool.push(new PUSH(IRArgs.value(temp)))
     tool.push(new RET(IRArgs.reg(1)))
 }
-const G_If:slang_ir_factory=(data:IfStatement,tool,call)=>{
-    const id=tool.create()
-    const _else=tool.create()
-    const cond=IRArgs.reg(tool.id())
-    const now=tool.block_id
-    expr_set(cond,data.condition,tool,call)
-    tool.push(new CZ(IRArgs.reg(id),IRArgs.reg(0),cond))
-    tool.push(new NOT(cond,to_v(cond)))
-    tool.push(new CZ(IRArgs.reg(_else),IRArgs.reg(0),cond))
-    tool.replace(id)
+const I_If:slang_ir_factory=(data:HIfStatement,tool,call)=>{
+    const block_id=tool.block_id
+    const cond=tool.temp[0]
+    const true_block=tool.create()
+    const false_block=tool.create()
+    tool.offset.set(true_block,tool.offset.get(tool.block_id))
+    tool.offset.set(false_block,tool.offset.get(tool.block_id))
+    expr_set(IRArgs.reg(cond),data.condition,tool,call)
+    tool.push(new CZ(IRArgs.reg(true_block),IRArgs.reg(0),IRArgs.reg(cond)))
+    tool.push(new NOT(IRArgs.reg(cond),IRArgs.value(cond)))
+    tool.push(new CZ(IRArgs.reg(false_block),IRArgs.reg(0),IRArgs.reg(cond)))
+    tool.block_id=true_block
     call(data.commands)
-    tool.replace(_else)
+    tool.block_id=false_block
     call(data.else_)
-    tool.replace(now)
+    tool.block_id=block_id
 }
-const G_Try:slang_ir_factory=(data:HTryStatement,tool,call)=>{
-    const try_id=IRArgs.reg(tool.id())
-    const catch_id=IRArgs.reg(tool.id())
-    const finally_id=IRArgs.reg(tool.id())
-    tool.create(try_id.data)
-    tool.create(catch_id.data)
-    tool.create(finally_id.data)
-    const now=tool.block_id
-    tool.push(new INT_REGISTER(try_id))
-    tool.push(new CALL(try_id,IRArgs.reg(0)))
-    tool.replace(try_id.data)
+const I_Await:slang_ir_factory=(data:HAwait,tool,call)=>{
+    const block_id=tool.block_id
+    const block=tool.create()
+    tool.offset.set(block,tool.offset.get(tool.block_id))
+    tool.push(new THREAD(IRArgs.reg(block),IRArgs.reg(0)))
+    tool.block_id=block
+    call(data.command)
+    tool.block_id=block_id
+}
+const I_Try:slang_ir_factory=(data:HTryStatement,tool,call)=>{
+    const block=tool.block_id
+    const try_block=tool.create()
+    const catch_block=tool.create()
+    const finally_block=tool.create()
+    tool.offset.set(try_block,tool.offset.get(tool.block_id))
+    tool.offset.set(catch_block,tool.offset.get(tool.block_id))
+    tool.offset.set(finally_block,tool.offset.get(tool.block_id))
+    tool.push(new INT_REGISTER(IRArgs.reg(catch_block)))
+    tool.push(new CALL(IRArgs.reg(try_block),IRArgs.reg(0)))
+    tool.block_id=try_block
     call(data.try_)
-    tool.push(new CALL(finally_id,IRArgs.reg(0)))
-    tool.replace(catch_id.data)
+    tool.push(new CALL(IRArgs.reg(finally_block),IRArgs.reg(0)))
+    tool.block_id=catch_block
     tool.push(new INT_GET(IRArgs.reg(data.iden)))
     call(data.catch_)
-    tool.push(new CALL(finally_id,IRArgs.reg(0)))
-    tool.replace(now)
+    tool.push(new CALL(IRArgs.reg(finally_block),IRArgs.reg(0)))
+    tool.block_id=finally_block
+    call(data.finally_)
+    tool.block_id=block
 }
-const G_Await:slang_ir_factory=(data:HAwait,tool,call)=>{
-    const now=tool.block_id
-    const id=IRArgs.reg(tool.create())
-    tool.replace(id.data)
-    call(data.command)
-    tool.replace(now)
-    tool.push(new THREAD(id,IRArgs.reg(0)))
+const I_Throw:slang_ir_factory=(data:HThrow,tool,call)=>{
+    const temp=tool.temp[0]
+    expr_set(IRArgs.reg(temp),data.data,tool,call)
+    tool.push(new INT(IRArgs.reg(temp)))
 }
-const G_ListCommand:slang_ir_factory=(data:ListCommand,tool,call)=>{
-    data.commands.forEach(call)
+const I_Delete:slang_ir_factory=(data:HDelete,tool,call)=>{
+    const temp=tool.temp[0]
+    left_addr(IRArgs.reg(temp),data.expr,tool,call)
+    tool.push(new DELETE(IRArgs.value(temp),IRArgs.value(0)))
 }
-const G_Throw:slang_ir_factory=(data:HThrow,tool,call)=>{
-    const id=IRArgs.reg(tool.id())
-    expr_set(id,data.data,tool,call)
-    tool.push(new INT(to_v(id)))
-}
-const G_Delete:slang_ir_factory=(data:HDelete,tool,call)=>{
-    if(data.expr instanceof HIdentifierExpr)
-        tool.push(new DELETE(IRArgs.reg(data.expr.name)))
-    if(data.expr instanceof HReferenceExpr){
-        const address=IRArgs.reg(tool.id())
-        expr_set(address,data.expr.target,tool,call)
-        tool.push(new DELETE(to_v(address)))
-    }
-    if(data.expr instanceof HIndexExpr){
-        const address=IRArgs.reg(tool.id())
-        const offset=IRArgs.reg(tool.id())
-        const index=IRArgs.reg(tool.id())
-        expr_set(offset,data.expr.target,tool,call)
-        expr_set(index,data.expr.index,tool,call)
-        tool.push(new OFFSET_GET(address,offset,index))
-        tool.push(new DELETE(to_v(address)))
-    }
+const I_ListCommand:slang_ir_factory=(data:HListCommand,tool,call)=>{
+    for(const command of data.commands)
+        call(command)
 }
 export default new Map<any,slang_ir_factory>([
-    [HAssign,G_Assign],
-    [HLabel,G_Label],
-    [HGoto,G_Goto],
-    [HVM,G_VM],
-    [HReturn,G_Return],
-    [HIfStatement,G_If],
-    [HTryStatement,G_Try],
-    [HAwait,G_Await],
-    [HListCommand,G_ListCommand],
-    [HThrow,G_Throw],
-    [HDelete,G_Delete]
+    [HAssign,I_Assign],
+    [HLabel,I_Label],
+    [HGoto,I_Goto],
+    [HVM,I_VM],
+    [HReturn,I_Return],
+    [HIfStatement,I_If],
+    [HAwait,I_Await],
+    [HTryStatement,I_Try],
+    [HThrow,I_Throw],
+    [HDelete,I_Delete],
+    [HListCommand,I_ListCommand],
 ])

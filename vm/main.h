@@ -288,18 +288,17 @@ namespace runtime
     {
     public:
         std::atomic<int> runtime_max=0;
-        Manage(const std::unordered_map<int,std::vector<std::vector<instruction_task>>>&,int);
+        Manage(const std::unordered_map<int,std::vector<instruction_task>>&,int);
         ~Manage();
-        void gc();
         Manage(const Manage&) = delete;
         Manage& operator=(const Manage&) = delete;
         std::unordered_map<unsigned int,data::reg> reg;
-        std::unordered_map<int,std::vector<std::vector<instruction_task>>> code;
+        std::unordered_map<int,std::vector<instruction_task>> code;
         std::unordered_map<int,bool> lock;
         std::unordered_map<int,Runtime> runtime;
         void start();
         void malloc(int,int, const Runtime*);
-        std::vector<std::vector<instruction_task>>* get(int);
+        std::vector<instruction_task>* get(int);
         void delete_reg(int);
         void stop();
         bool _continue=false;
@@ -307,9 +306,7 @@ namespace runtime
         std::condition_variable cv;
         std::mutex wait_mtx;
         std::atomic<bool> _stop{false};
-        std::atomic<int> inflight{0};
         std::mutex queue_mtx;
-        std::vector<instruction_task> run_queue;
     };
 }
 namespace sbin
