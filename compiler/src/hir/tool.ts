@@ -4,7 +4,7 @@ import {
     Block,
     Class, Command,
     Expression,
-    HCommand,
+    HCommand, HIdentifierExpr,
     HIRTree, HLabel,
     IdentifierExpr, IfStatement,
     Interface, LabelCommand, ListCommand,
@@ -18,6 +18,8 @@ export class HScope extends PeepholeScope{
     public symbol:Map<string,number>=new Map()
     public unstatic_mark:number[]=[]
     public label:Map<string,number>=new Map()
+    public alloc_offset:number
+    public catch_list:Set<number>=new Set<number>()
     public global:HScope
     public parent:HScope
     public path=''
@@ -54,6 +56,10 @@ export class HScope extends PeepholeScope{
         if(this.func)return this.symbol.get(name)
         return this.symbol.get(name)||this?.parent?.symbol_func_get(name)
     }
+    alloc_get(name:string){
+        if(this.symbol_get(name))return this.alloc_offset
+        return this.parent.alloc_get(name)
+    }
     id():number{
         if(!this.func)return this.parent.id()
         return this.index++
@@ -61,9 +67,10 @@ export class HScope extends PeepholeScope{
     global_id(){
         return this.global.id()
     }
-    enter(is_func=false):HScope{
+    enter(is_func=false,alloc:number=0):HScope{
         let ret=new HScope(this,this.global,this.path)
         ret.func=is_func
+        ret.alloc_offset=alloc
         return ret
     }
     leave():HScope{
@@ -97,11 +104,19 @@ export function register(scope:HScope,block:Block[]){
     run('',block)
 }
 //如果是a.b.c.d.(...)的形式返回这个链,否则返回null
-export function member_visit(member:Expression):string[]{
+export function member_visit(member:Expression,call:(member:ASTTree,scope:HScope)=>HIRTree,scope:HScope):
+    {chain:string[],catch_:boolean,alloc_offset:number,offset:boolean}{
     if(!(member instanceof MemberPostfix||member instanceof IdentifierExpr))return null
     if(member instanceof MemberPostfix&&!(member.expr instanceof MemberPostfix||member.expr instanceof IdentifierExpr))return null
-    if(member instanceof IdentifierExpr)return [member.name]
-    return [...member_visit(member.expr),member.name]
+    if(member instanceof IdentifierExpr)return {
+        offset:(call(member,scope) as HIdentifierExpr).offset,
+        chain:[member.name],
+        catch_:member.catch_,
+        alloc_offset:(call(member,scope) as HIdentifierExpr).alloc_offset
+    }
+    const last=member_visit(member.expr,call,scope)
+    last.chain.push(member.name)
+    return last
 }
 export function register_label(scope:HScope,command:Command){
     if(command instanceof LabelCommand)

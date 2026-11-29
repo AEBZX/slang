@@ -113,6 +113,8 @@ const G_BINARY:slang_generate_visitor=(data:BINARY)=>fill(data,data.result,data.
 export default new Generate().use(new Map<any,slang_generate_visitor>([
     [MOV,G_MOV],
     [REF,G_REF],
+    [ALLOC,G_ALLOC],
+    [THREAD_ONLY,G_THREAD_ONLY],
     [JZ,G_JZ],
     [CZ,G_CZ],
     [TZ,G_TZ],

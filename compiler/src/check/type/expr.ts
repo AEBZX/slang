@@ -47,6 +47,8 @@ const Type_Null:slang_check_visitor=(ast:NullLiteral,scope,call)=>{
     ast.type=new VoidType()
 }
 const Type_Identifier:slang_check_visitor=(ast:IdentifierExpr,scope,call)=>{
+    if(!(scope.block_parent.get(ast.name)||scope.global.get(ast.name)||scope.symbol.get(ast.name)))
+        ast.catch_=true
     ast.type=new ReferenceType(scope.get(ast.name),'identifier')
 }
 const Type_Array:slang_check_visitor=(ast:ArrayExpression,scope,call)=>{

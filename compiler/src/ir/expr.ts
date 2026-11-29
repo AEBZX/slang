@@ -26,6 +26,16 @@ const G_IdentifierExpr:slang_ir_factory=(data:HIdentifierExpr,tool,call)=>{
         tool.push(new REF(tool.set_arg,IRArgs.value(temp)))
         return
     }
+    if(data.catch_){
+        const temp=tool.temp[0]
+        //拿到捕获的指针集第一位地址
+        tool.push(new BINARY('add',IRArgs.value(temp),
+            IRArgs.reg(tool.offset.get(tool.block_id)),IRArgs.reg(tool.catches.get(data.alloc_offset))))
+        //取偏移拿到地址
+        tool.push(new BINARY('add',IRArgs.reg(temp),IRArgs.reg(temp),IRArgs.reg(data.name)))
+        tool.push(new REF(tool.set_arg,IRArgs.value(temp)))
+        return
+    }
     tool.push(new MOV(tool.set_arg,IRArgs.value(data.name)))
 }
 const G_ArrayExpr:slang_ir_factory=(data:HArrayExpr,tool,call)=>{
@@ -37,6 +47,8 @@ const G_ArrayExpr:slang_ir_factory=(data:HArrayExpr,tool,call)=>{
     }
 }
 const G_HLambdaExpr:slang_ir_factory=(data:HLambdaExpr,tool,call)=>{
+    const param=tool.params
+    const catches=tool.catches
     //在初始化把alloc的指针注册成线程唯一防止多线程乱飞
     tool.code.get(0).push(new THREAD_ONLY(IRArgs.reg(data.offset)))
     const id=tool.create()
@@ -45,15 +57,22 @@ const G_HLambdaExpr:slang_ir_factory=(data:HLambdaExpr,tool,call)=>{
     tool.offset.set(tool.block_id,data.offset)
     tool.push(new MOV(tool.set_arg,IRArgs.reg(id)))
     tool.replace(id)
-    tool.push(new ALLOC(IRArgs.reg(data.offset),IRArgs.reg(data.offset_max)))
-    //把参数都pop出来
+    tool.push(new ALLOC(IRArgs.reg(data.offset),IRArgs.reg(data.offset_max+data.catch_list.length)))
     const temp=tool.temp[0]
+    //俘获捕获的内存
+    for(const [index,id] of data.catch_list.entries()){
+        tool.push(new BINARY('add',IRArgs.reg(temp),IRArgs.value(data.offset),IRArgs.reg(data.offset_max+index)))
+        tool.push(new MOV(IRArgs.reg(temp),IRArgs.value(id)))
+    }
+    //把参数都pop出来
     for(const i of data.params.reverse()){
         tool.push(new BINARY('add',IRArgs.reg(temp),IRArgs.reg(i),IRArgs.value(data.offset)))
         tool.push(new PUSH(IRArgs.value(temp)))
     }
     call(data.commands)
     tool.replace(now)
+    tool.params=param
+    tool.catches=catches
 }
 const G_IndexExpr:slang_ir_factory=(data:HIndexExpr,tool,call)=>{
     const set_arg=tool.set_arg

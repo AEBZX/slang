@@ -74,6 +74,8 @@ export class IRTool extends PeepholeScope{
     set_arg:IRArgs
     entry_id:number
     params:number[]
+    //捕获的偏移量
+    catches:Map<number,number>
     //临时变量槽
     temp:number[]
     replace(id:number){
@@ -115,6 +117,13 @@ export function left_addr(set_arg:IRArgs,target:HExpr,tool:IRTool,call:(data:HIR
         if(target.offset){
             tool.push(new BINARY('add',set_arg,IRArgs.value(tool.offset.get(tool.block_id)),IRArgs.reg(target.name)))
             return
+        }
+        if(target.catch_){
+            const temp=tool.temp[0]
+            tool.push(new BINARY('add',IRArgs.value(temp),
+                IRArgs.reg(tool.offset.get(tool.block_id)),IRArgs.reg(tool.catches.get(target.alloc_offset))))
+            tool.push(new BINARY('add',IRArgs.reg(temp),IRArgs.reg(temp),IRArgs.reg(target.name)))
+            tool.push(new MOV(set_arg,IRArgs.value(temp)))
         }
         tool.push(new MOV(set_arg,IRArgs.reg(target.name)))
     }

@@ -3,11 +3,15 @@ import {run_to_ir} from '../helpers'
 import {JMP, MOV} from '../../src/utils'
 
 describe('ir 管线集成', () => {
-    it('block 0 含 bootstrap JMP(经 main 槽间接)', () => {
+    it('block 0 含函数引用注册与 bootstrap JMP(直指 main 块)', () => {
         const tool = run_to_ir('app: module { main: void() { } }') as any
-        const bootstrap = tool.code.get(0).find((i: any) => i.constructor.name === 'JMP')
+        const block0 = tool.code.get(0)
+        //函数引用注册:块 id 经 value 形态源写入符号槽
+        expect(block0.some((i: any) => i instanceof MOV && i.right.type === 'value')).toBe(true)
+        //bootstrap:JMP reg 形态直接指向 main 的体块
+        const bootstrap = block0.find((i: any) => i.constructor.name === 'JMP')
         expect(bootstrap).toBeDefined()
-        expect(bootstrap.target.type).toBe('value')
+        expect(bootstrap.target.type).toBe('reg')
         expect(tool.entry_id).toBe(bootstrap.target.data)
     })
 

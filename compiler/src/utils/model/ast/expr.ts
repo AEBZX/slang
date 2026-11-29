@@ -16,7 +16,7 @@ export class StringLiteral extends Literal{}
 export class BooleanLiteral extends Literal{}
 export class NullLiteral extends Literal{}
 export class IdentifierExpr extends PrimaryExpression{
-    constructor(public name:string) {
+    constructor(public name:string,public catch_:boolean=false) {
         super()
     }
 }
@@ -26,6 +26,7 @@ export class ArrayExpression extends PrimaryExpression{
     }
 }
 export class LambdaExpression extends PrimaryExpression{
+    _catch:boolean=false
     constructor(public generic:Map<string,Type>,public params:Map<string,Type>,public ret:Type,public body:Command) {
         super()
     }
@@ -49,7 +50,6 @@ export class IndexPostfix extends PostfixExpression{
 }
 export class ArgumentsPostfix extends PostfixExpression{
     public call_target:string=null
-    public is_class=false
     constructor(expr:Expression,public generic:Type[],public args:Expression[]) {
         super(expr)
     }

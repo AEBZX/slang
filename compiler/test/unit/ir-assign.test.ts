@@ -35,16 +35,16 @@ describe('ir assign: 赋值指令模式', () => {
 })
 
 describe('ir assign: 同一变量的槽复用', () => {
-    it('两次赋值写同一变量槽', () => {
+    it('两次赋值计算出的变量地址相同', () => {
         const blocks = main_body_blocks('var x: number = 1; x = 2;')
         const all = blocks.flatMap(b => b.ins)
+        //间接写 ×2(var 初始化 + 赋值)
         const indirect_writes = all.filter(i => i instanceof MOV && i.left.type === 'value')
         expect(indirect_writes.length).toBe(2)
-        //每次间接写前都有 MOV(地址槽, reg(变量槽)) 填地址,两次的源变量槽相同
-        const addr_sources = indirect_writes.map(w => {
-            const fill = all.find(i => i instanceof MOV && i.left.type === 'reg' && i.left.data === (w as MOV).left.data && i !== w)
-            return (fill as MOV).right.data
-        })
-        expect(addr_sources[0]).toBe(addr_sources[1])
+        //每次写前的地址计算 BINARY(add) 操作数完全一致 → 同一变量位置
+        const addr_computes = all.filter(i => i instanceof BINARY && i.id === 'add')
+        expect(addr_computes.length).toBe(2)
+        const key = (i: any) => JSON.stringify([i.left, i.right])
+        expect(key(addr_computes[0])).toBe(key(addr_computes[1]))
     })
 })

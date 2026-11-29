@@ -159,7 +159,6 @@ class     := 'class' 泛型声明? 'implements' 类型? '{' 块* '}'
 - **[grammar.block]/4** class/interface 的 `implements` 子句可选；引用的必须是 interface，否则 ill-formed。
 - **[grammar.block]/5** class/interface 的成员只能是函数、变量、operation 或 cast（[grammar.op]）；module 的成员只能是块；enum 的成员只能是标识符。
 - **[grammar.block]/6** class/interface 的 operation/cast 成员不带名字前缀；其重载键为该类实例类型（[static.overload]）。
-- **[grammar.block]/7** 未有实现支持的构件见 [gaps]。
 
 ## 6.3 Modifiers [grammar.mod]
 
@@ -267,17 +266,17 @@ cast      := 'cast' 类型 lambda
 
 ## 8.2 Variables [runtime.var]
 
-- **[runtime.var]/1** 变量声明引入一个槽；有初始化器时声明即执行初始化赋值。
-- **[runtime.var]/2** 无初始化器的声明仅引入槽，其内容为 null。
+- **[runtime.var]/1** 变量声明在其函数帧块内引入一个偏移位置（[isa.call]/1）；有初始化器时声明即执行初始化赋值。
+- **[runtime.var]/2** 无初始化器的声明仅引入位置，其内容为 null。
 - **[runtime.var]/3** 标识符读取求值为变量的当前内容；标识符作为左值/取地址目标时求值为变量槽的地址。
 
 ## 8.3 Functions and calls [runtime.call]
 
 - **[runtime.call]/1** 函数名指称一个函数实体；重载组按 [static.overload] 决议。
-- **[runtime.call]/2** 调用将实参按位置传入参数区，被调体执行至返回（[isa.call]）。
+- **[runtime.call]/2** 调用按 [isa.call] 以栈传参执行至返回。
 - **[runtime.call]/3** `return e` 求值 e 并将值作为调用结果返回；无值 `return` 返回 null。
 - **[runtime.call]/4** 函数体执行至末尾等同执行了无值 `return`（缺失 RET 为 UB，见 [ub.ret]）。
-- **[runtime.call]/5** `unstatic` 函数经接收者调用时，接收者占据参数区第一槽绑定 `this`。
+- **[runtime.call]/5** `unstatic` 函数经接收者调用时，接收者占据实参首位（`a.oper(b)` 形式），绑定第一形参。
 - **[runtime.call]/6** `new C(a₁,…,aₙ)` 求值为调用 `C.constructor`，实参为 a₁..aₙ，接收者为正在构造的实例；constructor 体末尾隐式返回该实例，实例即 `new` 表达式的值。
 
 ## 8.4 Loops [runtime.loop]
@@ -328,17 +327,16 @@ cast      := 'cast' 类型 lambda
 
 | 基号 | 指令 | 基号 | 指令 | 基号 | 指令 |
 |--|--|--|--|--|--|
-| 0 | MOV | 8 | RET | 16 | OUT |
-| 1 | REF | 9 | PUSH | 17 | GC |
-| 2 | JZ | 10 | POP | 18 | DELETE |
-| 3 | CZ | 11 | OFFSET_SET | 19 | INT |
-| 4 | TZ | 12 | OFFSET_GET | 20 | INT_REGISTER |
-| 5 | JMP | 13 | PARAM_LOAD | 21 | INT_GET |
-| 6 | CALL | 14 | PARAM_SET | 22 | NOT |
-| 7 | THREAD | 15 | IN | 23 | BIT_NOT |
-|  |  |  |  | 24 | BINARY |
+| 0 | MOV | 8 | CALL | 16 | OUT |
+| 1 | REF | 9 | THREAD | 17 | DELETE |
+| 2 | ALLOC | 10 | RET | 18 | INT |
+| 3 | THREAD_ONLY | 11 | PUSH | 19 | INT_REGISTER |
+| 4 | JZ | 12 | POP | 20 | INT_GET |
+| 5 | CZ | 13 | OFFSET_SET | 21 | NOT |
+| 6 | TZ | 14 | OFFSET_GET | 22 | BIT_NOT |
+| 7 | JMP | 15 | IN | 23 | BINARY |
 
-BINARY 子号：`add 0 / sub 1 / mul 2 / div 3 / mod 4 / shl 5 / shr 6 / and 7 / or 8 / xor 9 / eq 10 / grt 11 / smr 12`。
+BINARY 子号：`add 0 / sub 1 / mul 2 / div 3 / mod 4 / shl 5 / shr 6 / and 7 / or 8 / xor 9 / eq 10 / grt 11 / smr 12`；BINARY 的完整基号 = 23 + 子号。
 
 ## 9.2 Operand model [isa.op]
 
@@ -352,14 +350,15 @@ BINARY 子号：`add 0 / sub 1 / mul 2 / div 3 / mod 4 / shl 5 / shr 6 / and 7 /
 | 指令 | 形式 | Effects |
 |--|--|--|
 | MOV dst, src | 2 | 按 [isa.op] 写入 |
-| REF dst, src | 2 | dst ← 指向 src 槽内容所表示地址的引用值 |
+| REF dst, src | 2 | dst ← 引用值（指向 src 槽内容所表示的位置） |
+| ALLOC dst, size | 2 | dst ← 新分配堆块的句柄，块含 size 个槽；块独立于任何帧存活，由 [isa.call] 的帧模型与闭包使用 |
+| THREAD_ONLY slot | 1 | 将 slot 标记为线程独占；VM 保证该槽不被跨线程共享（帧块句柄与全局临时以此注册） |
 | NOT / BIT_NOT dst, src | 2 | dst ← !src / ~src |
 | BINARY op, dst, l, r | 3 | dst ← l op r（op ∈ 子号表） |
-| OFFSET_SET obj, idx, val | 3 | obj[idx] ← val（数组=下标；对象=成员槽 id） |
-| OFFSET_GET dst, obj, idx | 3 | dst ← obj[idx] 的槽地址（常跟 REF 包装为引用值） |
-| PUSH slot / POP | 1 / 0 | 进入/恢复上下文；VM 自管配对 |
-| DELETE slot | 1 | 删除该槽 |
-| GC | 0 | 建议 VM 执行回收 |
+| OFFSET_SET obj, idx, val | 3 | obj[idx] ← val（obj 为堆块句柄） |
+| OFFSET_GET dst, obj, idx | 3 | dst ← obj[idx] |
+| PUSH x / POP dst | 1 | 值栈：`PUSH value n` 将槽 n 的内容入栈，`PUSH reg n` 将槽 n 本身（槽引用）入栈；POP 弹出并按 [isa.op] 写入 dst。调用与返回的栈配对见 [isa.call] |
+| DELETE obj, idx | 2 | 释放 obj[idx] 引用的堆块 |
 | IN oper, target / OUT oper, target | 2 | 宿主交互：oper=命令字，target=数据槽；命令字集合由宿主定义 |
 
 ## 9.4 Control transfer [isa.flow]
@@ -367,15 +366,16 @@ BINARY 子号：`add 0 / sub 1 / mul 2 / div 3 / mod 4 / shl 5 / shr 6 / and 7 /
 - **[isa.flow]/1** target 的解释由操作数类型决定，与 frame 无关：`reg n` = 立即数块号 n；`value n` = 槽间接（读槽 n 内容得目标块号）。
 - **[isa.flow]/2** frame 标记是否函数帧：`frame=0` 块级——`CZ/JZ` 进入的块执行到块尾自动返回调用点，`THREAD` 将块作为协程启动；`frame=1` 函数级——`CALL` 创建新函数帧，`RET` 执行提前返回。
 - **[isa.flow]/3** 函数帧的块尾自动返回；缺失显式 RET 为 UB（[ub.ret]）。
-- **[isa.flow]/4** JZ/CZ/TZ = 带条件的 JMP/CALL/THREAD：cond 槽内容 = 1 执行，= 0 不执行。
+- **[isa.flow]/4** JZ/CZ/TZ = 带条件的 JMP/CALL/THREAD（target, frame, cond 三操作数）：cond 槽内容 = 1 执行，= 0 不执行。
 - **[isa.flow]/5** goto/label 编译为块边界：label 处结束当前块（以 `JMP(label块号, frame=0)` 收尾）并从该块号开新块；goto 产生 `JMP(label块号, frame=0)`。
 
 ## 9.5 Calling convention [isa.call]
 
-- **[isa.call]/1** 参数槽区：槽 0 = 返回值，槽 1..n = 实参。
-- **[isa.call]/2** 调用方：`PARAM_SET(reg(i+1), value(arg槽))` 逐个写入实参 → `PUSH` 自身参数槽 → `CALL(value(目标槽), frame=1)` → `POP` 恢复 → `PARAM_LOAD(value(结果槽), reg(0))` 取返回值。
-- **[isa.call]/3** 被调方入口：`PARAM_LOAD(reg(形参槽), reg(i+1))` 逐个取实参；`unstatic` 函数的槽 1 绑定 `this`，显式参数自槽 2 起。
-- **[isa.call]/4** 返回：`PARAM_SET(reg(0), value(结果槽))` → `RET(reg(1))`。
+- **[isa.call]/1** 帧模型：每个函数帧为一条 `ALLOC` 分配的堆块（帧块）；帧块句柄保存于该函数的帧 offset 槽，帧内变量与参数以块内偏移指称，绝对槽址 = 句柄内容 + 偏移。
+- **[isa.call]/2** 调用方序列：`PUSH value(自身帧 offset)`（保存帧链）→ 逐实参求值并 `PUSH value(实参)` → `CALL(value(目标槽), frame=1)` → `POP dst`（接收返回值）→ `POP`（恢复帧 offset）。目标槽内容为被调函数的块号，运行期求得（函数引用注册见 [isa.call]/4）。
+- **[isa.call]/3** 被调方序列：`ALLOC 帧, size` 开帧 → 体执行 → 返回值 `PUSH value(结果)` → `RET(frame=1)`。实参与形参的对应及形参槽偏移由编译器布局，VM 仅按值栈 LIFO 配对 PUSH/POP。
+- **[isa.call]/4** 函数引用注册：块 0 为注册区，对每个函数以 value 形态间接写将「符号槽 ← 该函数的块号」；入口块号以 bootstrap `JMP(reg(入口块), frame=0)` 固定于注册区末尾。
+- **[isa.call]/5** `unstatic` 函数经接收者调用时，接收者占据实参首位（[runtime.call]/5）。
 
 ## 9.6 Interrupts [isa.int]
 
@@ -393,15 +393,12 @@ BINARY 子号：`add 0 / sub 1 / mul 2 / div 3 / mod 4 / shl 5 / shr 6 / and 7 /
 'SLANG'            5 字节魔数
 'bzx-ins1'         8 字节格式版本
 uint64BE           id 空间总长（块号+槽号上限）
-'POOL_START'
-  uint32BE × N     常量池条目
-'POOL_END'
 'CODE_START'
   ('BLOCK_START' uint32BE 块号 指令×16字节* 'BLOCK_END')*
 'CODE_END'
 ```
 
-- **[binfmt]/1** 常量池条目当前仅为 number；任意精度/null 编码定稿前，超出 uint32 的条目编码 unspecified。
+- **[binfmt]/1** 无常量池：立即数与函数块号直接内联于指令操作数。
 
 ---
 

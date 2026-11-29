@@ -21,7 +21,8 @@ export class Scope extends PeepholeScope{
     global:Scope
     func:boolean=false
     block:boolean=false
-    in_new=false
+    in_new:boolean=false
+    in_lambda:boolean=false
     //标签表
     label:string[]=[]
     //标签需要延迟处理
@@ -124,7 +125,6 @@ export class Scope extends PeepholeScope{
         else this.global.thr(str,ast)
     }
     public get(name:string):ASTTree{
-        if(this.func)return this.symbol.get(name)||this.block_parent?.get(name)||this.global?.get(name)||null
         return this.symbol.get(name)||this.parent?.get(name)||this.global?.get(name)||null
     }
     public lookup(name:string,filter:(ast:ASTTree)=>boolean=()=>true){
@@ -420,10 +420,6 @@ export function function_generic_type(ast:Function,generic:Type[],scope:Scope){
     ret.return_type=generic_type_get(ast.return_type,real_generic)
     return ret
 }
-//operation决议:left为接收者类型,形参约定=[接收者,...实参]
-//候选来源:字面量类型查value块注册表,类类型直接取类型携带的成员
-//实例视图 field:运算/转换恒收录(经接收者调用),函数/变量为非显式静态成员
-//with_private 为 true 时用于 this 视图(不受 private 限制)
 export function instance_field(children:Block[],with_private:boolean){
     return children.filter(i=>
         (i instanceof Operation||i instanceof Cast||i.modifiers.unstatic!==false)

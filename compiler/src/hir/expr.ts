@@ -20,10 +20,17 @@ const H_Array:slang_hir_visitor=(node:ArrayExpression,scope,call)=>{
     return new HArrayExpr(node.elements.map(i=>call(i)))
 }
 const H_Identifier:slang_hir_visitor=(node:IdentifierExpr,scope,call)=>{
-    return new HIdentifierExpr(scope.symbol_get(node.name),scope.symbol_func_get(node.name)!=null)
+    let ret=new HIdentifierExpr(scope.symbol_get(node.name),scope.symbol_func_get(node.name)!=null,node.catch_,0)
+    if(ret.catch_){
+        ret.alloc_offset=scope.alloc_get(node.name)
+        scope.catch_list.add(scope.alloc_get(node.name))
+    }
+    return ret
 }
 const H_Lambda:slang_hir_visitor=(node:LambdaExpression,scope,call)=>{
     scope=scope.enter(true)
+    const id=scope.global_id()
+    scope.alloc_offset=id
     //把label都注册进来
     register_label(scope,node.body)
     const params=Array.from(node.params.keys()).map(i=>scope.id())
@@ -32,8 +39,9 @@ const H_Lambda:slang_hir_visitor=(node:LambdaExpression,scope,call)=>{
         scope.symbol_set(i,params[index++])
     const body=call(node.body,scope)
     const max_offset=scope.id()
+    const list=[...scope.catch_list]
     scope=scope.leave()
-    return new HLambdaExpr(params,body,scope.global_id(),max_offset)
+    return new HLambdaExpr(params,body,id,max_offset,list)
 }
 const H_PostInc:slang_hir_visitor=(node:IncrementPostfix,scope,call)=>{
     return new HPostIncrementExpr(call(node.expr,scope))
@@ -45,7 +53,7 @@ const H_Index:slang_hir_visitor=(node:IndexPostfix,scope,call)=>{
     return new HIndexExpr(call(node.expr,scope),call(node.index,scope))
 }
 const H_Member:slang_hir_visitor=(node:MemberPostfix,scope,call)=>{
-    const chain=member_visit(node)
+    const chain=member_visit(node,call,scope)
     const index=(expr:HExpr,id:number)=>{
         return new HIndexExpr(expr,new HNumberLiteral(id))
     }
@@ -67,18 +75,20 @@ const H_Member:slang_hir_visitor=(node:MemberPostfix,scope,call)=>{
     if(scope.link_get(chain[0])!=null)chain[0]=scope.link_get(chain[0])
     //第一个如果是block就继续,否则处理成index链
     if(scope.get_mark(scope.symbol_get(chain[0])))
-        return chain_index(new HIdentifierExpr(scope.symbol_get(chain[0]),true),chain[0],chain.slice(1))
+        return chain_index(new HIdentifierExpr(
+                scope.symbol_get(chain[0]),chain.offset,chain.catch_,chain.alloc_offset),chain[0],chain.chain.slice(1))
     //不是block,那么收集尽量长的block,处理成index链
     let end_index=0
     let global_name:string=''
-    for(const i of chain){
+    for(const i of chain.chain){
         const name=global_name==''?i:global_name+'.'+i
         if(!scope.get_mark(scope.symbol_get(name)))
             global_name=name
         else break
         end_index++
     }
-    return chain_index(new HIdentifierExpr(scope.symbol_get(global_name),false),global_name,chain.slice(end_index))
+    return chain_index(new HIdentifierExpr(
+        scope.symbol_get(global_name),chain.offset,chain.catch_,chain.alloc_offset),global_name,chain.chain.slice(end_index))
 }
 const H_Arguments:slang_hir_visitor=(node:ArgumentsPostfix,scope,call)=>{
     return new HArgumentsExpr(call(node.expr,scope),node.args.map(i=>call(i,scope)))
