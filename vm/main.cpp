@@ -21,8 +21,12 @@ int main(const int argc, char** argv)
     util::init(args);
     if (args.size() < 2)
     {
-        std::cout << "不能执行滚木";
+        util::print("不能执行滚木");
         return 0;
     }
+    auto command = sbin::decode(util::readBinary(args[1]));
+    runtime::Manage manage=runtime::Manage(command);
+    util::print("Help poor children in Uganda\n");
+    manage.start();
     return 0;
 }

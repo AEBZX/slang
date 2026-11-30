@@ -533,5 +533,6 @@ namespace runtime
 
 namespace sbin
 {
+    std::unordered_map<uint32_t,std::vector<runtime::instruction_task>> decode(std::string src);
 }
 #endif
