@@ -1,0 +1,46 @@
+#include"instruction.h"
+INSTRUCTION_TWO_PARAM(not,{
+    reg_data(p1).value=!reg_data(p2).value;
+})
+INSTRUCTION_TWO_PARAM(bit_not,{
+    reg_data(p1).value=~reg_data(p2).value;
+})
+INSTRUCTION_THREE_PARAM(add,{
+    reg_data(p1).value=reg_data(p2).value+reg_data(p3).value;
+})
+INSTRUCTION_THREE_PARAM(sub,{
+    reg_data(p1).value=reg_data(p2).value-reg_data(p3).value;
+})
+INSTRUCTION_THREE_PARAM(mul,{
+    reg_data(p1).value=reg_data(p2).value*reg_data(p3).value;
+})
+INSTRUCTION_THREE_PARAM(div,{
+    reg_data(p1).value=reg_data(p2).value/reg_data(p3).value;
+})
+INSTRUCTION_THREE_PARAM(mod,{
+    reg_data(p1).value=reg_data(p2).value%reg_data(p3).value;
+})
+INSTRUCTION_THREE_PARAM(and,{
+    reg_data(p1).value=reg_data(p2).value&reg_data(p3).value;
+})
+INSTRUCTION_THREE_PARAM(or,{
+    reg_data(p1).value=reg_data(p2).value|reg_data(p3).value;
+})
+INSTRUCTION_THREE_PARAM(xor,{
+    reg_data(p1).value=reg_data(p2).value^reg_data(p3).value;
+})
+INSTRUCTION_THREE_PARAM(shl,{
+    reg_data(p1).value=reg_data(p2).value<<reg_data(p3).value;
+})
+INSTRUCTION_THREE_PARAM(shr,{
+    reg_data(p1).value=reg_data(p2).value>>reg_data(p3).value;
+})
+INSTRUCTION_THREE_PARAM(eq,{
+    reg_data(p1).value=reg_data(p2).value==reg_data(p3).value;
+})
+INSTRUCTION_THREE_PARAM(smr,{
+    reg_data(p1).value=reg_data(p2).value<reg_data(p3).value;
+})
+INSTRUCTION_THREE_PARAM(grt,{
+    reg_data(p1).value=reg_data(p2).value>reg_data(p3).value;
+})

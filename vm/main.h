@@ -182,7 +182,15 @@ namespace data
 
         void await_suspend(std::coroutine_handle<> h) const noexcept;
     };
+    struct WaitUntilAwaiter
+    {
+        Scheduler* s;
+        std::function<bool()> pred;
 
+        bool await_ready() { return pred(); }
+        void await_suspend(std::coroutine_handle<> h);
+        void await_resume() noexcept {}
+    };
     struct Coro
     {
         struct promise_type
@@ -218,7 +226,6 @@ namespace data
             return Task(h);
         }
     };
-
     template <class F>
     Coro once(F f)
     {
@@ -245,6 +252,14 @@ namespace data
         void run_one(size_t, Task);
         void worker_loop(size_t);
 
+        struct Waiter
+        {
+            Task h;
+            std::function<bool()> pred;
+        };
+        SpinLock wait_lk;
+        std::vector<Waiter> waiters;
+
     public:
         explicit Scheduler(size_t = 0);
         ~Scheduler();
@@ -256,10 +271,45 @@ namespace data
         void yield_self(Task);
         void shutdown();
 
+        void add_waiter(Task t, std::function<bool()> p)
+        {
+            bool post_now = false;
+            {
+                SpinGuard g(wait_lk);
+                if (p()) post_now = true;
+                else waiters.push_back({ t, std::move(p) });
+            }
+            if (post_now) post(t);
+        }
+
+        template <class Pred>
+        WaitUntilAwaiter wait_until(Pred p)
+        {
+            return WaitUntilAwaiter{ this, std::function<bool()>(std::move(p)) };
+        }
+
+        void notify_all()
+        {
+            std::vector<Task> ready;
+            {
+                SpinGuard g(wait_lk);
+                for (auto it = waiters.begin(); it != waiters.end(); )
+                {
+                    if (it->pred())
+                    {
+                        ready.push_back(it->h);
+                        it = waiters.erase(it);
+                    }
+                    else ++it;
+                }
+            }
+            for (auto t : ready) post(t);
+        }
+
         template <class Fn>
         void spawn(Fn fn)
         {
-            submit(once(std::move(fn)));
+            submit(fn);
         }
     };
 
@@ -268,52 +318,30 @@ namespace data
         static Scheduler inst;
         return inst;
     }
-
-    //号从 1 开始,0是null槽
-    inline std::atomic<int> max_id;
-
-    inline int id()
-    {
-        return max_id.fetch_add(1) + 1;
-    }
-
-    inline void reserve(const int used)
-    {
-        if (used > max_id.load())max_id.store(used);
-    }
-
     inline void YieldAwaiter::await_suspend(std::coroutine_handle<> h) const noexcept
     {
         s->yield_self(h);
     }
-
-    struct instruction
+    inline void WaitUntilAwaiter::await_suspend(std::coroutine_handle<> h)
     {
-        int id;
-        int arg1;
-        int arg2;
-        int arg3;
-
-        instruction(const int i, const int a1, const int a2, const int a3)
-        {
-            id = i;
-            arg1 = a1;
-            arg2 = a2;
-            arg3 = a3;
-        }
-    };
-
+        s->add_waiter(h, std::move(pred));
+    }
     struct runtime_data
     {
         int block;
         int frame;
+        int pc;
     };
 
     struct reg
     {
         bool null;
-        int value;
-        std::unordered_map<unsigned int, int> offset;
+        int value=0;
+        std::unordered_map<uint32_t,uint32_t> offset;
+        reg()
+        {
+            null=true;
+        }
     };
 
     class Bitmap
@@ -387,13 +415,20 @@ namespace data
 namespace runtime
 {
     class Runtime;
+    struct instruction_task;
 }
 
 namespace instruction
 {
-    using instruction = std::function<void(runtime::Runtime*, int, int, int)>;
+    using instruction=std::function<void(runtime::Runtime*,int,int,int)>;
+    using lock_func=std::function<bool(runtime::Runtime*,int,int,int)>;
+    using free_func=std::function<void(runtime::Runtime*,int,int,int)>;
+    using cond_func=std::function<bool(runtime::Runtime*,int,int,int)>;
     void init();
-    inline std::unordered_map<int, instruction> run_table;
+    inline std::unordered_map<int,instruction> run_table;
+    inline std::unordered_map<int,lock_func> lock_table;
+    inline std::unordered_map<int,free_func> free_table;
+    inline std::unordered_map<int,cond_func> cond_table;
 }
 
 namespace runtime
@@ -405,10 +440,13 @@ namespace runtime
         std::bitset<SLANG_PAGE_SIZE> _lock;
         data::reg data[SLANG_PAGE_SIZE];
     public:
+        VMemoryPage();
         VMemoryPage(int);
         ~VMemoryPage();
         void free(uint8_t);
         void free();
+        void malloc(uint8_t);
+        bool all_use();
         bool use();
         bool use(uint8_t);
         bool lock(uint8_t);
@@ -430,7 +468,7 @@ namespace runtime
         VMemory(const VMemory&) = delete;
         VMemory& operator=(const VMemory&) = delete;
         data::reg& operator[](uint32_t);
-        unsigned long long malloc(uint32_t);
+        uint32_t malloc(uint32_t);
         void lock(uint32_t);
         void unlock(uint32_t);
         bool is_lock(uint32_t);
@@ -438,22 +476,32 @@ namespace runtime
         void free(uint32_t, uint32_t);
     };
     class Manage;
-
+    struct INT
+    {
+        std::stack<data::runtime_data> frame_stack;
+        int block;
+        data::runtime_data frame;
+    };
     class Runtime
     {
     public:
-        std::condition_variable cv;
-        std::mutex wait_mtx;
-        int id;
-        Runtime();
+        uint32_t id;
+        Runtime* parent;
+        Runtime(uint32_t,uint32_t,uint32_t,Runtime*,Manage*);
+        Runtime()=default;
         ~Runtime();
-        Runtime(const Runtime&) = delete;
-        Runtime& operator=(const Runtime&) = delete;
+        std::unordered_map<uint32_t,uint32_t> thread_only;
+        uint32_t real_index(uint32_t);
         Manage* father;
-        std::unordered_map<std::string, std::unordered_map<int, data::reg>> out;
-        std::unordered_map<int, data::reg> param;
+        std::unordered_map<uint32_t,std::stack<data::reg>> out;
         data::runtime_data frame;
-        std::stack<std::pair<int, data::reg>> stack;
+        std::stack<data::reg> stack;
+        std::stack<data::runtime_data> frame_stack;
+        INT halt;
+        bool int_register=false;
+        data::reg throw_data;
+        bool _stop;
+        void stop();
         void start();
     };
     struct instruction_task
@@ -461,34 +509,27 @@ namespace runtime
         int param1;
         int param2;
         int param3;
-        std::function<void(Runtime*, int, int, int)> lock;
+        instruction::lock_func lock;
         instruction::instruction ins;
-        std::function<void(Runtime*, int, int, int)> free;
-        std::function<bool(Runtime*, int, int, int)> cond;
-        Runtime* runtime;
-        bool ok;
+        instruction::free_func free;
+        instruction::cond_func cond;
     };
     class Manage
     {
     public:
-        std::atomic<int> runtime_max = 0;
-        Manage(const std::unordered_map<int, std::vector<instruction_task>>&, int);
+        std::atomic<uint32_t> runtime_max = 0;
+        Manage(const std::unordered_map<uint32_t, std::vector<instruction_task>>&);
         ~Manage();
         Manage(const Manage&) = delete;
         Manage& operator=(const Manage&) = delete;
         VMemory memory;
-        std::unordered_map<int, std::vector<instruction_task>> code;
-        std::unordered_map<int, Runtime> runtime;
+        std::unordered_map<uint32_t, std::vector<instruction_task>> code;
+        std::unordered_map<uint32_t, Runtime> runtime;
         void start();
-        void malloc(int, int, const Runtime*);
-        std::vector<instruction_task>* get(int);
+        void malloc(uint32_t, uint32_t,Runtime*);
+        std::vector<instruction_task>* get(uint32_t);
         void stop();
-        bool _continue = false;
         util::NetPool net;
-        std::condition_variable cv;
-        std::mutex wait_mtx;
-        std::atomic<bool> _stop{false};
-        std::mutex queue_mtx;
     };
 }
 

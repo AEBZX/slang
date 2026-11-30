@@ -139,9 +139,6 @@ export default new Generate().use(new Map<any,slang_generate_visitor>([
 .use((scope:OPTTool,call)=>{
     let head:Buffer[]=[]
     head.push(Buffer.from('SLANG','utf-8'),Buffer.from('bzx-ins1','utf-8'))
-    let max_id=Buffer.alloc(8)
-    max_id.writeBigUint64BE(BigInt(scope.index))
-    head.push(max_id)
     let code:Buffer[]=[]
     code.push(Buffer.from('CODE_START','utf-8'))
     for(const [number,data] of scope.code){

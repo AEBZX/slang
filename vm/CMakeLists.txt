@@ -16,7 +16,8 @@ set(SLANG_VM_SOURCES lib/utils.cpp
         main.h
         lib/data.cpp
         lib/runtime.cpp
-        lib/instruction.h
+        lib/ins/instruction.h
+        lib/ins/data.cpp
         lib/decode.cpp)
 
 function(slang_static_runtime target)
@@ -48,7 +49,9 @@ function(slang_check_single_exe target)
     endif ()
 endfunction()
 
-add_executable(vm main.cpp ${SLANG_VM_SOURCES})
+add_executable(vm main.cpp ${SLANG_VM_SOURCES}
+        lib/ins/control.cpp
+        lib/ins/calculate.cpp)
 if (WIN32)
     target_link_libraries(vm PRIVATE ws2_32)
 endif ()
@@ -85,18 +88,11 @@ if (WIN32)
 endif ()
 slang_static_runtime(vm_test)
 slang_check_single_exe(vm_test)
-
-#动了容易炸
-#Windows 上 catch_discover_tests 会把中文用例名按 ACP 传给进程,过滤参数被转坏;
-#那里退化成"整体跑一次",Linux/macOS 仍然逐条注册。
 if (WIN32)
     add_test(NAME vm_test COMMAND vm_test)
 else ()
     catch_discover_tests(vm_test)
 endif ()
-
-#单文件验证:PATH 里只留 System32(去掉 MinGW 目录)后仍然能跑,
-#说明 exe 没有依赖工具链目录下的 libstdc++/libgcc/libwinpthread
 if (WIN32)
     set(SLANG_SYSTEM_PATH "$ENV{SystemRoot}/System32;$ENV{SystemRoot}")
 else ()
