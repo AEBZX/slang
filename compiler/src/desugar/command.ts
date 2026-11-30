@@ -4,7 +4,7 @@ import {
     Assign,
     Expression,
     Await,
-    IdentifierExpr,
+    IdentifierExpr, ArrayExpression, LessExpression,
     ReferencePrefix,
     ReferenceType,
     VarDecl,
@@ -23,7 +23,7 @@ import {
     LabelCommand,
     ForStatement,
     ForeachStatement,
-    NumberType,
+    NumberType, BooleanType, ArrayType, VoidType,
     NumberLiteral,
     InequalExpression,
     IndexPostfix,
@@ -152,12 +152,19 @@ const D_For:slang_desugar_visitor=(node:ForStatement,call)=>{
     ]))
 }
 const D_Foreach:slang_desugar_visitor=(node:ForeachStatement,call)=>{
+    const element_type=node.data.type instanceof ArrayType?node.data.type.t:new VoidType()
+    let end:Expression
+    if(node.data instanceof ArrayExpression)
+        end=new LessExpression(new IdentifierExpr('for@index'),new NumberLiteral(String(node.data.elements.length)))
+    else
+        end=new InequalExpression(new IndexPostfix(node.data,new IdentifierExpr('for@index')),new NullLiteral(null))
+    end.type=new BooleanType()
     return call(new ForStatement(
         [new VarDecl('for@index',new NumberType(),new NumberLiteral('0'))],
-        new InequalExpression(new IndexPostfix(node.data,new IdentifierExpr('for@index')),new NullLiteral(null)),
+        end,
         [new IncrementPrefix(new IdentifierExpr('for@index'))],
         new ListCommand([
-            new VarDecl(node.iden,node.iden_type,new IndexPostfix(node.data,new IdentifierExpr('for@index'))),
+            new VarDecl(node.iden,element_type,new IndexPostfix(node.data,new IdentifierExpr('for@index'))),
             node.commands
         ])
     ))
@@ -166,8 +173,9 @@ const D_Switch:slang_desugar_visitor=(node:SwitchStatement,call)=>{
     const build=(index:number)=>{
         if(index==node.case_list.length)return node.default_
         const cast_list=node.case_list[index]
-        return new IfStatement(new EqualExpression(node.condition,cast_list.condition),
-            cast_list.commands,build(index+1))
+        const cond=new EqualExpression(node.condition,cast_list.condition)
+        cond.type=new BooleanType()
+        return new IfStatement(cond,cast_list.commands,build(index+1))
     }
     return call(build(0))
 }

@@ -72,6 +72,8 @@ function ins_id(data:IRTree,v1:IRArgs,v2:IRArgs,v3:IRArgs){
         if(data instanceof key)
             ins_offset=value
     const type_offset=data instanceof BINARY?BinaryOffset.get(data.id):0
+    if(ins_offset==null)throw new Error('未定义指令:'+data.constructor.name)
+    if(data instanceof BINARY&&type_offset==null)throw new Error('未定义二元运算:'+data.id)
     const v_offset=offest(v1,v2,v3)
     return (ins_offset+type_offset)*8+v_offset
 }

@@ -20,9 +20,11 @@ describe('desugar command: while 降糖', () => {
         expect(wl.commands[0]).toBeInstanceOf(LabelCommand)
         expect(wl.commands[0].name).toBe('while')
         expect(wl.commands[3]).toBeInstanceOf(IfStatement)
-        const cond = wl.commands[3].condition as InequalExpression
-        expect(cond.op).toBe('!=')
-        expect(cond.right).toBeInstanceOf(NullLiteral)
+        //没有标准库时 cond 的 != 落地为 !(x == null)
+        const cond = wl.commands[3].condition as any
+        expect(cond.constructor.name).toBe('NotPrefix')
+        expect(cond.expr.constructor.name).toBe('EqualExpression')
+        expect(cond.expr.right).toBeInstanceOf(NullLiteral)
         expect(wl.commands[3].commands.name).toBe('while')
         expect(wl.commands[4]).toBeInstanceOf(LabelCommand)
         expect(wl.commands[4].name).toBe('break')

@@ -366,7 +366,7 @@ lambda := 泛型声明? '(' 参数 (',' 参数)* ')' '=>' 类型 命令块
 - **[runtime.loop]/2** `do body while (c)`：先求值 body 一次，随后与 while 相同。
 - **[runtime.loop]/3** `for (init; c; step) body`：求值 init（一次）、c、body、step 循环往复；c 为假时结束。
 - **[runtime.loop]/4** `break` 终止最近层循环；`continue` 跳过本轮剩余体并进入条件求值（for 含 step）。
-- **[runtime.loop]/5** foreach 对数据的每个元素以迭代标识符执行体；数据须为数组或命中转换（[runtime.call]）。
+- **[runtime.loop]/5** foreach 对数据的每个元素以迭代标识符执行体；数据须为数组或命中转换（[runtime.call]）。集合为数组字面量时按静态长度迭代；其他数据以「元素为 null」为终止条件（依赖 [std]/1 的 `!=`，标准库缺失时按 [ub.logic]）。
 - **[runtime.loop]/6** label/goto 提供函数内非结构控制转移；转移不调整任何栈。
 
 ## 8.5 Exceptions [runtime.exc]
@@ -400,6 +400,7 @@ lambda := 泛型声明? '(' 参数 (',' 参数)* ')' '=>' 类型 命令块
 - **[dsugar]/9** value 块 ≡ 以字面量类型名指称的 operation/cast 集合。
 - **[dsugar]/10** 非 boolean 条件 `c` 的求值 ≡ `c != null`。
 - **[dsugar]/11** 数组字面量 `[e₁,…,eₙ]` ≡ 分配 n 个槽的堆块并按序写入各元素。
+- **[dsugar]/12** 未绑定 `!=` operation 时，`a != b` ≡ `!(a == b)`。
 
 ## 8.8 await [runtime.await]
 
@@ -438,6 +439,9 @@ BINARY 子号：`add 0 / sub 1 / mul 2 / div 3 / mod 4 / shl 5 / shr 6 / and 7 /
 | 目标（左值） | 槽 n ← 源 | p ← 槽 n 的内容；*p ← 源（间接写） |
 | 源（右值） | 立即数 n | 槽 n 的内容 |
 
+- **[isa.op]/1** 操作数的角色（目标/源）由具体指令定义：`MOV`/`ALLOC`/`BINARY` 等的首操作数为目标，其余为源；`OFFSET_SET`/`OFFSET_GET` 的 `obj` 为堆块基址（源），`idx` 为下标值（立即数或槽内容），`val`/`dst` 为数据槽。
+- **[isa.op]/2** 同一操作数形式在不同角色下含义不同：目标 `reg n` 写槽 n，源 `reg n` 是立即数 n；目标 `value n` 经槽 n 内容间接写，源 `value n` 取槽 n 内容。
+
 ## 9.3 Data instructions [isa.data]
 
 | 指令 | 形式 | Effects |
@@ -459,14 +463,15 @@ BINARY 子号：`add 0 / sub 1 / mul 2 / div 3 / mod 4 / shl 5 / shr 6 / and 7 /
 - **[isa.flow]/1** target 的解释由操作数类型决定，与 frame 无关：`reg n` = 立即数块号 n；`value n` = 槽间接（读槽 n 内容得目标块号）。
 - **[isa.flow]/2** frame 标记是否函数帧：`frame=0` 块级——`CZ/JZ` 进入的块执行到块尾自动返回调用点，`THREAD` 将块作为协程启动；`frame=1` 函数级——`CALL` 创建新函数帧，`RET` 执行提前返回。
 - **[isa.flow]/3** 函数帧的块尾自动返回；非 void 函数缺失显式 `return` 为 UB（[ub.ret]）。
-- **[isa.flow]/4** JZ/CZ/TZ = 带条件的 JMP/CALL/THREAD（target, frame, cond 三操作数）：cond 槽内容 = 1 执行，= 0 不执行。
+- **[isa.flow]/4** JZ/CZ/TZ = 带条件的 JMP/CALL/THREAD（target, frame, cond 三操作数）：cond 槽内容 = 1 执行，= 0 不执行。frame=0 视为跳转（不压栈），frame=1 视为调用（压栈，块尾或 `RET` 返回调用点）。
 - **[isa.flow]/5** goto/label 编译为块边界：label 处结束当前块（以 `JMP(label块号, frame=0)` 收尾）并从该块号开新块；goto 产生 `JMP(label块号, frame=0)`。
+- **[isa.flow]/6** 块尾：由调用（`CALL` 或 `CZ frame=1`）进入的块执行到末尾视同 `RET`，返回调用点；由 `frame=0` 跳转进入的块 shall 以显式 `JMP` 收尾（if 分支以 `JMP(汇合块, frame=0)` 收尾）。没有调用帧的块执行到末尾即运行时结束。
 
 ## 9.5 Calling convention [isa.call]
 
 - **[isa.call]/1** 帧模型：每个函数帧为一条 `ALLOC` 分配的堆块（帧块）；帧块基址保存于该函数的帧 offset 槽，帧内变量与参数以块内偏移指称，绝对槽址 = 基址 + 偏移。
 - **[isa.call]/2** 调用方序列：`PUSH value(自身帧 offset)`（保存帧链）→ 逐实参求值并 `PUSH value(实参)` → `CALL(value(目标槽), frame=1)` → 非 void 调用 `POP dst`（接收返回值）→ `POP`（恢复帧 offset）。目标槽内容为被调函数的块号，运行期求得（函数引用注册见 [isa.call]/4）。
-- **[isa.call]/3** 被调方序列：`ALLOC 帧, size` 开帧 → 体执行 → 非 void 以 `PUSH value(结果)` 交付返回值（显式 `return`；缺失为 [ub.ret]），void 不推任何返回值 → `RET(frame=1)`。实参与形参的对应及形参槽偏移由编译器布局；CALL/RET 以栈标记界定本次调用的栈段，实参与被调方临时随 `RET` 一并出栈。
+- **[isa.call]/3** 被调方序列：`ALLOC 帧, size` 开帧 → 体执行 → 非 void 以 `PUSH value(结果)` 交付返回值（显式 `return`；缺失为 [ub.ret]），void 不推任何返回值 → `RET(frame=1)`。`RET` 恢复最近一次调用压入的帧，pc 指向该调用之后的下一条（[isa.flow]/6 的块尾返回与之等价）。实参与形参的对应及形参槽偏移由编译器布局；CALL/RET 以栈标记界定本次调用的栈段，实参与被调方临时随 `RET` 一并出栈。
 - **[isa.call]/4** 函数引用注册：块 0 为注册区，对每个函数以 value 形态间接写将「符号槽 ← 该函数的块号」；入口块号经 entry 槽间接由 bootstrap `JMP(value(entry槽), frame=0)` 固定于注册区末尾。
 - **[isa.call]/5** `unstatic` 函数经接收者调用时，接收者占据实参首位并绑定第一形参（[runtime.call]/5）。
 - **[isa.call]/6** lambda 帧：lambda 的帧块除局部与参数外，末尾含捕获区；捕获区记录声明者帧块的基址，lambda 体经其访问捕获变量（[runtime.capture]）。
@@ -493,6 +498,7 @@ uint64BE           id 空间总长（块号+槽号上限）
 ```
 
 - **[binfmt]/1** 无常量池：立即数与函数块号直接内联于指令操作数。
+- **[binfmt]/2** id 空间总长是块号与槽号的上界：编号小于该值的槽由编译器静态分配，VM shall 让堆分配从该上界之后开始。
 
 ---
 

@@ -3,7 +3,7 @@ import {
     AddressPrefix, ArgumentsPostfix,
     ArrayExpression,
     ArrayType, BinaryExpression, BitNotPrefix,
-    BooleanLiteral, ClassType, Command, convert, DecrementPostfix, DecrementPrefix,
+    BooleanLiteral, BooleanType, ClassType, Command, convert, EqualExpression, DecrementPostfix, DecrementPrefix,
     Expression, IdentifierExpr, IncrementPostfix, IncrementPrefix, IndexPostfix, LambdaExpression, MemberPostfix,
     MinusPrefix, NewPrefix,
     NotPrefix,
@@ -66,7 +66,8 @@ const D_Member:slang_desugar_visitor=(node:MemberPostfix,call)=>{
 const D_Index:slang_desugar_visitor=(node:IndexPostfix,call)=>{
     node.expr=call(node.expr) as Expression
     node.index=call(node.index) as Expression
-    node=call(de_operation(node,node.expr,'[]',node.index)) as any
+    //内建数组索引不需要包成 operation 调用,只有 check 绑定了 oper 才走重载
+    if(node.oper!=null)node=call(de_operation(node,node.expr,'[]',node.index)) as any
     return de_ref(node.cast==null?node:<Expression>call(de_cast(node.cast,node)))
 }
 const D_Arguments:slang_desugar_visitor=(node:ArgumentsPostfix,call)=>{
@@ -100,6 +101,14 @@ const D_Binary:slang_desugar_visitor=(node:BinaryExpression,call)=>{
     node.left=call(node.left) as Expression
     node.right=call(node.right) as Expression
     if(node.oper!=null)node=call(de_operation(node,node.left,node.oper,node.right)) as any
+    //没有标准库时 != 直接用 !(==),否则会生成未定义的二元运算
+    else if(node.op=='!='){
+        const eq=new EqualExpression(node.left,node.right)
+        eq.type=new BooleanType()
+        const neg=new NotPrefix(eq)
+        neg.type=new BooleanType()
+        node=call(neg) as any
+    }
     return de_ref(node.cast==null?node:<Expression>call(de_cast(node.cast,node)))
 }
 const D_Ternary:slang_desugar_visitor=(node:TernaryExpression,call)=>{

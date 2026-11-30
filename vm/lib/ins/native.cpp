@@ -292,11 +292,11 @@ INSTRUCTION_TWO_PARAM(in,{
     data::reg oper;
     oper.null=false;
     oper.value=p1;
-    in(rt,oper,reg_data(p2));
+    in(rt,oper,reg_data(_slot_i(p2)));
 })
 INSTRUCTION_TWO_PARAM(out,{
     if (rt->out.empty())return;
-    deep_copy(rt,reg_data(p2),rt->out.top());
+    deep_copy(rt,reg_data(_slot_i(p2)),rt->out.top());
     rt->out.pop();
 })
 void init_native() {

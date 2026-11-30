@@ -4,8 +4,10 @@
 #define reg_data(A) rt->father->memory[A]
 #define _reg(A,B) int A=rt->real_index(B);
 #define _value(A) rt->father->memory[rt->real_index(A)].value
-#define _param_reg(P,B) const int P##_slot=rt->real_index(B); const int P=P##_slot; const bool P##_is_value=false;
-#define _param_value(P,B) const int P##_slot=rt->father->memory[rt->real_index(B)].value; const int P=P##_slot; const bool P##_is_value=true;
+#define _param_reg(P,B) const int P##_raw=B; const int P##_at=rt->real_index(B); const int P=P##_raw; const bool P##_is_value=false;
+#define _param_value(P,B) const int P##_raw=B; const int P##_at=rt->real_index(B); const int P=rt->father->memory[P##_at].value; const bool P##_is_value=true;
+//操作数的槽号:reg 形式取映射后的槽,value 形式取槽里存的指针
+#define _slot_i(P) ((P##_is_value)?(P):(P##_at))
 #define _nolock(A) !rt->father->memory.is_lock(rt->real_index(A))
 #define _lock(A) rt->father->memory.lock(rt->real_index(A));
 #define _free(A) rt->father->memory.unlock(rt->real_index(A));

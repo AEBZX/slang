@@ -10,7 +10,7 @@ import {
     HPostIncrementExpr, HPreDecrementExpr, HPreIncrementExpr,
     HReferenceExpr, HTernaryExpr, IdentifierExpr, IncrementPostfix, IncrementPrefix, IndexPostfix,
     LambdaExpression, MemberPostfix, NewPrefix, NotPrefix,
-    NumberLiteral, ReferencePrefix, TernaryExpression, VoidType
+    NumberLiteral, NumberType, BooleanType, ReferenceType, ReferencePrefix, TernaryExpression, VoidType
 } from '../utils'
 
 const H_Number:slang_hir_visitor=(node:NumberLiteral,scope,call)=>{
@@ -65,10 +65,14 @@ const H_Member:slang_hir_visitor=(node:MemberPostfix,scope,call)=>{
         }
         return ret
     }
-    //node.expr一定是class/interface类型的,顺着类型查成员id
+    //按接收者类型查成员:类用路径,number/boolean 用 value 块模块名
     if(chain==null){
-        const type=node.expr.type as ClassType
-        const id=scope.symbol_get(type.local.join('.')+'.'+node.name)
+        const t=node.expr.type instanceof ReferenceType?node.expr.type.t:node.expr.type
+        let base:string[]=null
+        if(t instanceof ClassType)base=t.local
+        else if(t instanceof NumberType)base=['number']
+        else if(t instanceof BooleanType)base=['boolean']
+        const id=base==null?scope.symbol_get(node.name):scope.symbol_get(base.join('.')+'.'+node.name)
         return index(call(node.expr),id)
     }
     //这种情况得研究一下,就是成员链,先把最前面的看一下是不是link

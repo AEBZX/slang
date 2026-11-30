@@ -132,6 +132,6 @@ export function left_addr(set_arg:IRArgs,target:HExpr,tool:IRTool,call:(data:HIR
         const index=IRArgs.reg(tool.temp_alloc())
         expr_set(offset,target.target,tool,call)
         expr_set(index,target.index,tool,call)
-        tool.push(new OFFSET_GET(set_arg,offset,index))
+        tool.push(new OFFSET_GET(set_arg,offset,to_v(index)))
     }
 }

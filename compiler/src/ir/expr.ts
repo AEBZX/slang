@@ -84,8 +84,7 @@ const G_IndexExpr:slang_ir_factory=(data:HIndexExpr,tool,call)=>{
     const index=IRArgs.reg(tool.temp_alloc())
     expr_set(offset,data.target,tool,call)
     expr_set(index,data.index,tool,call)
-    tool.push(new OFFSET_GET(set_arg,offset,index))
-    tool.push(new REF(set_arg,to_v(tool.set_arg)))
+    tool.push(new OFFSET_GET(set_arg,offset,to_v(index)))
 }
 const G_PostInc:slang_ir_factory=(data:HPostIncrementExpr,tool,call)=>{
     const set_arg=tool.set_arg
@@ -185,9 +184,9 @@ const G_Ternary:slang_ir_factory=(data:HTernaryExpr,tool,call)=>{
     expr_set(left,data.trueExpr,tool,call)
     expr_set(right,data.falseExpr,tool,call)
     tool.replace(true_block.data)
-    tool.push(new MOV(set_arg,left))
+    tool.push(new MOV(set_arg,to_v(left)))
     tool.replace(false_block.data)
-    tool.push(new MOV(set_arg,right))
+    tool.push(new MOV(set_arg,to_v(right)))
     tool.replace(now)
     tool.push(new CZ(true_block,IRArgs.reg(1),cond))
     tool.push(new NOT(cond,to_v(cond)))

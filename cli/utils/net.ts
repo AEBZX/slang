@@ -15,16 +15,16 @@ function check<T>(res:Result<T>){
     return res.data
 }
 async function download_vm(version:string){
-    return Buffer.from(check((await ajax.post('/api/download/vm',{version})).data) as string,'base64')
+    return Buffer.from(check((await ajax.post('/download/vm',{version})).data) as string,'base64')
 }
 async function download_module(name:string,version:string){
-    return Buffer.from(check((await ajax.post('/api/download/module',{name,version})).data) as string,'base64')
+    return Buffer.from(check((await ajax.post('/download/module',{name,version})).data) as string,'base64')
 }
 async function download_compiler(large_version:string,small_version:string){
-    return check<string>((await ajax.post('/api/download/compiler',{large_version,small_version})).data)
+    return check<string>((await ajax.post('/download/compiler',{large_version,small_version})).data)
 }
 async function list_vm(){
-    return check<VMConfig>((await ajax.get('/api/list/vm')).data)
+    return check<VMConfig>((await ajax.get('/list/vm')).data)
 }
 async function list_module(){
     return check<ModuleConfig>((await ajax.get('/api/list/module')).data)

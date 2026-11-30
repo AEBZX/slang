@@ -14,7 +14,7 @@ INSTRUCTION_TWO_PARAM(thread,{
     rt->father->malloc(static_cast<uint32_t>(p1),static_cast<uint32_t>(p2),rt);
 })
 INSTRUCTION_THREE_PARAM(jz,{
-    if (p3==1)
+    if (reg_data(_slot_i(p3)).value==1)
     {
         rt->frame.block=p1;
         rt->frame.frame=p2;
@@ -22,16 +22,17 @@ INSTRUCTION_THREE_PARAM(jz,{
     }
 })
 INSTRUCTION_THREE_PARAM(cz,{
-    if (p3==0)
+    if (reg_data(_slot_i(p3)).value==1)
     {
-        rt->frame_stack.push(rt->frame);
+        //frame=0 是块级跳转,frame=1 才当调用压栈
+        if (p2!=0)rt->frame_stack.push(rt->frame);
         rt->frame.block=p1;
         rt->frame.frame=p2;
         rt->frame.pc=0;
     }
 })
 INSTRUCTION_THREE_PARAM(tz,{
-    if (p3==0)
+    if (reg_data(_slot_i(p3)).value==1)
         rt->father->malloc(static_cast<uint32_t>(p1),static_cast<uint32_t>(p2),rt);
 })
 INSTRUCTION_ONE_PARAM(ret,{
@@ -40,11 +41,8 @@ INSTRUCTION_ONE_PARAM(ret,{
         rt->stop();
         return;
     }
-    data::runtime_data back=rt->frame_stack.top();
+    rt->frame=rt->frame_stack.top();
     rt->frame_stack.pop();
-    ++back.pc;
-    rt->frame=back;
-    //跨过了 try 的帧就撤销中断登记
     if (rt->int_register&&rt->frame_stack.size()<rt->halt.frame_stack.size())
         rt->int_register=false;
 })
@@ -56,9 +54,7 @@ INSTRUCTION_ONE_PARAM(int_register,{
 })
 INSTRUCTION_ONE_PARAM(int,{
     if (!rt->int_register)rt->stop();
-    rt->throw_data.null=false;
-    rt->throw_data.value=p1;
-    rt->throw_data.offset.clear();
+    deep_copy(rt,rt->throw_data,reg_data(_slot_i(p1)));
     rt->frame_stack=rt->halt.frame_stack;
     rt->frame=rt->halt.frame;
     rt->frame_stack.push(rt->frame);
@@ -67,7 +63,7 @@ INSTRUCTION_ONE_PARAM(int,{
     rt->frame.pc=0;
 })
 INSTRUCTION_ONE_PARAM(int_get,{
-    set_scalar(rt,reg_data(p1),rt->throw_data.value);
+    deep_copy(rt,reg_data(_slot_i(p1)),rt->throw_data);
 })
 void init_control()
 {

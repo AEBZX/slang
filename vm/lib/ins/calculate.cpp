@@ -1,48 +1,48 @@
 #include "instruction.h"
 INSTRUCTION_TWO_PARAM(not,{
-    set_scalar(rt,reg_data(p1),!p2);
+    set_scalar(rt,reg_data(_slot_i(p1)),!p2);
 })
 INSTRUCTION_TWO_PARAM(bit_not,{
-    set_scalar(rt,reg_data(p1),~p2);
+    set_scalar(rt,reg_data(_slot_i(p1)),~p2);
 })
 INSTRUCTION_THREE_PARAM(add,{
-    set_scalar(rt,reg_data(p1),p2+p3);
+    set_scalar(rt,reg_data(_slot_i(p1)),p2+p3);
 })
 INSTRUCTION_THREE_PARAM(sub,{
-    set_scalar(rt,reg_data(p1),p2-p3);
+    set_scalar(rt,reg_data(_slot_i(p1)),p2-p3);
 })
 INSTRUCTION_THREE_PARAM(mul,{
-    set_scalar(rt,reg_data(p1),p2*p3);
+    set_scalar(rt,reg_data(_slot_i(p1)),p2*p3);
 })
 INSTRUCTION_THREE_PARAM(div,{
-    set_scalar(rt,reg_data(p1),p2/p3);
+    set_scalar(rt,reg_data(_slot_i(p1)),p2/p3);
 })
 INSTRUCTION_THREE_PARAM(mod,{
-    set_scalar(rt,reg_data(p1),p2%p3);
+    set_scalar(rt,reg_data(_slot_i(p1)),p2%p3);
 })
 INSTRUCTION_THREE_PARAM(and,{
-    set_scalar(rt,reg_data(p1),p2&p3);
+    set_scalar(rt,reg_data(_slot_i(p1)),p2&p3);
 })
 INSTRUCTION_THREE_PARAM(or,{
-    set_scalar(rt,reg_data(p1),p2|p3);
+    set_scalar(rt,reg_data(_slot_i(p1)),p2|p3);
 })
 INSTRUCTION_THREE_PARAM(xor,{
-    set_scalar(rt,reg_data(p1),p2^p3);
+    set_scalar(rt,reg_data(_slot_i(p1)),p2^p3);
 })
 INSTRUCTION_THREE_PARAM(shl,{
-    set_scalar(rt,reg_data(p1),p2<<p3);
+    set_scalar(rt,reg_data(_slot_i(p1)),p2<<p3);
 })
 INSTRUCTION_THREE_PARAM(shr,{
-    set_scalar(rt,reg_data(p1),p2>>p3);
+    set_scalar(rt,reg_data(_slot_i(p1)),p2>>p3);
 })
 INSTRUCTION_THREE_PARAM(eq,{
-    set_scalar(rt,reg_data(p1),p2==p3);
+    set_scalar(rt,reg_data(_slot_i(p1)),p2==p3);
 })
 INSTRUCTION_THREE_PARAM(grt,{
-    set_scalar(rt,reg_data(p1),p2>p3);
+    set_scalar(rt,reg_data(_slot_i(p1)),p2>p3);
 })
 INSTRUCTION_THREE_PARAM(smr,{
-    set_scalar(rt,reg_data(p1),p2<p3);
+    set_scalar(rt,reg_data(_slot_i(p1)),p2<p3);
 })
 void init_calculate()
 {

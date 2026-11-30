@@ -169,18 +169,22 @@ data::Coro worker(runtime::Runtime* rt)
     {
         auto* _ins=rt->father->get(rt->frame.block);
         if (_ins==nullptr)break;
-        if (rt->frame.pc<0||_ins->size()<=static_cast<std::size_t>(rt->frame.pc))break;
+        if (rt->frame.pc<0||_ins->size()<=static_cast<std::size_t>(rt->frame.pc))
+        {
+            if (rt->frame_stack.empty())break;
+            rt->frame=rt->frame_stack.top();
+            rt->frame_stack.pop();
+            continue;
+        }
         auto& ins=_ins->at(rt->frame.pc);
         co_await data::scheduler().wait_until([&]
         {
             return ins.cond(rt,ins.param1,ins.param2,ins.param3);
         });
-        const int pc=rt->frame.pc;
+        ++rt->frame.pc;
         ins.lock(rt,ins.param1,ins.param2,ins.param3);
         ins.ins(rt,ins.param1,ins.param2,ins.param3);
         ins.free(rt,ins.param1,ins.param2,ins.param3);
-        //跳转/调用/返回自己改了 pc,其余顺序下一条
-        if (rt->frame.pc==pc)++rt->frame.pc;
         data::scheduler().notify_all();
     }
     rt->father->finish();

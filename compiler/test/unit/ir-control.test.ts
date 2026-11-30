@@ -31,8 +31,9 @@ describe('ir control: if 的 CZ/NOT/CZ 编排', () => {
         const all = blocks.flatMap(b => b.ins)
         const czs = all.filter(i => i instanceof CZ)
         expect(czs.length).toBe(2)
+        //条件 x != null 自己编译成 !(x == null),再加上 if 的 NOT
         const nots = all.filter(i => i instanceof NOT)
-        expect(nots.length).toBe(1)
+        expect(nots.length).toBe(2)
     })
 })
 
@@ -44,7 +45,7 @@ describe('ir control: while 的循环结构', () => {
         const czs = all.filter(i => i instanceof CZ)
         expect(czs.length).toBe(2)
         const nots = all.filter(i => i instanceof NOT)
-        expect(nots.length).toBe(1)
+        expect(nots.length).toBe(2)
         //无条件 JMP 存在(回环或继续)
         const jmps = all.filter(i => i.constructor.name === 'JMP' || (i as any).constructor === (new JMP(null as any) as any).constructor)
         expect(jmps.length).toBeGreaterThan(0)

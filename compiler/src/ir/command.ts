@@ -49,17 +49,21 @@ const I_If:slang_ir_factory=(data:HIfStatement,tool,call)=>{
     const cond=tool.temp_alloc()
     const true_block=tool.create()
     const false_block=tool.create()
+    const after_block=tool.create()
     tool.offset.set(true_block,tool.offset.get(tool.block_id))
     tool.offset.set(false_block,tool.offset.get(tool.block_id))
+    tool.offset.set(after_block,tool.offset.get(tool.block_id))
     expr_set(IRArgs.reg(cond),data.condition,tool,call)
     tool.push(new CZ(IRArgs.reg(true_block),IRArgs.reg(0),IRArgs.reg(cond)))
     tool.push(new NOT(IRArgs.reg(cond),IRArgs.value(cond)))
     tool.push(new CZ(IRArgs.reg(false_block),IRArgs.reg(0),IRArgs.reg(cond)))
     tool.block_id=true_block
     call(data.commands)
+    tool.push(new JMP(IRArgs.reg(after_block),IRArgs.reg(0)))
     tool.block_id=false_block
     call(data.else_)
-    tool.block_id=block_id
+    tool.push(new JMP(IRArgs.reg(after_block),IRArgs.reg(0)))
+    tool.block_id=after_block
 }
 const I_Await:slang_ir_factory=(data:HAwait,tool,call)=>{
     const block_id=tool.block_id

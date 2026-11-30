@@ -1,15 +1,15 @@
 #include "instruction.h"
 INSTRUCTION_TWO_PARAM(mov,{
     if (p2_is_value)
-        deep_copy(rt,reg_data(p1),reg_data(param2));
+        deep_copy(rt,reg_data(_slot_i(p1)),reg_data(p2_at));
     else
-        set_scalar(rt,reg_data(p1),p2);
+        set_scalar(rt,reg_data(_slot_i(p1)),p2);
 })
 INSTRUCTION_TWO_PARAM(ref,{
-    deep_copy(rt,reg_data(p1),reg_data(p2));
+    deep_copy(rt,reg_data(_slot_i(p1)),reg_data(p2));
 })
 INSTRUCTION_TWO_PARAM(alloc,{
-    set_scalar(rt,reg_data(p1),static_cast<int>(rt->father->memory.malloc(static_cast<uint32_t>(p2))));
+    set_scalar(rt,reg_data(_slot_i(p1)),static_cast<int>(rt->father->memory.malloc(static_cast<uint32_t>(p2))));
 })
 INSTRUCTION_ONE_PARAM(thread_only,{
     for (auto& [id,runtime]:rt->father->runtime)
@@ -28,29 +28,25 @@ INSTRUCTION_ONE_PARAM(push,{
         rt->stack.push(src);
     }
     else
-        rt->stack.push(reg_data(p1));
+        rt->stack.push(reg_data(_slot_i(p1)));
 })
 INSTRUCTION_ONE_PARAM(pop,{
     if (rt->stack.empty())return;
-    deep_copy(rt,reg_data(p1),rt->stack.top());
+    deep_copy(rt,reg_data(_slot_i(p1)),rt->stack.top());
     rt->stack.pop();
 })
 INSTRUCTION_THREE_PARAM(offset_set,{
-    auto& obj=reg_data(p1);
+    auto& obj=reg_data(_slot_i(p1));
     const uint32_t index=static_cast<uint32_t>(p2);
     if (!obj.offset.contains(index))
         obj.offset[index]=rt->father->memory.malloc(1);
-    auto& dst=rt->father->memory[obj.offset[index]];
-    if (p3_is_value)
-        deep_copy(rt,dst,reg_data(param3));
-    else
-        set_scalar(rt,dst,p3);
+    deep_copy(rt,rt->father->memory[obj.offset[index]],reg_data(_slot_i(p3)));
 })
 INSTRUCTION_THREE_PARAM(offset_get,{
-    auto& obj=reg_data(p2);
+    auto& obj=reg_data(_slot_i(p2));
     const uint32_t index=static_cast<uint32_t>(p3);
     if (!obj.offset.contains(index))return;
-    deep_copy(rt,reg_data(p1),rt->father->memory[obj.offset[index]]);
+    deep_copy(rt,reg_data(_slot_i(p1)),rt->father->memory[obj.offset[index]]);
 })
 void init_data()
 {

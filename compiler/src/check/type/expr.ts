@@ -333,7 +333,13 @@ const Type_Binary:slang_check_visitor=(ast:BinaryExpression,scope,call)=>{
         ast.type=new BooleanType()
         return
     }
-    if(ast.left.type instanceof NumberType&&ast.right.type instanceof NumberType){
+    const left_type=to_right(ast.left.type)
+    const right_type=to_right(ast.right.type)
+    if(['==','!=','<','>','<=','>='].includes(ast.op)&&left_type instanceof NumberType&&right_type instanceof NumberType){
+        ast.type=new BooleanType()
+        return
+    }
+    if(left_type instanceof NumberType&&right_type instanceof NumberType){
         ast.type=new NumberType()
         return
     }
