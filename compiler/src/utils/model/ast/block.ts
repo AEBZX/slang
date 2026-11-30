@@ -14,6 +14,7 @@ export class Modifier extends ASTTree{
 }
 export class Block extends ASTTree{
     global_local:string[]
+    symbol_id:number=-1
     constructor(public modifiers:Modifier,public name:string) {
         super()
     }

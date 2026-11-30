@@ -86,7 +86,8 @@ export function register(scope:HScope,block:Block[]){
     for(const i of block) {
         scope = scope.enter()
         scope.path = scope.path == '' ? i.name : scope.path + '.' + i.name
-        const id=scope.global_id()
+        if(i.symbol_id<0)i.symbol_id=scope.global_id()
+        const id=i.symbol_id
         scope.global.symbol_set(scope.path,id)
         if(i.modifiers.unstatic)
             scope.global.mark(id)
@@ -97,7 +98,8 @@ export function register(scope:HScope,block:Block[]){
     const run=(path:string,_block:Block[])=>{
         for(const i of _block) {
             const _path = path == '' ? i.name : path + '.' + i.name
-            const id=scope.global_id()
+            if(i.symbol_id<0)i.symbol_id=scope.global_id()
+            const id=i.symbol_id
             scope.symbol_set(_path, id)
             if(i.modifiers.unstatic)
                 scope.mark(id)

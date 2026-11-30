@@ -258,7 +258,7 @@ void util::command(const std::string& data)
     system(data.c_str());
 }
 
-std::string util::sleep(uint32_t time)
+void util::sleep(uint32_t time)
 {
     Sleep(time);
 }

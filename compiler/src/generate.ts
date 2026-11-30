@@ -98,9 +98,9 @@ const G_CALL:slang_generate_visitor=(data:CALL)=>fill(data,data.target,data.fram
 const G_THREAD:slang_generate_visitor=(data:THREAD)=>fill(data,data.target,data.frame)
 const G_RET:slang_generate_visitor=(data:RET)=>fill(data,data.frame)
 const G_PUSH:slang_generate_visitor=(data:PUSH)=>fill(data,data.target)
-const G_POP:slang_generate_visitor=(data:POP)=>fill(data)
+const G_POP:slang_generate_visitor=(data:POP)=>fill(data,data.target)
 const G_OFFSET_SET:slang_generate_visitor=(data:OFFSET_SET)=>fill(data,data.target,data.offset,data.value)
-const G_OFFSET_GET:slang_generate_visitor=(data:OFFSET_GET)=>fill(data,data.data,data.target,data.offset)
+const G_OFFSET_GET:slang_generate_visitor=(data:OFFSET_GET)=>fill(data,data.target,data.data,data.offset)
 const G_IN:slang_generate_visitor=(data:IN)=>fill(data,data.oper,data.target)
 const G_OUT:slang_generate_visitor=(data:OUT)=>fill(data,data.oper,data.target)
 const G_DELETE:slang_generate_visitor=(data:DELETE)=>fill(data,data.data,data.offset)
@@ -139,6 +139,9 @@ export default new Generate().use(new Map<any,slang_generate_visitor>([
 .use((scope:OPTTool,call)=>{
     let head:Buffer[]=[]
     head.push(Buffer.from('SLANG','utf-8'),Buffer.from('bzx-ins1','utf-8'))
+    let id_space=Buffer.alloc(8)
+    id_space.writeBigUInt64BE(BigInt(scope.index))
+    head.push(id_space)
     let code:Buffer[]=[]
     code.push(Buffer.from('CODE_START','utf-8'))
     for(const [number,data] of scope.code){

@@ -1,75 +1,73 @@
 #include "instruction.h"
 INSTRUCTION_TWO_PARAM(jmp,{
-    rt->frame.block=reg_data(p1).value;
-    rt->frame.frame=reg_data(p2).value;
+    rt->frame.block=p1;
+    rt->frame.frame=p2;
+    rt->frame.pc=0;
 })
 INSTRUCTION_TWO_PARAM(call,{
     rt->frame_stack.push(rt->frame);
-    rt->frame.block=reg_data(p1).value;
-    rt->frame.frame=reg_data(p2).value;
+    rt->frame.block=p1;
+    rt->frame.frame=p2;
+    rt->frame.pc=0;
 })
 INSTRUCTION_TWO_PARAM(thread,{
-    rt->father->malloc(reg_data(p1).value,reg_data(p1).value,rt);
+    rt->father->malloc(static_cast<uint32_t>(p1),static_cast<uint32_t>(p2),rt);
 })
 INSTRUCTION_THREE_PARAM(jz,{
-    if (reg_data(p3).value==1)
+    if (p3==1)
     {
-        rt->frame.block=reg_data(p1).value;
-        rt->frame.frame=reg_data(p2).value;
+        rt->frame.block=p1;
+        rt->frame.frame=p2;
+        rt->frame.pc=0;
     }
 })
 INSTRUCTION_THREE_PARAM(cz,{
-    if (reg_data(p3).value==0)
+    if (p3==0)
     {
         rt->frame_stack.push(rt->frame);
-        rt->frame.block=reg_data(p1).value;
-        rt->frame.frame=reg_data(p2).value;
+        rt->frame.block=p1;
+        rt->frame.frame=p2;
+        rt->frame.pc=0;
     }
 })
 INSTRUCTION_THREE_PARAM(tz,{
-    if (reg_data(p3).value==0)
-        rt->father->malloc(reg_data(p1).value,reg_data(p1).value,rt);
+    if (p3==0)
+        rt->father->malloc(static_cast<uint32_t>(p1),static_cast<uint32_t>(p2),rt);
 })
 INSTRUCTION_ONE_PARAM(ret,{
-    bool next_int_kill=false;
-    while (true)
+    if (rt->frame_stack.empty())
     {
-        if (next_int_kill)
-        {
-            rt->int_register=false;
-        }
-        if (rt->frame_stack.empty())
-        {
-            rt->stop();
-            return;
-        }
-        data::runtime_data tmp=rt->frame_stack.top();
-        rt->frame_stack.pop();
-        if (rt->frame_stack.size()==rt->halt.frame_stack.size())
-        {
-            next_int_kill=true;
-        }
-        if (tmp.frame==reg_data(p1).value)
-            break;
+        rt->stop();
+        return;
     }
+    data::runtime_data back=rt->frame_stack.top();
+    rt->frame_stack.pop();
+    ++back.pc;
+    rt->frame=back;
+    //跨过了 try 的帧就撤销中断登记
+    if (rt->int_register&&rt->frame_stack.size()<rt->halt.frame_stack.size())
+        rt->int_register=false;
 })
 INSTRUCTION_ONE_PARAM(int_register,{
     rt->halt.frame_stack=rt->frame_stack;
     rt->halt.frame=rt->frame;
-    rt->halt.block=reg_data(p1).value;
+    rt->halt.block=p1;
     rt->int_register=true;
 })
 INSTRUCTION_ONE_PARAM(int,{
     if (!rt->int_register)rt->stop();
-    rt->throw_data=reg_data(p1);
+    rt->throw_data.null=false;
+    rt->throw_data.value=p1;
+    rt->throw_data.offset.clear();
     rt->frame_stack=rt->halt.frame_stack;
     rt->frame=rt->halt.frame;
     rt->frame_stack.push(rt->frame);
     rt->frame.block=rt->halt.block;
     rt->frame.frame=0;
+    rt->frame.pc=0;
 })
 INSTRUCTION_ONE_PARAM(int_get,{
-    deep_copy(rt,reg_data(p1),rt->throw_data);
+    set_scalar(rt,reg_data(p1),rt->throw_data.value);
 })
 void init_control()
 {

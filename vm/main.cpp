@@ -1,4 +1,5 @@
 #include "main.h"
+#include "lib/ins/instruction.h"
 
 static std::string acp_to_utf8(const char* s)
 {
@@ -19,13 +20,15 @@ int main(const int argc, char** argv)
     for (int i = 0; i < argc; i++)
         args.push_back(acp_to_utf8(argv[i]));
     util::init(args);
+    instruction::init();
     if (args.size() < 2)
     {
         util::print("不能执行滚木");
         return 0;
     }
-    auto command = sbin::decode(util::readBinary(args[1]));
-    runtime::Manage manage=runtime::Manage(command);
+    uint32_t id_max=0;
+    auto command = sbin::decode(util::readBinary(args[1]),&id_max);
+    runtime::Manage manage=runtime::Manage(command,id_max);
     util::print("Help poor children in Uganda\n");
     manage.start();
     return 0;

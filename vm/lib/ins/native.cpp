@@ -289,4 +289,17 @@ void in(runtime::Runtime*rt,data::reg& p1,data::reg& p2)
     }
 }
 INSTRUCTION_TWO_PARAM(in,{
+    data::reg oper;
+    oper.null=false;
+    oper.value=p1;
+    in(rt,oper,reg_data(p2));
 })
+INSTRUCTION_TWO_PARAM(out,{
+    if (rt->out.empty())return;
+    deep_copy(rt,reg_data(p2),rt->out.top());
+    rt->out.pop();
+})
+void init_native() {
+    register_two_param(in,COMMAND_ID_OFFSET(15))
+    register_two_param(out,COMMAND_ID_OFFSET(16))
+}

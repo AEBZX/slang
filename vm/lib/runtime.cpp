@@ -73,117 +73,85 @@ runtime::VMemory::VMemory()=default;
 runtime::VMemory::~VMemory()=default;
 data::reg& runtime::VMemory::operator[](uint32_t index)
 {
-    uint32_t page_index=index/SLANG_PAGE_SIZE;
-    uint32_t data_index=index%SLANG_PAGE_SIZE;
-    if (!pages[page_index].use(data_index))malloc(page_index);
-    return pages[page_index][data_index];
+    ensure(index+1);
+    return pages[index/SLANG_PAGE_SIZE][static_cast<uint8_t>(index%SLANG_PAGE_SIZE)];
 }
 uint32_t runtime::VMemory::malloc(uint32_t size)
 {
-    uint32_t ret=-1;
     std::lock_guard lock(malloc_mtx);
-    if (size==1)
+    if (size==0)size=1;
+    uint32_t start=base;
+    uint32_t run=0;
+    for (uint32_t index=base;;index++)
     {
-        uint32_t block_offset=0;
-        for (auto& i : pages)
+        if (slot_use(index))
         {
-            //优先填充碎片
-            if (!i.use())continue;
-            if (i.use()&&i.all_use())continue;
-            for (uint8_t index=0;index<SLANG_PAGE_SIZE;index++)
-                if (!i.use(index))
-                {
-                    pages[block_offset].malloc(index);
-                    ret=block_offset*SLANG_PAGE_SIZE+index;
-                    goto ret;
-                }
-            block_offset++;
+            run=0;
+            start=index+1;
+            continue;
         }
+        if (run==0)start=index;
+        if (++run==size)break;
     }
+    ensure(start+size);
+    for (uint32_t index=start;index<start+size;index++)
     {
-        uint32_t need_page_num=size/SLANG_PAGE_SIZE+(size%SLANG_PAGE_SIZE?1:0);
-        uint32_t start=-1;
-        uint32_t page=0;
-        uint32_t index=0;
-        //是否有足够的连续空闲页
-        for (auto& i:pages)
-        {
-            if (!i.use())
-            {
-                if (start==-1)start=index;
-                page++;
-                if (page==need_page_num)goto malloc;
-                goto end;
-            }
-            if (i.use())
-            {
-                start=-1;
-                page=0;
-            }
-            end:
-            index++;
-        }
-        //此时page是末尾空闲页且页数不够,申请新页
-        start=index+need_page_num-page;
-        page=need_page_num;
-        malloc:
-        for (uint32_t i=start;i<start+page;i++)
-        {
-            pages[i]=VMemoryPage(i==start+page-1?size%SLANG_PAGE_SIZE:SLANG_PAGE_SIZE);
-        }
-        ret=start*SLANG_PAGE_SIZE;
+        const uint32_t page_index=index/SLANG_PAGE_SIZE;
+        const uint8_t data_index=static_cast<uint8_t>(index%SLANG_PAGE_SIZE);
+        pages[page_index].malloc(data_index);
+        pages[page_index][data_index]=data::reg();
     }
-    ret:
-    return ret;
+    return start;
 }
 void runtime::VMemory::lock(uint32_t index)
 {
-    uint32_t page_index=index/SLANG_PAGE_SIZE;
-    uint32_t data_index=index%SLANG_PAGE_SIZE;
-    pages[page_index].lock(data_index);
+    ensure(index+1);
+    pages[index/SLANG_PAGE_SIZE].lock(static_cast<uint8_t>(index%SLANG_PAGE_SIZE));
 }
 void runtime::VMemory::unlock(uint32_t index)
 {
-    uint32_t page_index=index/SLANG_PAGE_SIZE;
-    uint32_t data_index=index%SLANG_PAGE_SIZE;
-    pages[page_index].unlock(data_index);
+    ensure(index+1);
+    pages[index/SLANG_PAGE_SIZE].unlock(static_cast<uint8_t>(index%SLANG_PAGE_SIZE));
 }
 void runtime::VMemory::free(uint32_t index)
 {
-    uint32_t page_index=index/SLANG_PAGE_SIZE;
-    uint32_t data_index=index%SLANG_PAGE_SIZE;
-    pages[page_index].free(data_index);
+    if (index/SLANG_PAGE_SIZE>=pages.size())return;
+    pages[index/SLANG_PAGE_SIZE].free(static_cast<uint8_t>(index%SLANG_PAGE_SIZE));
 }
 bool runtime::VMemory::is_lock(uint32_t index)
 {
-    uint32_t page_index=index/SLANG_PAGE_SIZE;
-    uint32_t data_index=index%SLANG_PAGE_SIZE;
-    return pages[page_index].is_lock(data_index);
+    if (index/SLANG_PAGE_SIZE>=pages.size())return false;
+    return pages[index/SLANG_PAGE_SIZE].is_lock(static_cast<uint8_t>(index%SLANG_PAGE_SIZE));
 }
 void runtime::VMemory::free(uint32_t start, uint32_t end)
 {
-    //分成整页
-    uint32_t start_block = start / SLANG_PAGE_SIZE;
-    uint32_t end_block = end / SLANG_PAGE_SIZE;
-    for (uint32_t i=start_block;i<=end_block;i++)
-    {
-        pages[i].free();
-    }
-    //残余的也释放掉
-    for (uint32_t i=start;i<start_block*SLANG_PAGE_SIZE;i++)
-        free(i);
-    for (uint32_t i=end_block*SLANG_PAGE_SIZE;i<=end;i++)
-        free(i);
+    for (uint32_t index=start;index<end;index++)
+        free(index);
+}
+bool runtime::VMemory::slot_use(uint32_t index)
+{
+    const uint32_t page_index=index/SLANG_PAGE_SIZE;
+    if (page_index>=pages.size())return false;
+    return pages[page_index].use()&&pages[page_index].use(static_cast<uint8_t>(index%SLANG_PAGE_SIZE));
+}
+void runtime::VMemory::ensure(uint32_t slots)
+{
+    const uint32_t page_num=slots/SLANG_PAGE_SIZE+(slots%SLANG_PAGE_SIZE?1:0);
+    while (pages.size()<page_num)
+        pages.emplace_back(0);
 }
 runtime::Runtime::Runtime(uint32_t _id,uint32_t _frame,uint32_t _block, Runtime* extends, Manage* _father)
 {
     id=_id;
+    //入口运行时也要有帧信息:extends 为空时原来 frame 从未赋值
+    frame.frame=_frame;
+    frame.block=_block;
+    frame.pc=0;
+    _stop=false;
     if (extends!=nullptr)
     {
         stack=extends->stack;
         out=extends->out;
-        frame.frame=_frame;
-        frame.block=_block;
     }
     parent=extends;
     father=_father;
@@ -197,20 +165,25 @@ uint32_t runtime::Runtime::real_index(uint32_t index)
 }
 data::Coro worker(runtime::Runtime* rt)
 {
-    auto* _ins=rt->father->get(rt->frame.block);
-    for (int i=0;i<_ins->size();i++)
+    while (!rt->_stop)
     {
-        auto& ins=_ins->at(i);
-        if (rt->_stop)co_return;
+        auto* _ins=rt->father->get(rt->frame.block);
+        if (_ins==nullptr)break;
+        if (rt->frame.pc<0||_ins->size()<=static_cast<std::size_t>(rt->frame.pc))break;
+        auto& ins=_ins->at(rt->frame.pc);
         co_await data::scheduler().wait_until([&]
         {
             return ins.cond(rt,ins.param1,ins.param2,ins.param3);
         });
+        const int pc=rt->frame.pc;
         ins.lock(rt,ins.param1,ins.param2,ins.param3);
         ins.ins(rt,ins.param1,ins.param2,ins.param3);
         ins.free(rt,ins.param1,ins.param2,ins.param3);
+        //跳转/调用/返回自己改了 pc,其余顺序下一条
+        if (rt->frame.pc==pc)++rt->frame.pc;
         data::scheduler().notify_all();
     }
+    rt->father->finish();
     co_return;
 }
 void runtime::Runtime::stop()
@@ -221,9 +194,10 @@ void runtime::Runtime::start()
 {
     data::scheduler().spawn(worker(this));
 }
-runtime::Manage::Manage(const std::unordered_map<uint32_t, std::vector<instruction_task>>& ins)
+runtime::Manage::Manage(const std::unordered_map<uint32_t, std::vector<instruction_task>>& ins,uint32_t base)
 {
     code=ins;
+    memory.base=base==0?1:base;
 }
 runtime::Manage::~Manage()=default;
 std::vector<runtime::instruction_task>* runtime::Manage::get(uint32_t id)
@@ -233,12 +207,34 @@ std::vector<runtime::instruction_task>* runtime::Manage::get(uint32_t id)
 }
 void runtime::Manage::malloc(uint32_t block,uint32_t frame,Runtime* extends)
 {
-    runtime[this->runtime_max.load()]=Runtime(this->runtime_max.fetch_add(1),frame,block,extends,this);
-    runtime[this->runtime_max.load()-1].start();
+    //先取号再建对象:赋值右值先于左值求值,两次 load 会导致键与 id 错位
+    const uint32_t id=this->runtime_max.fetch_add(1);
+    runtime[id]=Runtime(id,frame,block,extends,this);
+    //线程独占槽要随运行时分一份新的
+    if (extends!=nullptr)
+        for (auto& [slot,parent_slot]:extends->thread_only)
+        {
+            const uint32_t fresh=memory.malloc(1);
+            memory[fresh]=memory[parent_slot];
+            runtime[id].thread_only[slot]=fresh;
+        }
+    ++live;
+    runtime[id].start();
 }
 void runtime::Manage::start()
 {
     malloc(0,0,nullptr);
+    //等所有执行流结束再返回
+    std::unique_lock lock(done_mtx);
+    done_cv.wait(lock,[&]
+    {
+        return live.load()==0;
+    });
+}
+void runtime::Manage::finish()
+{
+    --live;
+    done_cv.notify_all();
 }
 void runtime::Manage::stop()
 {

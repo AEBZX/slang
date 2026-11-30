@@ -460,11 +460,14 @@ namespace runtime
         unsigned int page_size = SLANG_PAGE_SIZE;
         std::vector<VMemoryPage> pages;
         std::mutex malloc_mtx;
+        bool slot_use(uint32_t);
+        void ensure(uint32_t);
     public:
         VMemory();
         ~VMemory();
         VMemory(const VMemory&) = delete;
         VMemory& operator=(const VMemory&) = delete;
+        uint32_t base=1;
         data::reg& operator[](uint32_t);
         uint32_t malloc(uint32_t);
         void lock(uint32_t);
@@ -516,14 +519,18 @@ namespace runtime
     {
     public:
         std::atomic<uint32_t> runtime_max = 0;
-        Manage(const std::unordered_map<uint32_t, std::vector<instruction_task>>&);
+        Manage(const std::unordered_map<uint32_t, std::vector<instruction_task>>&,uint32_t base=0);
         ~Manage();
         Manage(const Manage&) = delete;
         Manage& operator=(const Manage&) = delete;
         VMemory memory;
         std::unordered_map<uint32_t, std::vector<instruction_task>> code;
         std::unordered_map<uint32_t, Runtime> runtime;
+        std::atomic<int> live{0};
+        std::mutex done_mtx;
+        std::condition_variable done_cv;
         void start();
+        void finish();
         void malloc(uint32_t, uint32_t,Runtime*);
         std::vector<instruction_task>* get(uint32_t);
         void stop();
@@ -533,6 +540,6 @@ namespace runtime
 
 namespace sbin
 {
-    std::unordered_map<uint32_t,std::vector<runtime::instruction_task>> decode(std::string src);
+    std::unordered_map<uint32_t,std::vector<runtime::instruction_task>> decode(std::string src,uint32_t* id_max=nullptr);
 }
 #endif

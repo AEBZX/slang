@@ -18,6 +18,9 @@ set(SLANG_VM_SOURCES lib/utils.cpp
         lib/runtime.cpp
         lib/ins/instruction.h
         lib/ins/data.cpp
+        lib/ins/control.cpp
+        lib/ins/calculate.cpp
+        lib/ins/native.cpp
         lib/decode.cpp)
 
 function(slang_static_runtime target)
@@ -49,10 +52,7 @@ function(slang_check_single_exe target)
     endif ()
 endfunction()
 
-add_executable(vm main.cpp ${SLANG_VM_SOURCES}
-        lib/ins/control.cpp
-        lib/ins/calculate.cpp
-        lib/ins/native.cpp)
+add_executable(vm main.cpp ${SLANG_VM_SOURCES})
 if (WIN32)
     target_link_libraries(vm PRIVATE ws2_32)
 endif ()
