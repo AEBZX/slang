@@ -14,6 +14,16 @@ import {
     OFFSET_SET, PUSH, RET, THREAD, TryStatement
 } from '../utils'
 const I_Assign:slang_ir_factory=(data:HAssign,tool,call)=>{
+    if(data.data instanceof HIndexExpr){
+        const addr=IRArgs.reg(tool.temp_alloc())
+        const index=IRArgs.reg(tool.temp_alloc())
+        const value=IRArgs.reg(tool.temp_alloc())
+        left_addr(addr,data.data.target,tool,call)
+        expr_set(index,data.data.index,tool,call)
+        expr_set(value,data.value,tool,call)
+        tool.push(new OFFSET_SET(to_v(addr),to_v(index),value))
+        return
+    }
     const left=tool.temp_alloc()
     const right=tool.temp_alloc()
     left_addr(IRArgs.reg(left),data.data,tool,call)

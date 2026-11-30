@@ -6,12 +6,22 @@ std:module{
             this.data = data;
             var length:number=0;
             for(i:data)length++;
+            delete length;
+            delete data;
         }
-        public unstatic sync operation = (data:string)=>void{
-            this=data;
+        public unstatic sync cast number[] (data:number[])=>void{
+            return this.data;
         }
-        public unstatic sync operation = (data:string,air:number)=>void{
-            this=data;
+        public unstatic sync operation = (data:number[],air:number)=>void{
+            this=new string(data);
+            delete data;
+        }
+        public unstatic sync operation = (data:number[])=>void{
+            this=new string(data);
+            delete data;
+        }
+        public unstatic sync operation + (data:number[])=>void{
+            var ret:number[]=this.ret;
         }
     }
 }

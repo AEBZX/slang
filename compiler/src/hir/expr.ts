@@ -65,7 +65,6 @@ const H_Member:slang_hir_visitor=(node:MemberPostfix,scope,call)=>{
         }
         return ret
     }
-    //按接收者类型查成员:类用路径,number/boolean 用 value 块模块名
     if(chain==null){
         const t=node.expr.type instanceof ReferenceType?node.expr.type.t:node.expr.type
         let base:string[]=null

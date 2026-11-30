@@ -38,6 +38,7 @@ INSTRUCTION_ONE_PARAM(pop,{
 INSTRUCTION_THREE_PARAM(offset_set,{
     auto& obj=reg_data(_slot_i(p1));
     const uint32_t index=static_cast<uint32_t>(p2);
+    obj.null=false;
     if (!obj.offset.contains(index))
         obj.offset[index]=rt->father->memory.malloc(1);
     deep_copy(rt,rt->father->memory[obj.offset[index]],reg_data(_slot_i(p3)));
@@ -45,7 +46,11 @@ INSTRUCTION_THREE_PARAM(offset_set,{
 INSTRUCTION_THREE_PARAM(offset_get,{
     auto& obj=reg_data(_slot_i(p2));
     const uint32_t index=static_cast<uint32_t>(p3);
-    if (!obj.offset.contains(index))return;
+    if (!obj.offset.contains(index))
+    {
+        set_null(reg_data(_slot_i(p1)));
+        return;
+    }
     deep_copy(rt,reg_data(_slot_i(p1)),rt->father->memory[obj.offset[index]]);
 })
 void init_data()

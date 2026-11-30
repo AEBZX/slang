@@ -24,7 +24,6 @@ INSTRUCTION_THREE_PARAM(jz,{
 INSTRUCTION_THREE_PARAM(cz,{
     if (reg_data(_slot_i(p3)).value==1)
     {
-        //frame=0 是块级跳转,frame=1 才当调用压栈
         if (p2!=0)rt->frame_stack.push(rt->frame);
         rt->frame.block=p1;
         rt->frame.frame=p2;
@@ -78,3 +77,4 @@ void init_control()
     register_one_param(int_register,COMMAND_ID_OFFSET(19))
     register_one_param(int_get,COMMAND_ID_OFFSET(20))
 }
+

@@ -6,7 +6,6 @@
 #define _value(A) rt->father->memory[rt->real_index(A)].value
 #define _param_reg(P,B) const int P##_raw=B; const int P##_at=rt->real_index(B); const int P=P##_raw; const bool P##_is_value=false;
 #define _param_value(P,B) const int P##_raw=B; const int P##_at=rt->real_index(B); const int P=rt->father->memory[P##_at].value; const bool P##_is_value=true;
-//操作数的槽号:reg 形式取映射后的槽,value 形式取槽里存的指针
 #define _slot_i(P) ((P##_is_value)?(P):(P##_at))
 #define _nolock(A) !rt->father->memory.is_lock(rt->real_index(A))
 #define _lock(A) rt->father->memory.lock(rt->real_index(A));
@@ -52,6 +51,7 @@ inline uint32_t offset_num(runtime::Runtime* rt,data::reg& dst)
 inline void copy_offset(runtime::Runtime* rt,data::reg& dst,data::reg& src,uint32_t& index)
 {
     dst.value=src.value;
+    dst.null=src.null;
     for (auto& [key,slot]:src.offset)
     {
         const uint32_t fresh=index++;
@@ -61,7 +61,6 @@ inline void copy_offset(runtime::Runtime* rt,data::reg& dst,data::reg& src,uint3
 }
 inline void deep_copy(runtime::Runtime* rt,data::reg& dst,data::reg& src)
 {
-    //先放掉 dst 原本挂的 offset
     for (auto& [key,value]:dst.offset)
         rt->father->memory.free(value);
     dst.offset.clear();
@@ -76,7 +75,12 @@ inline void deep_copy(runtime::Runtime* rt,data::reg& dst,data::reg& src)
     uint32_t start=rt->father->memory.malloc(need_memory);
     copy_offset(rt,dst,src,start);
 }
-//写标量:offset 表是指针,写标量时整表释放
+inline void set_null(data::reg& dst)
+{
+    dst.null=true;
+    dst.value=0;
+    dst.offset.clear();
+}
 inline void set_scalar(runtime::Runtime* rt,data::reg& dst,int value)
 {
     for (auto& [key,slot]:dst.offset)

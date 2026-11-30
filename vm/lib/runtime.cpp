@@ -143,7 +143,6 @@ void runtime::VMemory::ensure(uint32_t slots)
 runtime::Runtime::Runtime(uint32_t _id,uint32_t _frame,uint32_t _block, Runtime* extends, Manage* _father)
 {
     id=_id;
-    //入口运行时也要有帧信息:extends 为空时原来 frame 从未赋值
     frame.frame=_frame;
     frame.block=_block;
     frame.pc=0;
@@ -211,10 +210,8 @@ std::vector<runtime::instruction_task>* runtime::Manage::get(uint32_t id)
 }
 void runtime::Manage::malloc(uint32_t block,uint32_t frame,Runtime* extends)
 {
-    //先取号再建对象:赋值右值先于左值求值,两次 load 会导致键与 id 错位
     const uint32_t id=this->runtime_max.fetch_add(1);
     runtime[id]=Runtime(id,frame,block,extends,this);
-    //线程独占槽要随运行时分一份新的
     if (extends!=nullptr)
         for (auto& [slot,parent_slot]:extends->thread_only)
         {
@@ -228,7 +225,6 @@ void runtime::Manage::malloc(uint32_t block,uint32_t frame,Runtime* extends)
 void runtime::Manage::start()
 {
     malloc(0,0,nullptr);
-    //等所有执行流结束再返回
     std::unique_lock lock(done_mtx);
     done_cv.wait(lock,[&]
     {
