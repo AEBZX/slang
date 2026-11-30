@@ -51,7 +51,8 @@ endfunction()
 
 add_executable(vm main.cpp ${SLANG_VM_SOURCES}
         lib/ins/control.cpp
-        lib/ins/calculate.cpp)
+        lib/ins/calculate.cpp
+        lib/ins/native.cpp)
 if (WIN32)
     target_link_libraries(vm PRIVATE ws2_32)
 endif ()

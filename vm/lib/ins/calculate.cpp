@@ -36,7 +36,7 @@ INSTRUCTION_THREE_PARAM(shr,{
     reg_data(p1).value=reg_data(p2).value>>reg_data(p3).value;
 })
 INSTRUCTION_THREE_PARAM(eq,{
-    reg_data(p1).value=reg_data(p2).value==reg_data(p3).value;
+    reg_data(p1).value=deep_cmp(rt,reg_data(p2),reg_data(p3));
 })
 INSTRUCTION_THREE_PARAM(smr,{
     reg_data(p1).value=reg_data(p2).value<reg_data(p3).value;
@@ -44,3 +44,21 @@ INSTRUCTION_THREE_PARAM(smr,{
 INSTRUCTION_THREE_PARAM(grt,{
     reg_data(p1).value=reg_data(p2).value>reg_data(p3).value;
 })
+void init_calculate()
+{
+    register_two_param(not,COMMAND_ID_OFFSET(20))
+    register_two_param(bit_not,COMMAND_ID_OFFSET(21))
+    register_three_param(add,COMMAND_ID_OFFSET(22))
+    register_three_param(sub,COMMAND_ID_OFFSET(23))
+    register_three_param(mul,COMMAND_ID_OFFSET(24))
+    register_three_param(div,COMMAND_ID_OFFSET(25))
+    register_three_param(mod,COMMAND_ID_OFFSET(26))
+    register_three_param(shl,COMMAND_ID_OFFSET(27))
+    register_three_param(shr,COMMAND_ID_OFFSET(28))
+    register_three_param(and,COMMAND_ID_OFFSET(29))
+    register_three_param(or,COMMAND_ID_OFFSET(30))
+    register_three_param(xor,COMMAND_ID_OFFSET(31))
+    register_three_param(eq,COMMAND_ID_OFFSET(32))
+    register_three_param(grt,COMMAND_ID_OFFSET(33))
+    register_three_param(smr,COMMAND_ID_OFFSET(34))
+}

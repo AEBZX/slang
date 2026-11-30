@@ -243,7 +243,5 @@ void runtime::Manage::start()
 void runtime::Manage::stop()
 {
     for (auto& i:runtime)
-    {
         i.second.stop();
-    }
 }

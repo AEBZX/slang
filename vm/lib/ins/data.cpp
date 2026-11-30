@@ -34,4 +34,13 @@ INSTRUCTION_THREE_PARAM(offset_get,{
 })
 void init_data()
 {
+    register_two_param(mov,COMMAND_ID_OFFSET(0))
+    register_two_param(ref,COMMAND_ID_OFFSET(1))
+    register_two_param(alloc,COMMAND_ID_OFFSET(2))
+    register_one_param(thread_only,COMMAND_ID_OFFSET(3))
+    register_two_param(delete,COMMAND_ID_OFFSET(17))
+    register_one_param(push,COMMAND_ID_OFFSET(11))
+    register_one_param(pop,COMMAND_ID_OFFSET(12))
+    register_three_param(offset_set,COMMAND_ID_OFFSET(13))
+    register_three_param(offset_get,COMMAND_ID_OFFSET(14))
 }

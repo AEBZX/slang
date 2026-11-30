@@ -8,6 +8,7 @@ static std::filesystem::path tou8(const std::string& path)
 
 void util::init(const std::vector<std::string>& args)
 {
+    util::args=args;
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
     static WSADATA wsa;
@@ -255,4 +256,9 @@ void util::NetPool::close(const int& id)
 void util::command(const std::string& data)
 {
     system(data.c_str());
+}
+
+std::string util::sleep(uint32_t time)
+{
+    Sleep(time);
 }

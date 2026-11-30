@@ -7,74 +7,35 @@
 #define _nolock(A) !rt->father->memory.is_lock(rt->real_index(A))
 #define _lock(A) rt->father->memory.lock(rt->real_index(A));
 #define _free(A) rt->father->memory.unlock(rt->real_index(A));
-#define _head (runtime::Runtime* rt,const int param1,const int param2,const int param3)
+#define _head (runtime::Runtime* rt,int param1,int param2,int param3)
+#define register(A,B,C) {\
+    instruction::run_table[B]=A##_##C;\
+    instruction::lock_table[B]=A##_lock_##C;\
+    instruction::cond_table[B]=A##_cond_##C;\
+    instruction::free_table[B]=A##_free_##C;\
+}
 #define register_no_param(A,B) {\
-    instruction::run_table[B]=A##_;\
-    instruction::lock_table[B]=A##_lock;\
-    instruction::cond_table[B]=A##_cond;\
-    instruction::free_table[B]=A##_free;\
+    register(A,B,)\
 }
 #define register_one_param(A,B){\
-    instruction::run_table[B]=A##_reg;\
-    instruction::lock_table[B]=A##_lock_reg;\
-    instruction::cond_table[B]=A##_cond_reg;\
-    instruction::free_table[B]=A##_free_reg;\
-    instruction::run_table[B+1]=A##_value;\
-    instruction::lock_table[B+1]=A##_lock_value;\
-    instruction::cond_table[B+1]=A##_cond_value;\
-    instruction::free_table[B+1]=A##_free_value;\
+    register(A,B,reg)\
+    register(A,B+1,value)\
 }
 #define register_two_param(A,B){\
-    instruction::run_table[B]=A##_reg_reg;\
-    instruction::lock_table[B]=A##_lock_reg_reg;\
-    instruction::cond_table[B]=A##_cond_reg_reg;\
-    instruction::free_table[B]=A##_reg_reg_free;\
-    instruction::run_table[B+1]=A##_lock_reg_value;\
-    instruction::cond_table[B+1]=A##_cond_reg_value;\
-    instruction::free_table[B+1]=A##_free_reg_value;\
-    instruction::free_table[B+1]=A##_free_value_reg;\
-    instruction::run_table[B+2]=A##_value_reg;\
-    instruction::lock_table[B+2]=A##_lock_value_reg;\
-    instruction::cond_table[B+2]=A##_cond_value_reg;\
-    instruction::free_table[B+2]=A##_free_value_reg;\
-    instruction::run_table[B+3]=A##_value_value;\
-    instruction::lock_table[B+3]=A##_lock_value_value;\
-    instruction::cond_table[B+3]=A##_cond_value_value;\
-    instruction::free_table[B+3]=A##_free_value_value;\
+    register(A,B,reg_reg)\
+    register(A,B+1,reg_value)\
+    register(A,B+2,value_reg)\
+    register(A,B+3,value_value)\
 }
 #define register_three_param(A,B){\
-    instruction::run_table[B]=A##_reg_reg_reg;\
-    instruction::lock_table[B]=A##_lock_reg_reg_reg;\
-    instruction::cond_table[B]=A##_cond_reg_reg_reg;\
-    instruction::free_table[B]=A##_free_reg_reg_reg;\
-    instruction::run_table[B+1]=A##_reg_reg_value;\
-    instruction::lock_table[B+1]=A##_lock_reg_reg_value;\
-    instruction::cond_table[B+1]=A##_cond_reg_reg_value;\
-    instruction::free_table[B+1]=A##_free_reg_reg_value;\
-    instruction::run_table[B+2]=A##_reg_value_reg;\
-    instruction::lock_table[B+2]=A##_lock_reg_value_reg;\
-    instruction::cond_table[B+2]=A##_cond_reg_value_reg;\
-    instruction::free_table[B+2]=A##_free_reg_value_reg;\
-    instruction::run_table[B+3]=A##_reg_value_value;\
-    instruction::lock_table[B+3]=A##_lock_reg_value_value;\
-    instruction::cond_table[B+3]=A##_cond_reg_value_value;\
-    instruction::free_table[B+3]=A##_free_reg_value_value;\
-    instruction::run_table[B+4]=A##_value_reg_reg;\
-    instruction::lock_table[B+4]=A##_lock_value_reg_reg;\
-    instruction::cond_table[B+4]=A##_cond_value_reg_reg;\
-    instruction::free_table[B+4]=A##_free_value_reg_reg;\
-    instruction::run_table[B+5]=A##_value_reg_value;\
-    instruction::lock_table[B+5]=A##_lock_value_reg_value;\
-    instruction::cond_table[B+5]=A##_cond_value_reg_value;\
-    instruction::free_table[B+5]=A##_free_value_reg_value;\
-    instruction::run_table[B+6]=A##_value_value_reg;\
-    instruction::lock_table[B+6]=A##_lock_value_value_reg;\
-    instruction::cond_table[B+6]=A##_cond_value_value_reg;\
-    instruction::free_table[B+6]=A##_free_value_value_reg;\
-    instruction::run_table[B+7]=A##_value_value_value;\
-    instruction::lock_table[B+7]=A##_lock_value_value_value;\
-    instruction::cond_table[B+7]=A##_cond_value_value_value;\
-    instruction::free_table[B+7]=A##_free_value_value_value;\
+    register(A,B,reg_reg_reg)\
+    register(A,B+1,reg_reg_value)\
+    register(A,B+2,reg_value_reg)\
+    register(A,B+3,reg_value_value)\
+    register(A,B+4,value_reg_reg)\
+    register(A,B+5,value_reg_value)\
+    register(A,B+6,value_value_reg)\
+    register(A,B+7,value_value_value)\
 }
 inline uint32_t offset_num(runtime::Runtime* rt,data::reg& dst)
 {
@@ -112,6 +73,19 @@ void deep_copy(runtime::Runtime* rt,data::reg& src,data::reg& dst)
     }
     uint32_t start=rt->father->memory.malloc(need_memory);
     copy_offset(rt,src,dst,start);
+}
+bool deep_cmp(runtime::Runtime* rt,data::reg& left,data::reg& right)
+{
+    if (left.null!=right.null)return false;
+    if (left.null&&right.null)return true;
+    if (left.offset.size()!=right.offset.size())return false;
+    if (left.offset.size()==right.offset.size()==0&&left.value==right.value)return true;
+    for (auto& [key,value]:left.offset)
+    {
+        if (right.offset.find(key)==right.offset.end())return false;
+        if (!deep_cmp(rt,reg_data(value),reg_data(right.offset[key])))return false;
+    }
+    return true;
 }
 #define INSTRUCTION_NO_PARAM(A,...) void A##_ _head\
     {\
@@ -444,6 +418,7 @@ void deep_copy(runtime::Runtime* rt,data::reg& src,data::reg& dst)
         _free(param3)\
         _free(_value(param3))\
     }
+#define COMMAND_ID_OFFSET(ID) ID*8
 void init_data();
 void init_control();
 void init_calculate();

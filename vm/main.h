@@ -41,7 +41,6 @@ namespace util
     {
         SocketHandle fd = kInvalidSocket;
         std::string host;
-
     public:
         explicit Net(const std::string&);
         ~Net();
@@ -64,7 +63,6 @@ namespace util
             return *this;
         }
     };
-
     class NetPool
     {
     public:
@@ -80,19 +78,18 @@ namespace util
         std::mutex global_mutex;
         std::unordered_map<int, Net> nets;
     };
-
+    //保留,渲染HTML到窗口
     class GUI
     {
         int handle = 0;
-
     public:
         explicit GUI(const std::string&);
         ~GUI();
         void load(const std::string&);
+        void close();
         GUI(const GUI&) = delete;
         GUI& operator=(const GUI&) = delete;
     };
-
     void print(const std::string&);
     std::string input();
     void init(const std::vector<std::string>&);
@@ -111,6 +108,7 @@ namespace util
     std::vector<std::string> list(const std::string&);
     std::string cwd();
     std::string homedir();
+    void sleep(uint32_t);
     inline std::vector<std::string> args;
 }
 
@@ -421,7 +419,7 @@ namespace runtime
 namespace instruction
 {
     using instruction=std::function<void(runtime::Runtime*,int,int,int)>;
-    using lock_func=std::function<bool(runtime::Runtime*,int,int,int)>;
+    using lock_func=std::function<void(runtime::Runtime*,int,int,int)>;
     using free_func=std::function<void(runtime::Runtime*,int,int,int)>;
     using cond_func=std::function<bool(runtime::Runtime*,int,int,int)>;
     void init();
@@ -493,7 +491,7 @@ namespace runtime
         std::unordered_map<uint32_t,uint32_t> thread_only;
         uint32_t real_index(uint32_t);
         Manage* father;
-        std::unordered_map<uint32_t,std::stack<data::reg>> out;
+        std::stack<data::reg> out;
         data::runtime_data frame;
         std::stack<data::reg> stack;
         std::stack<data::runtime_data> frame_stack;
