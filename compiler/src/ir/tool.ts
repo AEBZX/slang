@@ -75,8 +75,6 @@ export class IRTool extends PeepholeScope{
     entry_id:number
     params:number[]
     catches:Map<number,number>=new Map()
-    //临时变量槽
-    temp:number[]
     replace(id:number){
         this.block_id=id
     }
@@ -94,14 +92,11 @@ export class IRTool extends PeepholeScope{
     constructor(public _id:number=0) {
         super(null,null)
         this.create(0)
-        //把临时变量注册为全局唯一
-        const temp1=this.id()
-        const temp2=this.id()
-        const temp3=this.id()
-        this.code.get(0).push(new THREAD_ONLY(IRArgs.reg(temp1)))
-        this.code.get(0).push(new THREAD_ONLY(IRArgs.reg(temp2)))
-        this.code.get(0).push(new THREAD_ONLY(IRArgs.reg(temp3)))
-        this.temp=[temp1,temp2,temp3]
+    }
+    temp_alloc():number{
+        const id=this.id()
+        this.code.get(0).push(new THREAD_ONLY(IRArgs.reg(id)))
+        return id
     }
 }
 export function expr_set(arg:IRArgs,data:HExpr,tool:IRTool,call:(data:HIRTree)=>void){
@@ -118,22 +113,23 @@ export function left_addr(set_arg:IRArgs,target:HExpr,tool:IRTool,call:(data:HIR
             return
         }
         if(target.catch_){
-            const temp=tool.temp[0]
-            tool.push(new BINARY('add',IRArgs.value(temp),
-                IRArgs.reg(tool.offset.get(tool.block_id)),IRArgs.reg(tool.catches.get(target.alloc_offset))))
-            tool.push(new BINARY('add',IRArgs.reg(temp),IRArgs.reg(temp),IRArgs.reg(target.name)))
-            tool.push(new MOV(set_arg,IRArgs.value(temp)))
+            const base=tool.temp_alloc()
+            tool.push(new BINARY('add',IRArgs.reg(base),
+                IRArgs.value(tool.offset.get(tool.block_id)),IRArgs.reg(tool.catches.get(target.alloc_offset))))
+            tool.push(new REF(IRArgs.reg(base),IRArgs.value(base)))
+            tool.push(new BINARY('add',set_arg,IRArgs.value(base),IRArgs.reg(target.name)))
+            return
         }
         tool.push(new MOV(set_arg,IRArgs.reg(target.name)))
     }
     if(target instanceof HReferenceExpr){
-        const address=IRArgs.reg(tool.id())
+        const address=IRArgs.reg(tool.temp_alloc())
         expr_set(address,target.target,tool,call)
         tool.push(new MOV(set_arg,address))
     }
     if(target instanceof HIndexExpr){
-        const offset=IRArgs.reg(tool.id())
-        const index=IRArgs.reg(tool.id())
+        const offset=IRArgs.reg(tool.temp_alloc())
+        const index=IRArgs.reg(tool.temp_alloc())
         expr_set(offset,target.target,tool,call)
         expr_set(index,target.index,tool,call)
         tool.push(new OFFSET_GET(set_arg,offset,index))

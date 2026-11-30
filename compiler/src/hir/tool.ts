@@ -38,7 +38,8 @@ export class HScope extends PeepholeScope{
         this.label.set(name,id)
     }
     label_get(name:string):number{
-        return this.label.get(name)||this?.parent?.label_get(name)
+        if(this.label.has(name))return this.label.get(name)
+        return this.parent?.label_get(name)
     }
     link_set(path:string,target:string){
         this.link.set(path,target)
@@ -50,14 +51,16 @@ export class HScope extends PeepholeScope{
         this.symbol.set(name,id)
     }
     symbol_get(name:string):number{
-        return this.symbol.get(name)||this?.parent?.symbol_get(name)||this?.global?.symbol_get(name)
+        if(this.symbol.has(name))return this.symbol.get(name)
+        return this.parent?.symbol_get(name)??this?.global?.symbol_get(name)
     }
     symbol_func_get(name:string):number{
-        if(this.func)return this.symbol.get(name)
-        return this.symbol.get(name)||this?.parent?.symbol_func_get(name)
+        if(this.symbol.has(name))return this.symbol.get(name)
+        if(this.func)return undefined
+        return this.parent?.symbol_func_get(name)
     }
     alloc_get(name:string){
-        if(this.symbol_get(name))return this.alloc_offset
+        if(this.symbol.has(name))return this.alloc_offset
         return this.parent?.alloc_get(name)??this.alloc_offset
     }
     id():number{
@@ -70,7 +73,8 @@ export class HScope extends PeepholeScope{
     enter(is_func=false,alloc:number=0):HScope{
         let ret=new HScope(this,this.global,this.path)
         ret.func=is_func
-        ret.alloc_offset=alloc
+        ret.alloc_offset=is_func?alloc:this.alloc_offset
+        ret.catch_list=is_func?new Set<number>():this.catch_list
         return ret
     }
     leave():HScope{

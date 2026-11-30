@@ -16,6 +16,9 @@ const Download:(path:string)=>route=(path:string)=>((res,req)=>{
     const config=readConfig<DataConfig>(path)
     if(!exists(name,config,version))return result(404)
     const ret=get(name,version,config)
-    if(ret)return result(500)
+    if(ret==null)return result(500)
     return result(200,'成功',{data:ret})
+})
+const Publish:(path:string)=>route=(path:string)=>((res,req)=>{
+    
 })

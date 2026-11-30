@@ -14,8 +14,8 @@ import {
     OFFSET_SET, PUSH, RET, THREAD, TryStatement
 } from '../utils'
 const I_Assign:slang_ir_factory=(data:HAssign,tool,call)=>{
-    const left=tool.temp[0]
-    const right=tool.temp[1]
+    const left=tool.temp_alloc()
+    const right=tool.temp_alloc()
     left_addr(IRArgs.reg(left),data.data,tool,call)
     expr_set(IRArgs.reg(right),data.value,tool,call)
     tool.push(new MOV(IRArgs.value(left),IRArgs.value(right)))
@@ -30,23 +30,23 @@ const I_Goto:slang_ir_factory=(data:HGoto,tool,call)=>{
     tool.push(new JMP(IRArgs.reg(data.label),IRArgs.reg(0)))
 }
 const I_VM:slang_ir_factory=(data:HVM,tool,call)=>{
-    const param1=tool.temp[0]
-    const param2=tool.temp[1]
-    const param3=tool.temp[2]
+    const param1=tool.temp_alloc()
+    const param2=tool.temp_alloc()
+    const param3=tool.temp_alloc()
     expr_set(IRArgs.reg(param1),data.param[0],tool,call)
     expr_set(IRArgs.reg(param2),data.param[1],tool,call)
     expr_set(IRArgs.reg(param3),data.param[2],tool,call)
     tool.push(VMMap.get(data.data)(IRArgs.reg(param1),IRArgs.reg(param2),IRArgs.reg(param3)))
 }
 const I_Return:slang_ir_factory=(data:HReturn,tool,call)=>{
-    const temp=tool.temp[0]
+    const temp=tool.temp_alloc()
     expr_set(IRArgs.reg(temp),data.data,tool,call)
     tool.push(new PUSH(IRArgs.value(temp)))
     tool.push(new RET(IRArgs.reg(1)))
 }
 const I_If:slang_ir_factory=(data:HIfStatement,tool,call)=>{
     const block_id=tool.block_id
-    const cond=tool.temp[0]
+    const cond=tool.temp_alloc()
     const true_block=tool.create()
     const false_block=tool.create()
     tool.offset.set(true_block,tool.offset.get(tool.block_id))
@@ -92,12 +92,12 @@ const I_Try:slang_ir_factory=(data:HTryStatement,tool,call)=>{
     tool.block_id=block
 }
 const I_Throw:slang_ir_factory=(data:HThrow,tool,call)=>{
-    const temp=tool.temp[0]
+    const temp=tool.temp_alloc()
     expr_set(IRArgs.reg(temp),data.data,tool,call)
     tool.push(new INT(IRArgs.reg(temp)))
 }
 const I_Delete:slang_ir_factory=(data:HDelete,tool,call)=>{
-    const temp=tool.temp[0]
+    const temp=tool.temp_alloc()
     left_addr(IRArgs.reg(temp),data.expr,tool,call)
     tool.push(new DELETE(IRArgs.value(temp),IRArgs.value(0)))
 }

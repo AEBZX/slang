@@ -13,7 +13,8 @@ describe('hir variable: 懒分配槽', () => {
     it('首次赋值分配槽号并写入 HIdentifierExpr', () => {
         const {commands} = hir_body('var x: number = 1; x = 2;')
         expect(commands[0].data).toBeInstanceOf(HIdentifierExpr)
-        expect(commands[0].data.name).toBeGreaterThan(0)
+        //帧内偏移从 0 开始,0 是合法槽号
+        expect(commands[0].data.name).toBeGreaterThanOrEqual(0)
     })
 
     it('同名变量复用同一槽', () => {

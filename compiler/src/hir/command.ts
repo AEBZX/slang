@@ -14,7 +14,7 @@ import {
 import {slang_hir_visitor} from './tool'
 
 const H_AAssign:slang_hir_visitor=(node:AAssign,scope,call)=>{
-    if(node.data instanceof IdentifierExpr&&!scope.symbol_get(node.data.name))
+    if(node.data instanceof IdentifierExpr&&scope.symbol_get(node.data.name)==null)
         scope.symbol_set(node.data.name,scope.id())
     return new HAssign(call(node.data),call(node.value,scope))
 }

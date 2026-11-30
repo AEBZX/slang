@@ -38,7 +38,8 @@ describe('hir label: HVariable 的全局槽与 entry', () => {
     it('语句列表为数组(每元素一条 H 命令)', () => {
         const commands = hir_body('var x: number = 1;') as any[]
         expect(Array.isArray(commands)).toBe(true)
-        expect(commands[0].data.name).toBeGreaterThan(0)
+        //帧内偏移从 0 开始,0 是合法槽号
+        expect(commands[0].data.name).toBeGreaterThanOrEqual(0)
     })
 
     it('顶层是 HModule 树', () => {
