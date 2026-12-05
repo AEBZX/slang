@@ -25,8 +25,6 @@ export async function compress(ignore:string[], dir:string=process.cwd()):Promis
     return ret
 }
 export async function decompress(name:string,str:Buffer,output:string,verify:string){
-    //hex 是压缩数据的 sha256(发布时 createHash('sha256').update(data) 对压缩后数据取哈希),
-    //必须先对 str(压缩数据)校验,再解压
     if(!hash_verify(str,verify))throw new Error('文件校验失败')
     mkdirSync(output,{recursive:true})
     mkdirSync(path.join(output,name),{recursive:true})
@@ -41,7 +39,6 @@ export function hash_verify(data:Buffer|string,hex:string){
 export function global_config():GlobalConfig{
     if(!existsSync(path.join(os.homedir(),'.slang','config.json')))
         writeFileSync(path.join(os.homedir(),'.slang','config.json'),JSON.stringify(DefaultGlobalConfig))
-    //Windows 编辑器常写 BOM,JSON.parse 会报 Unexpected token,读时剥离
     let raw=readFileSync(path.join(os.homedir(),'.slang','config.json'),'utf-8')
     if(raw.charCodeAt(0)==0xFEFF)raw=raw.slice(1)
     return JSON.parse(raw) as GlobalConfig

@@ -70,6 +70,9 @@ const D_Index:slang_desugar_visitor=(node:IndexPostfix,call)=>{
     return de_ref(node.cast==null?node:<Expression>call(de_cast(node.cast,node)))
 }
 const D_Arguments:slang_desugar_visitor=(node:ArgumentsPostfix,call)=>{
+    const host=node.expr
+    const receiver=host instanceof MemberPostfix&&type_view(host.expr.type) instanceof ClassType
+        ?host.expr:null
     node.expr=call(node.expr) as Expression
     node.args=node.args.map(call) as Expression[]
     if(node.oper!=null)
@@ -78,9 +81,10 @@ const D_Arguments:slang_desugar_visitor=(node:ArgumentsPostfix,call)=>{
     if(node.call_target!=null)
         //call_target必定是函数调用,node.expr是Identifier/Member,替换为call_target
         node.expr=new IdentifierExpr(node.call_target)
-    //把调用者传进参数区首位:接收者绑定第一形参(a.oper(b) 约定),已经deref过不需要重复
-    if(node.expr instanceof MemberPostfix&&type_view(node.expr.expr.type) instanceof ClassType)
-        node.args.unshift(node.expr.expr)
+    if(receiver!=null){
+        if((node as any).receiver_first)node.args.unshift(receiver)
+        else node.args.push(receiver)
+    }
     return node
 }
 const D_Prefix:slang_desugar_visitor=(node:PrefixExpression,call)=>{

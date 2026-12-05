@@ -19,9 +19,11 @@ export function de_operation(ast:VarDecl|Assign|Expression,expr:Expression,oper:
         ret=new ArgumentsPostfix(new MemberPostfix(new IdentifierExpr(
             type instanceof NumberType?'number':'boolean'
         ),oper),[],[expr,...param])
-    else
+    else{
         //class就是调用内部函数
         ret=new ArgumentsPostfix(new MemberPostfix(expr,oper),[],param)
+        ;(ret as any).receiver_first=true
+    }
     //决议产物上的类型与 cast 标记转移到包装节点,供后续 de_cast 消费
     ret.type=ast.type
     ret.cast=ast.cast

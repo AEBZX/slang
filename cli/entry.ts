@@ -1,10 +1,9 @@
-import command from './command.ts'
+import command from './command'
 import {Command} from 'commander'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 
 export function build_command(){
     let c=new Command()
-    //版本标志避开 --version:commander 15 顶层 --version 会拦截所有子命令的同名 option
     c.version('1.0.0', '-V, --ver')
     c.name('slang')
     c.description('slang工具链')

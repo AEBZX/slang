@@ -72,7 +72,10 @@ const D_Assign:slang_desugar_visitor=(node:Assign,call)=>{
     return new AAssign(node.data,node.value)
 }
 const D_VarDecl:slang_desugar_visitor=(node:VarDecl,call)=>{
-    if(node.value==null)return new ListCommand([])
+    if(node.value==null){
+        if(node.name=='this')return new AAssign(new IdentifierExpr('this'),new NullLiteral(null))
+        return new ListCommand([])
+    }
     //如果是需要处理ref需要撤销de_ref
     const is_ref=node.value.type instanceof ReferenceType&&node.value.type.literal=='call'
     node.value=call(node.value) as Expression

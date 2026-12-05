@@ -23,6 +23,7 @@ export type UserConfig={
 export type Data={
     description:string,
     author:string,
+    license?:string,
     lists:Map<string,{
         local:string
         license:string
@@ -38,4 +39,4 @@ export type Config={
     password:string
     email:EmailData
 }
-export type route=(res:Response,req:Request)=>void
+export type route=(req:Request,res:Response)=>void

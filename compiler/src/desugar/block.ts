@@ -8,7 +8,7 @@ import {
     Interface,
     LambdaExpression,
     LambdaType, ListCommand, Modifier,
-    Module, NumberLiteral, NumberType, Operation, ReferenceType, Return, Value,
+    Module, NullLiteral, NumberLiteral, NumberType, Operation, ReferenceType, Return, Value,
     VarDecl,
     Variable, VoidType
 } from '../utils'
@@ -25,12 +25,12 @@ const D_Class_Interface:slang_desugar_visitor=(node:Interface|Class,call)=>{
     return node
 }
 const D_Function:slang_desugar_visitor=(node:Function,call)=>{
-    //不是static就是类/接口成员,最后面加一个Reference的this
-    if(node.modifiers.unstatic)
+    if(node.modifiers.unstatic&&node.name!='constructor')
         node.params=new Map([...node.params,['this',new ReferenceType(new VoidType())]])
-    node.commands=call(node.commands) as Command
-    if(node.name=='constructor')
-        node.commands=call(new ListCommand([node.commands,new Return(new IdentifierExpr('this'))]))
+    const commands=node.name=='constructor'
+        ?new ListCommand([new VarDecl('this',new ReferenceType(new VoidType()),new NullLiteral('')),node.commands,new Return(new IdentifierExpr('this'))])
+        :node.commands
+    node.commands=call(commands) as Command
     return new Variable(node.modifiers,node.name+'@'+node.index,
         new LambdaType(node.generic,node.params,node.return_type),
         new LambdaExpression(node.generic,node.params,node.return_type,node.commands))

@@ -7,7 +7,6 @@ import * as path from 'path'
 import {fileURLToPath, pathToFileURL} from 'url'
 import {cfg_dir, readConfig} from './utils'
 import {Config} from './model'
-import nodemailer from "nodemailer";
 import service from './service'
 const __dirname=path.dirname(fileURLToPath(import.meta.url))
 const _cors=cors()
@@ -23,13 +22,9 @@ const limiter = rateLimit({
     legacyHeaders: false
 })
 let app=express()
-app.use(express.json({limit:'1024mb'}))
 app.use(_cors)
 app.use(limiter)
-app.use(express.raw({
-    type: '*/*',
-    limit: '1024mb'
-}))
+app.use(express.json({limit:'1024mb'}))
 if(!fs.existsSync(cfg_dir()+'/data/config.json')){
     const username = await input({message: '请输入用户名:',default:'Admin'})
     const password = await input({message: '请输入密码:',default:'abaaba'})
@@ -49,16 +44,20 @@ if(!fs.existsSync(cfg_dir()+'/data/config.json')){
         smtp:smtp
     },null,4))
     fs.writeFileSync(cfg_dir()+'/data/user.json',JSON.stringify([],null,4))
-    fs.writeFileSync(cfg_dir()+'/data/module.json',JSON.stringify([],null,4))
-    fs.writeFileSync(cfg_dir()+'/data/vm.json',JSON.stringify([],null,4))
-    fs.writeFileSync(cfg_dir()+'/data/compiler.json',JSON.stringify([],null,4))
+    fs.writeFileSync(cfg_dir()+'/data/module.json',JSON.stringify({},null,4))
+    fs.writeFileSync(cfg_dir()+'/data/vm.json',JSON.stringify({},null,4))
+    fs.writeFileSync(cfg_dir()+'/data/compiler.json',JSON.stringify({},null,4))
 }
-app.use('/',(res,req)=>{})
 for(const [k,v] of service)
-    app.use(k,v)
+    app.use(k,(req,res)=>v(req,res))
 app.use((err:any, req:any, res:any, next:any)=>{
     const code=err.status||err.statusCode||500
     res.status(code).send({code,message:err.message||'Internal error',data:null})
 })
-if(import.meta.url===pathToFileURL(process.argv[1]).href)
-    app.listen(null,null,()=>{})
+export {app}
+if(import.meta.url===pathToFileURL(process.argv[1]).href){
+    const config=readConfig<Config>('config.json')
+    app.listen(Number(config.port)||2319,config.host||'0.0.0.0',()=>{
+        console.log('SPM server on '+config.host+':'+config.port)
+    })
+}

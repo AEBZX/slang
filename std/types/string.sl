@@ -20,8 +20,11 @@ std:module{
             this=new string(data);
             delete data;
         }
-        public unstatic sync operation + (data:number[])=>void{
-            var ret:number[]=this.ret;
+        public unstatic sync operation + (data:number[])=>string{
+            var ret:number[]=this.data;
+            for(i:data)
+                ret[this.length++]=i;
+            return new string(ret);
         }
     }
 }

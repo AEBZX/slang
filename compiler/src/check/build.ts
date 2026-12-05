@@ -15,7 +15,7 @@ import {
 import {class_generic_type, join_path, slang_check_visitor} from './tool'
 const Build_File:slang_check_visitor=(ast:File,scope,call)=>{
     for(const module of ast.children){
-        scope.path=join_path(scope.path,module instanceof Value?(module.value instanceof NumberType?'number':'boolean'):module.name)
+        scope.path=module instanceof Value?(module.value instanceof NumberType?'number':'boolean'):module.name
         call(module,1,scope)
     }
 }
@@ -49,9 +49,10 @@ const Build_Class_Interface:slang_check_visitor=(ast:Class|Interface,scope,call)
     scope.global.set(scope.path,ast)
     const path=scope.path
     for(const item of ast.children) {
-        if(item instanceof Operation||item instanceof Cast)
+        if(item instanceof Operation||item instanceof Cast){
+            scope.path=path
             call(item, 1)
-        else {
+        } else {
             scope.path=join_path(path,item.name)
             call(item, 1)
         }
