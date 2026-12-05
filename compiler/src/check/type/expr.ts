@@ -5,7 +5,7 @@ import {
     param_check,
     instance_field,
     slang_check_visitor, symbol_do_generic, to_right,
-    type_is, type_sub, fast_operation, fast_cast, cast_get
+    type_is, type_sub, fast_operation, fast_cast, cast_get, param_cast
 } from '../tool'
 import {
     AddressPrefix,
@@ -151,9 +151,8 @@ const Type_Arguments:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
     if(expr_type instanceof LambdaType){
         //是否是overload(是不是函数,不是函数当lambda变量)
         if(!expr_type.overload){
-            //是否相容
-            const ok=param_check(ast,expr_type.params,ast.args.map(i=>i.type),expr_type.generic,ast.generic,scope)
-            if(ok){
+            if(param_check(ast,expr_type.params,ast.args.map(i=>i.type),expr_type.generic,ast.generic,scope)||
+                param_cast(scope,expr_type.params,ast.args,expr_type.generic,ast.generic,true)){
                 ast.type=expr_type.returnType
                 return
             }
@@ -168,12 +167,12 @@ const Type_Arguments:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
                 ?host.field.filter(i=>i instanceof Function&&i.name== (<MemberPostfix>ast.expr).name)
                 :[] as any
         }else{
-            //普通调用:符号表函数(重载组挂在其上)
             const name=(ast.expr as IdentifierExpr).name
             const sym=scope.get(name)
             candidates=sym instanceof Function?(sym.overloads??[sym]):[]
         }
-        candidates=candidates.filter(i=>param_check(ast,i.params,ast.args.map(i=>i.type),i.generic,ast.generic,scope))
+        const exact=candidates.filter(i=>param_check(ast,i.params,ast.args.map(i=>i.type),i.generic,ast.generic,scope))
+        candidates=exact.length>0?exact:candidates.filter(i=>param_cast(scope,i.params,ast.args,i.generic,ast.generic,false))
         //具体性决策
         const survivors=candidates.filter(i=>{
             for(const other of candidates){
@@ -186,6 +185,7 @@ const Type_Arguments:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
         if(survivors.length!=1)
             scope.thr('匹配的函数不存在或无法具体性决议',ast)
         if(survivors.length!=1)return
+        param_cast(scope,survivors[0].params,ast.args,survivors[0].generic,ast.generic,true)
         ast.type=survivors[0].return_type
         if(ast.expr instanceof MemberPostfix){
             const host=type_view(ast.expr.expr.type) as BlockType|ClassType
@@ -204,9 +204,10 @@ const Type_Arguments:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
             if(!ok)
                 scope.thr('泛型不相容',ast)
             //参数匹配
-            const candidates=expr_type.field.filter(i=>i instanceof Function)
+            const all=expr_type.field.filter(i=>i instanceof Function)
                 .filter(i=>i.name=='constructor')
-                .filter(i=>param_check(ast,i.params,ast.args.map(i=>i.type),i.generic,ast.generic,scope))
+            const exact=all.filter(i=>param_check(ast,i.params,ast.args.map(i=>i.type),i.generic,ast.generic,scope))
+            const candidates=exact.length>0?exact:all.filter(i=>param_cast(scope,i.params,ast.args,i.generic,ast.generic,false))
             //具体性决策
             const constructor=candidates.filter(i=>{
                 for(const other of candidates){
@@ -218,6 +219,8 @@ const Type_Arguments:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
             })
             if(constructor.length==0&&ast.args.length>0)
                 scope.thr('构造函数不存在',ast)
+            if(constructor.length>0)
+                param_cast(scope,constructor[0].params,ast.args,constructor[0].generic,ast.generic,true)
             ast.type=new ClassType(block.global_local,instance_field(block.children,false))
             return
         }

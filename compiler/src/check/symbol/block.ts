@@ -64,6 +64,8 @@ const Symbol_Function:slang_check_visitor=(ast:Function,scope,call)=>{
     symbol_do_generic(ast,ast.generic,scope,call)
     for(const type of ast.generic.values())
         call(type,2,scope)
+    for(const type of ast.params.values())
+        call(type,2,scope)
     for(const [name,type] of ast.params)
         scope.set(name,type)
     call(ast.commands,2,scope)

@@ -60,7 +60,7 @@ const H_Member:slang_hir_visitor=(node:MemberPostfix,scope,call)=>{
     const chain_index=(start:HIdentifierExpr,name:string,chain:string[])=>{
         let ret:HExpr=start
         for(const i of chain){
-            name=name+'.'+chain[i]
+            name=name+'.'+i
             ret=index(ret,scope.symbol_get(name))
         }
         return ret

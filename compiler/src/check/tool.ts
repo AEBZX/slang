@@ -110,7 +110,7 @@ export class Scope extends PeepholeScope{
         }
         if(this.cast.has(name)&&this.cast.get(name).includes(ast))return
         ast.id=this.cast_index++
-        if(!this.cast.has(name))this.cast.set(name,[ast])
+        if(!this.cast.has(name))this.cast.set(name,[])
         this.cast.get(name).push(ast)
     }
     public cast_get(name:Type):Cast[]{
@@ -335,6 +335,23 @@ export function param_check(ast:ASTTree,param_iden:Map<string,Type>,param_real:T
             return false
     return true
 }
+export function param_cast(scope:Scope,param_iden:Map<string,Type>,args:Expression[],generic_iden:Map<string,Type>,generic_real:Type[],apply:boolean){
+    const iden=Array.from(param_iden.values())
+    if(iden.length!=args.length)return false
+    if(generic_iden.size!=generic_real.length)return false
+    const gen=Array.from(generic_iden.values())
+    for(let i=0;i<gen.length;i++)
+        if(!type_sub(gen[i],generic_real[i],scope))return false
+    for(let i=0;i<iden.length;i++){
+        const arg=args[i]
+        if(type_sub(iden[i],arg.type,scope))continue
+        if(apply){
+            if(!fast_cast(scope,arg,arg.type,iden[i]))return false
+        }else if(cast_get(scope,arg,arg.type,iden[i])==null)
+            return false
+    }
+    return true
+}
 export function type_view(type:Type){
     const d=to_right(type)
     if(d instanceof Block)return d.type
@@ -425,7 +442,7 @@ export function instance_field(children:Block[],with_private:boolean){
         (i instanceof Operation||i instanceof Cast||i.modifiers.unstatic!==false)
         &&(with_private||!i.modifiers._private))
 }
-export function operation_get(scope:Scope,ast:ASTTree,oper:string,left:Type,...param:Type[]){
+function operation_candidates(scope:Scope,oper:string,left:Type){
     left=to_right(left)
     let candidates:Operation[]
     if(left instanceof LiteralType)
@@ -434,9 +451,10 @@ export function operation_get(scope:Scope,ast:ASTTree,oper:string,left:Type,...p
         candidates=left.field.filter(i=>i instanceof Operation)
     else
         return null
-    candidates=candidates.filter(i=>i.oper==oper)
-        .filter(i=>param_check(ast,i.command.params,[left,...param],new Map(),[],scope))
-    //具体性决议:被参数更具体的其他存活候选覆盖则淘汰
+    return candidates.filter(i=>i.oper==oper)
+}
+//具体性决议:被参数更具体的其他存活候选覆盖则淘汰
+function operation_survivors(scope:Scope,ast:ASTTree,oper:string,candidates:Operation[]){
     const survivors=candidates.filter(i=>{
         for(const other of candidates){
             if(other==i)continue
@@ -452,6 +470,28 @@ export function operation_get(scope:Scope,ast:ASTTree,oper:string,left:Type,...p
         return null
     }
     return survivors[0]
+}
+export function operation_get(scope:Scope,ast:ASTTree,oper:string,left:Type,...param:Type[]){
+    const candidates=operation_candidates(scope,oper,left)
+    if(candidates==null)return null
+    return operation_survivors(scope,ast,oper,
+        candidates.filter(i=>param_check(ast,i.command.params,[to_right(left),...param],new Map(),[],scope)))
+}
+function operation_get_cast(scope:Scope,ast:ASTTree,oper:string,left:Type,param:Type[],exprs:(Expression|null)[]){
+    const candidates=operation_candidates(scope,oper,left)
+    if(candidates==null)return null
+    return operation_survivors(scope,ast,oper,candidates.filter(i=>{
+        const iden=Array.from(i.command.params.values())
+        if(iden.length!=param.length+1)return false
+        if(!type_sub(iden[0],to_right(left),scope))return false
+        for(let j=0;j<param.length;j++){
+            if(type_sub(iden[j+1],param[j],scope))continue
+            const expr=exprs[j]
+            if(expr==null||cast_get(scope,expr,param[j],iden[j+1])==null)
+                return false
+        }
+        return true
+    }))
 }
 //cast决议:data为被转换类型,qiw为期望目标类型;候选来源同operation
 export function cast_get(scope:Scope,ast:ASTTree,data:Type,qiw:Type){
@@ -481,9 +521,17 @@ export function cast_get(scope:Scope,ast:ASTTree,data:Type,qiw:Type){
     return survivors[0]
 }
 export function fast_operation(scope:Scope,ast:ASTTree,oper:string,left:Type,...param:(Type|Expression)[]){
-    param=param.map(i=>i instanceof Expression?i.type:i)
-    const operation=operation_get(scope,ast,oper,left,...(param as Type[]))
-    if(operation==null)return false
+    const exprs=param.map(i=>i instanceof Expression?i:null)
+    const types=param.map(i=>i instanceof Expression?i.type:i) as Type[]
+    let operation=operation_get(scope,ast,oper,left,...types)
+    if(operation==null){
+        operation=operation_get_cast(scope,ast,oper,left,types,exprs)
+        if(operation==null)return false
+        const iden=Array.from(operation.command.params.values())
+        for(let i=0;i<exprs.length;i++)
+            if(exprs[i]!=null&&!type_sub(iden[i+1],types[i],scope))
+                fast_cast(scope,exprs[i],exprs[i].type,iden[i+1])
+    }
     //operation 节点的类型即其 lambda 的返回类型
     ast.type=operation.command.ret
     ast['oper']=oper+'@'+operation.index

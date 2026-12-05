@@ -69,9 +69,9 @@ const G_HLambdaExpr:slang_ir_factory=(data:HLambdaExpr,tool,call)=>{
         tool.push(new MOV(IRArgs.value(temp),IRArgs.value(id)))
     }
     //把参数都pop出来
-    for(const i of data.params.reverse()){
+    for(const i of [...data.params].reverse()){
         tool.push(new BINARY('add',IRArgs.reg(temp),IRArgs.reg(i),IRArgs.value(data.offset)))
-        tool.push(new PUSH(IRArgs.value(temp)))
+        tool.push(new POP(IRArgs.value(temp)))
     }
     call(data.commands)
     tool.replace(now)
@@ -124,15 +124,12 @@ const G_PreDec:slang_ir_factory=(data:HPreDecrementExpr,tool,call)=>{
 }
 const G_Arguments:slang_ir_factory=(data:HArgumentsExpr,tool,call)=>{
     const set_arg=tool.set_arg
-    const param=tool.params
     const param_set_arg=tool.temp_alloc()
     tool.push(new PUSH(IRArgs.value(tool.offset.get(tool.block_id))))
     for(const value of data.args.values()){
         expr_set(IRArgs.reg(param_set_arg),value,tool,call)
         tool.push(new PUSH(IRArgs.value(param_set_arg)))
     }
-    for(const i of param)
-        tool.push(new PUSH(IRArgs.reg(i)))
     const target=IRArgs.reg(tool.temp_alloc())
     expr_set(target,data.target,tool,call)
     tool.push(new CALL(to_v(target),IRArgs.reg(1)))
