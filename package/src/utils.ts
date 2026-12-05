@@ -3,6 +3,7 @@ import nodemailer, {Mail, Transporter} from 'nodemailer'
 import SMTPTransport from 'nodemailer/lib/smtp-transport'
 import crypto, {createHash} from 'crypto'
 import {writeFileSync,readFileSync} from 'fs'
+import {isAbsolute,resolve} from 'path'
 import {v6} from 'uuid'
 export function email_send(EMailTool: Transporter<SMTPTransport.SentMessageInfo>,
                     from: string, to: string, subject: string, content: string,
@@ -12,7 +13,10 @@ export function email_send(EMailTool: Transporter<SMTPTransport.SentMessageInfo>
         to: to,
         subject: subject,
         text: content
-    }).then(r => fallback(true)).catch(e => fallback(false))
+    }).then(r => fallback(true)).catch(e => {
+        console.error('邮件发送失败:', e?.message ?? e)
+        fallback(false)
+    })
 }
 export function result<T>(code:200|400|401|404|500|403|409,message:string='',data:T=null):Result<T>{
     if(code==200)return {
@@ -71,27 +75,32 @@ export function random(){
 export const cfg_dir=()=>process.env.SPM_CONFIG_DIR||'.'
 const data_dir=()=>cfg_dir()+'/data'
 export function readConfig<T>(name:string){
-    return JSON.parse(readFileSync(data_dir()+'/'+name,'utf-8')) as T
+    const path=isAbsolute(name)?name:data_dir()+'/'+name
+    return JSON.parse(readFileSync(path,'utf-8')) as T
 }
 export function writeConfig<T>(data:T,name:string){
     writeFileSync(data_dir()+'/'+name,JSON.stringify(data,null,4))
 }
-export const configPath=cfg_dir()+'/data/'+'config.json'
-export const configVMPath=cfg_dir()+'/data/'+'vm.json'
-export const configModulePath=cfg_dir()+'/data/'+'module.json'
-export const configPluginPath=cfg_dir()+'/data/'+'plugin.json'
-export const configUserPath=cfg_dir()+'/data/'+'user.json'
-export const configCompilerPath=cfg_dir()+'/data/'+'compiler.json'
+export const configPath=resolve(cfg_dir(),'data','config.json')
+export const configVMPath=resolve(cfg_dir(),'data','vm.json')
+export const configModulePath=resolve(cfg_dir(),'data','module.json')
+export const configPluginPath=resolve(cfg_dir(),'data','plugin.json')
+export const configUserPath=resolve(cfg_dir(),'data','user.json')
+export const configCompilerPath=resolve(cfg_dir(),'data','compiler.json')
 export function EmailBody():Transporter<SMTPTransport.SentMessageInfo>{
     const config=readConfig<Config>(configPath)
+    const port=Number(config.smtp_port??465)
     return nodemailer.createTransport({
-        host: config.email.host,
-        port: config.email.port,
-        secure: true,
+        host: config.smtp,
+        port: port,
+        secure: port==465,
         auth: {
-            user: config.email.username,
-            pass: config.email.password
-        }
+            user: config.email,
+            pass: config.token
+        },
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000
     })
 }
 export function hashVerify(uuid:string,hash:string){
@@ -118,7 +127,7 @@ export function readUsers(){
         for(const item of raw)
             if(item?.username)map.set(item.username,{username:item.username,email:item.email,token:item.token})
     else
-        for(const [key,item] of Object.entries(raw?.users??{}))
+        for(const [key,item] of Object.entries(raw['users']??{}))
             map.set(key,{username:key,email:(item as any).email,token:(item as any).token??(item as any).password})
     return map
 }

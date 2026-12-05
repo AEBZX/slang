@@ -12,5 +12,5 @@ await bundle.write({
     dir: path.join(root, 'dist'),
     entryFileNames: 'cli.js',
     format: 'esm',
-    banner: '#!/usr/bin/env node',
+    banner: '#!/usr/bin/env node\nprocess.noDeprecation = true;',
 })

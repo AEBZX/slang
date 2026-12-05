@@ -32,6 +32,7 @@ if(!fs.existsSync(cfg_dir()+'/data/config.json')){
     const port=parseInt(await input({message: '请输入启动端口号:',default:'2319'}))
     const email=await input({message: '请输入邮箱:',default:''})
     const smtp=await input({message: '请输入SMTP地址:',default:''})
+    const smtp_port=await input({message: '请输入SMTP端口:',default:'465'})
     const token=await input({message: '请输入Token:',default:''})
     fs.mkdirSync(cfg_dir()+'/data',{recursive:true})
     fs.writeFileSync(cfg_dir()+'/data/config.json',JSON.stringify({
@@ -41,7 +42,8 @@ if(!fs.existsSync(cfg_dir()+'/data/config.json')){
         password:password,
         email:email,
         token:token,
-        smtp:smtp
+        smtp:smtp,
+        smtp_port:smtp_port
     },null,4))
     fs.writeFileSync(cfg_dir()+'/data/user.json',JSON.stringify([],null,4))
     fs.writeFileSync(cfg_dir()+'/data/module.json',JSON.stringify({},null,4))

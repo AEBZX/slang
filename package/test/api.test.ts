@@ -29,7 +29,7 @@ beforeAll(async()=>{
     mkdirSync(path.join(dir,'data'),{recursive:true})
     writeFileSync(path.join(dir,'data/config.json'),JSON.stringify({
         host:'127.0.0.1',port:0,username:'admin',password:'p',
-        email:'admin@spm.dev',token:'smtp-token',smtp:'smtp.example.com'
+        email:'admin@spm.dev',token:'smtp-token',smtp:''
     }))
     writeFileSync(path.join(dir,'data/user.json'),JSON.stringify([
         {username:'alice',email:'alice@spm.dev',token:sha256('tok-alice')},

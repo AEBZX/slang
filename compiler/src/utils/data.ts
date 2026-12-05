@@ -63,7 +63,7 @@ export let keywords=[
     //外层关键字
     'link','module','class','enum','interface','of','implements','function','var','as','operation','cast','value',
     //类型关键字
-    'void','boolean','number','string','[',']','{','}',
+    'void','boolean','number','[',']','{','}',
     //命令关键字
     'vm','break','continue','return','throw','await','try','catch','finally','foreach','delete',
     //选择块关键字

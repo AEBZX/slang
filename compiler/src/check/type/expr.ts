@@ -26,6 +26,12 @@ import {
 } from '../../utils'
 
 const Type_Number:slang_check_visitor=(ast:NumberLiteral,scope,call)=>{
+    //number 是 32 位整数,小数/指数无法表示;以前会被 parseInt 静默截断成整数
+    if(/[.eE]/.test(ast.value)){
+        scope.thr(`number 字面量不支持小数或指数: ${ast.value}`,ast)
+        ast.type=new NumberType()
+        return
+    }
     const data=convert(ast.value)
     if(typeof data=='string'){
         ast.type=new NumberType()

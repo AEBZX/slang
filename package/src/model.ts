@@ -34,9 +34,12 @@ export type Data={
 export type DataConfig=Map<string,Data>
 export type Config={
     host:string
-    port:string
-    user:string
+    port:string|number
+    username:string
     password:string
-    email:EmailData
+    email:string
+    token:string
+    smtp:string
+    smtp_port?:string|number
 }
 export type route=(req:Request,res:Response)=>void
