@@ -1,5 +1,6 @@
 import {HIRTree} from '../../data'
 import {HExpr} from './expr'
+
 export class HCommand extends HIRTree{}
 export class HAssign extends HCommand{
     constructor(public data:HExpr,public value:HExpr) {

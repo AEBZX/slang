@@ -1,28 +1,58 @@
-import {generic_field_get, generic_type_get, resolve_generic_type,
-    Scope,
-    type_view,
+import {
+    class_generic_type,
+    fast_cast,
+    fast_operation,
+    generic_field_get,
     param_best,
+    param_cast,
     param_check,
-    instance_field,
-    slang_check_visitor, symbol_do_generic, to_right,
-    type_is, type_sub, fast_operation, fast_cast, cast_get, param_cast, class_generic_type
+    Scope,
+    slang_check_visitor,
+    to_right,
+    type_is,
+    type_view
 } from '../tool'
 import {
     AddressPrefix,
     ArgumentsPostfix,
     ArrayExpression,
     ArrayType,
-    BinaryExpression, BitNotPrefix, BlockType,
-    BooleanLiteral, BooleanType, Class, ClassType, GenericType, DecrementPostfix, DecrementPrefix,
-    IdentifierExpr, IncrementPostfix, IncrementPrefix, IndexPostfix, LambdaExpression, LambdaType, MemberPostfix,
-    MinusPrefix, NewPrefix,
+    BinaryExpression,
+    BitNotPrefix,
+    Block,
+    BlockType,
+    BooleanLiteral,
+    BooleanType,
+    Class,
+    ClassType,
+    convert,
+    DecrementPostfix,
+    DecrementPrefix,
+    Function,
+    IdentifierExpr,
+    IncrementPostfix,
+    IncrementPrefix,
+    IndexPostfix,
+    Interface,
+    LambdaExpression,
+    LambdaType,
+    MemberPostfix,
+    MinusPrefix,
+    Module,
+    NewPrefix,
     NotPrefix,
     NullLiteral,
     NumberLiteral,
-    NumberType, PointType, ReferencePrefix,
+    NumberType,
+    PointType,
+    ReferencePrefix,
     ReferenceType,
-    StringLiteral, TernaryExpression, Type, TypePrefix,
-    VoidType, convert, Function, Variable, Module, Interface, Block
+    StringLiteral,
+    TernaryExpression,
+    Type,
+    TypePrefix,
+    Variable,
+    VoidType
 } from '../../utils'
 
 const Type_Number:slang_check_visitor=(ast:NumberLiteral,scope,call)=>{
@@ -272,7 +302,6 @@ const Type_Arguments:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
                 scope.thr('构造函数不存在',ast)
             if(constructor.length>0){
                 param_cast(scope,constructor[0].params,ast.args,ctor_generic,ast.generic,true)
-            if(block.name=='array') console.log('NEWT',constructor[0].index,[...constructor[0].params.values()].map(t=>t.constructor.name+':'+((t as any).t?.constructor?.name??'')).join('|'),ast.args.map(a=>a.type&&a.type.constructor.name).join(','))
                 ast.call_target=block.global_local.join('.')+'.constructor@'+constructor[0].index
             }
             ast.type=class_generic_type(block,ast.generic,scope)

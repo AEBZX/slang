@@ -1,13 +1,19 @@
 import {slang_check_visitor, symbol_do_generic} from '../tool'
 import {
     ArgumentsPostfix,
-    ArrayExpression, BinaryExpression,
-    DecrementPostfix, DecrementPrefix,
+    ArrayExpression,
+    BinaryExpression,
+    DecrementPostfix,
     IdentifierExpr,
     IncrementPostfix,
-    IncrementPrefix, IndexPostfix,
-    LambdaExpression, MemberPostfix, PrefixExpression, TernaryExpression, TypePrefix
+    IndexPostfix,
+    LambdaExpression,
+    MemberPostfix,
+    PrefixExpression,
+    TernaryExpression,
+    TypePrefix
 } from '../../utils'
+
 const Symbol_Identifier:slang_check_visitor=(ast:IdentifierExpr,scope,call)=>{
     if(!scope.get(ast.name))
         scope.thr('未定义的变量',ast)

@@ -1,4 +1,5 @@
 import {PeepholeTree} from './lib/tool'
+import type {Type} from './model/ast'
 
 export enum TokenType {
     Identifier,
@@ -17,7 +18,7 @@ export type ast_data={
     line:string[],
     children:Map<number,ast_data|string>
 }
-import type {Type} from './model/ast'
+
 export class ASTTree extends PeepholeTree{
     type:Type
     line:string[]

@@ -1,5 +1,5 @@
-import {ast_data, ASTTree} from '../data'
 import PeepholeTool, {PeepholeTree} from './tool'
+
 export type desugar_visitor=(node:PeepholeTree,call:(node:PeepholeTree)=>PeepholeTree)=>PeepholeTree
 export default class Desugar extends PeepholeTool{
     ref:Map<any,desugar_visitor>=new Map()

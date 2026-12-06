@@ -1,16 +1,17 @@
-import {route, Config} from '../model'
+import {Config, route} from '../model'
 import {
     configPath,
     email_send,
     EmailBody,
+    random,
     readConfig,
     readUsers,
     result,
     sha256,
-    writeUsers,
-    verify
+    verify,
+    writeUsers
 } from '../utils'
-import {random} from '../utils'
+
 const Register:route=(req,res)=>{
     const {username,email}=req.body as {username:string,email:string}
     if(!username||!email)return res.send(result(400))

@@ -1,17 +1,18 @@
 import {slang_check_visitor, symbol_check_implement, symbol_do_generic, symbol_iden} from '../tool'
 import {
-    ASTTree,
+    BlockType,
+    Cast,
     Class,
+    ClassType,
     File,
+    Function,
     Interface,
     Module,
-    Value,
-    Function,
-    Variable,
-    ClassType,
     Operation,
-    Cast, BlockType
+    Value,
+    Variable
 } from '../../utils'
+
 const Symbol_File:slang_check_visitor=(ast:File,scope,call)=> {
     scope.global.path=''
     scope = scope.enter(false,true)

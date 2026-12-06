@@ -1,14 +1,19 @@
 import {
-    ast_data,
-    slang_ast_generate,
+    ArrayType,
     BooleanType,
-    ClassType, FixType, KeyMap,
+    ClassType,
+    GenericType,
+    KeyMap,
     LambdaType,
     NumberType,
+    PointType,
+    ReferenceType,
+    slang_ast_generate,
     Type,
-    VoidType, GenericType, ArrayType, PointType, ReferenceType
+    VoidType
 } from '../../utils'
 import {parseGeneric, to_ast_data, to_string, tree_ast} from "./tool";
+
 const G_NumberType:slang_ast_generate=(data,tree)=>new NumberType()
 const G_BooleanType:slang_ast_generate=(data,tree)=>new BooleanType()
 const G_VoidType:slang_ast_generate=(data,tree)=>new VoidType()

@@ -1,20 +1,21 @@
 import {ProjectConfig} from './model.ts'
 import {
-    verify,
+    compress,
+    decompress,
     global_config,
     net,
     project_config,
-    decompress,
-    compress,
-    write_project_config,
-    write_global_config
+    verify,
+    write_global_config,
+    write_project_config
 } from './utils'
 import {input, select} from '@inquirer/prompts'
-import {existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, write, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import {createHash} from 'node:crypto'
 import {spawnSync} from 'node:child_process'
+
 async function init(yes:boolean=false){
     //默认为当前目录名
     const project_name=path.basename(process.cwd())

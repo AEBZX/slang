@@ -1,12 +1,21 @@
 import {
-    ArgumentsPostfix, Assign,
+    ArgumentsPostfix,
+    Assign,
     ASTTree,
-    BinaryExpression,
     BooleanType,
     Expression,
-    IdentifierExpr, InequalExpression, LiteralType,
-    MemberPostfix, NullLiteral, NumberType, ReferencePrefix, ReferenceType, Type, VarDecl
+    IdentifierExpr,
+    InequalExpression,
+    LiteralType,
+    MemberPostfix,
+    NullLiteral,
+    NumberType,
+    ReferencePrefix,
+    ReferenceType,
+    Type,
+    VarDecl
 } from '../utils'
+
 export type slang_desugar_visitor=(node:ASTTree,call:(node:ASTTree)=>ASTTree)=>ASTTree
 export function de_operation(ast:VarDecl|Assign|Expression,expr:Expression,oper:string,...param:Expression[]){
     param=param.map(de_ref)
@@ -44,7 +53,6 @@ export function de_cast(cast:string,data:Expression){
     return new ArgumentsPostfix(new MemberPostfix(ret,name),[],[data])
 }
 export function de_cond(data:Expression){
-    console.log('COND',data.constructor.name,data.type&&data.type.constructor.name)
     if(data.type instanceof BooleanType)return data
     return new InequalExpression(data,new NullLiteral(''))
 }

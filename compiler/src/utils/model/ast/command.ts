@@ -1,6 +1,7 @@
 ﻿import {ASTTree} from '../../data'
 import {Expression} from './expr'
 import {Type} from './identifier'
+
 export class Command extends ASTTree{}
 export class BasicCommand extends Command{}
 export class Assign extends BasicCommand{

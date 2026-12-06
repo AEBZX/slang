@@ -1,6 +1,5 @@
-import {ASTTree, HIRTree} from '../data'
-import {File} from '../model/ast'
-import PeepholeTool, {init_peephole, PeepholeScope, PeepholeTree, process} from './tool'
+import PeepholeTool, {init_peephole, PeepholeScope, PeepholeTree} from './tool'
+
 export type hir_visitor = (node:PeepholeTree, scope:PeepholeScope, call:(node:PeepholeTree, scope?:PeepholeScope)=>PeepholeTree)=>PeepholeTree
 export default class HIR extends PeepholeTool{
     ref:Map<any,hir_visitor>=new Map()

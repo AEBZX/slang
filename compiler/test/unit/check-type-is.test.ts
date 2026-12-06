@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
-import {type_is, Scope} from '../../src/check/tool'
-import {NumberType, BooleanType, VoidType, ArrayType, ReferenceType, PointType, LambdaType} from '../../src/utils'
+import {Scope, type_is} from '../../src/check/tool'
+import {ArrayType, BooleanType, LambdaType, NumberType, PointType, ReferenceType, VoidType} from '../../src/utils'
 
 const make_scope = () => new Scope(null, new Scope(null, null))
 const num = () => new NumberType()

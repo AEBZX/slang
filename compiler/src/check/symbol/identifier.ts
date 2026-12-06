@@ -1,5 +1,6 @@
 import {instance_field, slang_check_visitor, symbol_do_generic} from '../tool'
 import {Class, ClassType, FixType, GenericType, Interface, LambdaType} from '../../utils'
+
 const Symbol_Generic:slang_check_visitor=(ast:GenericType,scope,call)=>{
     if(!scope.get_generic(ast.generic))
         scope.thr('泛型不存在',ast)

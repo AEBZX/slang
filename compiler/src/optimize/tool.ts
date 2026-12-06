@@ -1,5 +1,6 @@
 import {IRTree} from '../utils'
 import {PeepholeScope} from '../utils/lib/tool'
+
 export const BINARYMap=new Map([
     ['add',(a:number,b:number)=>a+b],
     ['sub',(a:number,b:number)=>a-b],

@@ -8,6 +8,7 @@ import {tmpdir} from 'os'
 import * as path from 'path'
 import * as process from 'process'
 import type {Server} from 'http'
+
 const sha256=(data:Buffer|string)=>createHash('sha256').update(data).digest('hex')
 let server:Server
 let base=''

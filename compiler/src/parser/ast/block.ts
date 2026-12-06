@@ -1,17 +1,25 @@
 import {
     ast_data,
-    slang_ast_generate, ASTTree,
-    Block, Cast,
-    Class, ClassType,
-    Enum, File,
+    Block,
+    Cast,
+    Class,
+    Enum,
+    Expression,
+    File,
     Function,
-    Interface, KeyMap, LambdaExpression,
-    Link, Modifier,
-    Module, Operation,
-    Type, Value,
-    Variable,Expression
+    Interface,
+    KeyMap,
+    Link,
+    Modifier,
+    Module,
+    Operation,
+    slang_ast_generate,
+    Type,
+    Value,
+    Variable
 } from '../../utils'
 import {parseGeneric, parseImplement, to_ast_data, to_string, tree_ast} from "./tool";
+
 const G_Link:slang_ast_generate=(data,tree)=>{
     let local:string[]=[]
     let name=data.children.get(0) as ast_data

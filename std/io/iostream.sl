@@ -1,42 +1,37 @@
 std:module{
-    public static stdout:out=new out(1);
-    public static stdin:in=new in(true);
-    public unstatic sync print:void(str:number[]){
-        vm('in',0,str);
-    }
-    public unstatic sync input:void(str:number[]&){
-        vm('out',1);
-        vm(out,&str);
+    public static sync out:class{
+        public size:number;
+        public count:number;
+        public data:number[];
+        public unstatic sync constructor:void(size:number){
+            this.size=size;
+            this.count=0;
+            this.data=[];
+        }
+        public unstatic sync flush:void(){
+            vm('in',0,this.data);
+            this.data=[];
+            this.count=0;
+        }
+        put: operation '<<' (self:out&, data:number[])=>out&{
+            foreach(c:data){
+                self.data[self.count]=c;
+                self.count=self.count+1;
+            }
+            if(!(self.count<self.size))self.flush();
+            return self;
+        }
     }
     public static sync in:class{
-        private sync_in:boolean;
+        public sync_in:boolean;
         public unstatic sync constructor:void(sync_in:boolean){
             this.sync_in=sync_in;
         }
-        public operation >> (str:number[]&)=>in&{
-            if(this.sync_in)
-                stdout.flush();
-            input(str);
-            return this;
+        get: operation '>>' (self:in&, data:number[]&)=>in&{
+            if(self.sync_in)vm('out',1);
+            return self;
         }
     }
-    public static sync out:class{
-        private size:number;
-        private data:array<number>;
-        public unstatic sync constructor:void(size:number){
-            this.size=size;
-            this.data=new array<number>();
-        }
-        public unstatic flush:void(){
-            print(this.data);
-            this.data.clear();
-        }
-        public operation << (data:string)=>out&{
-            for(ls:data)
-                this.data.push(ls);
-            if(this.data.size()>=this.size)
-                this.flush();
-            return this;
-        }
-    }
+    public static stdout:out=new out(1);
+    public static stdin:in=new in(true);
 }

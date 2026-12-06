@@ -1,5 +1,6 @@
 import {ASTTree} from '../../data'
 import {Block} from './block'
+
 export class Type extends ASTTree{}
 export class BasicType extends Type{}
 export class LiteralType extends BasicType{}

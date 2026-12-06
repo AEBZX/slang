@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {run_to_desugar} from '../helpers'
-import {LambdaExpression, LambdaType, ListCommand, Module, NumberType, Return, Variable} from '../../src/utils'
+import {LambdaExpression, LambdaType, Module, NumberType, Return, Variable} from '../../src/utils'
 
 describe('desugar block: 函数降糖', () => {
     it('函数降为 Variable(name@index) 且值为 lambda', () => {

@@ -1,5 +1,6 @@
 import {slang_check_visitor} from '../tool'
 import {FixType, LambdaType} from '../../utils'
+
 const Censor_Lambda:slang_check_visitor=(ast:LambdaType,scope,call)=>{
     const param_data=Array.from(ast.params.keys())
     const generic_data=Array.from(ast.generic.keys())

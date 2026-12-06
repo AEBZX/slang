@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {run_to_ir} from '../helpers'
-import {CZ, GotoCommand as IrGoto, JMP, MOV, NOT} from '../../src/utils'
+import {CZ, GotoCommand as IrGoto, JMP, NOT} from '../../src/utils'
 
 const ir_blocks = (src: string) => {
     const tool = run_to_ir(src) as any

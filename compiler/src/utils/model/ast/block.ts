@@ -2,6 +2,7 @@ import {ASTTree} from '../../data'
 import {Expression, LambdaExpression} from './expr'
 import {Type} from './identifier'
 import {Command} from './command'
+
 export class Link extends ASTTree{
     constructor(public module:string[],public as:string) {
         super()

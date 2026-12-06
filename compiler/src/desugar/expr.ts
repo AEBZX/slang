@@ -1,17 +1,38 @@
 ﻿import {char_to_number, de_cast, de_operation, de_ref, slang_desugar_visitor, type_view} from './tool'
 import {
-    AddressPrefix, ArgumentsPostfix,
+    AddressPrefix,
+    ArgumentsPostfix,
     ArrayExpression,
-    ArrayType, BinaryExpression, BitNotPrefix,
-    BooleanLiteral, BooleanType, ClassType, Command, convert, EqualExpression, InequalExpression, DecrementPostfix, DecrementPrefix,
-    Expression, Function, IdentifierExpr, IncrementPostfix, IncrementPrefix, IndexPostfix, LambdaExpression, MemberPostfix,
-    MinusPrefix, NewPrefix,
+    BinaryExpression,
+    BitNotPrefix,
+    BooleanLiteral,
+    BooleanType,
+    ClassType,
+    Command,
+    convert,
+    DecrementPostfix,
+    DecrementPrefix,
+    EqualExpression,
+    Expression,
+    Function,
+    IdentifierExpr,
+    IncrementPostfix,
+    IncrementPrefix,
+    IndexPostfix,
+    InequalExpression,
+    LambdaExpression,
+    MemberPostfix,
+    MinusPrefix,
+    NewPrefix,
     NotPrefix,
     NullLiteral,
     NumberLiteral,
-    NumberType, PointType, PrefixExpression, ReferencePrefix, ReferenceType,
-    StringLiteral, TernaryExpression
+    PrefixExpression,
+    ReferencePrefix,
+    StringLiteral,
+    TernaryExpression
 } from '../utils'
+
 const D_Number:slang_desugar_visitor=(node:NumberLiteral,call)=>{
     if(node.cast!=null)return call(de_cast(node.cast,node))
     const num=convert(node.value)

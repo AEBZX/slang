@@ -1,4 +1,5 @@
 import {PeepholeTree} from '../lib/tool'
+
 export const Null=0
 export class IRTree extends PeepholeTree{}
 export class IRArgs{

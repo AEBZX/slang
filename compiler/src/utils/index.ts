@@ -1,10 +1,11 @@
 import Parser from './lib/parser'
 import Desugar from './lib/desugar'
+import HIR from './lib/hir'
+
 export * from './lib/ir'
 export * from './lib/check'
 export * from './lib/desugar'
 export {Desugar}
-import HIR from './lib/hir'
 export * from './lib/hir'
 export * from './lib/optimize'
 export {HIR}

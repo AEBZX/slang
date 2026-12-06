@@ -1,8 +1,8 @@
 //cli utils 单元测试:压缩/解压/哈希/项目配置
 //注意:global_config 会读写真实 ~/.slang/config.json,此处不测,避免污染用户环境
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import {afterAll, beforeAll, describe, expect, it} from 'vitest'
+import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
 import * as path from 'node:path'
 import {createHash} from 'node:crypto'
 import {compress, decompress, hash_verify, project_config} from '../utils/utils.ts'

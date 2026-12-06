@@ -3,15 +3,24 @@ import {
     Assign,
     Await,
     Break,
-    Continue, Delete, DoWhileStatement,
-    ExprCommand, ForeachStatement, ForStatement,
-    IfStatement, ListCommand, ReferenceType,
+    Continue,
+    Delete,
+    DoWhileStatement,
+    ExprCommand,
+    ForeachStatement,
+    ForStatement,
+    IfStatement,
+    ListCommand,
+    ReferenceType,
     Return,
     SwitchStatement,
-    Throw, TryStatement,
+    Throw,
+    TryStatement,
     VarDecl,
-    VM, WhileStatement
+    VM,
+    WhileStatement
 } from '../../utils'
+
 const Censor_Assign:slang_check_visitor=(ast:Assign,scope,call)=>{
     call(ast.data,0,scope)
     call(ast.value,0,scope)

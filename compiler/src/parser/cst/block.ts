@@ -1,5 +1,6 @@
 import {operations, TokenType} from '../../utils'
 import {$} from '../../utils/lib/parser'
+
 const GenericList=$.s('GenericList',
     $.d('<'),
     $.w('GenericData',$.s('Generic',TokenType.Identifier,$.c($.d('implements'),$.r('Type'))),','),

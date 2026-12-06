@@ -1,17 +1,20 @@
 import {
     BlockType,
+    Cast,
     Class,
-    Module,
+    ClassType,
     File,
-    Value,
-    Interface,
     Function,
+    Interface,
     LambdaType,
-    Variable,
+    Module,
     Operation,
-    Cast, ReferenceType, ClassType, ArrayType
+    ReferenceType,
+    Value,
+    Variable
 } from '../../utils'
 import {add_ref, instance_field, slang_check_visitor, symbol_iden, type_view} from '../tool'
+
 const Type_File:slang_check_visitor=(ast:File,scope,call)=>{
     scope=scope.enter(false,true)
     for(const link of ast.links)

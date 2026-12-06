@@ -2,22 +2,37 @@ import {
     ArrayType,
     Assign,
     Await,
-    BooleanType, Delete, DoWhileStatement,
-    ExprCommand, ForeachStatement, ForStatement, IfStatement, ListCommand,
+    BooleanType,
+    Delete,
+    DoWhileStatement,
+    ExprCommand,
+    ForeachStatement,
+    ForStatement,
+    IfStatement,
+    ListCommand,
     NumberType,
     ReferenceType,
-    IdentifierExpr, Return, SwitchStatement, Throw, TryStatement,
-    VarDecl, VM,
-    VoidType, WhileStatement
+    Return,
+    SwitchStatement,
+    Throw,
+    TryStatement,
+    VarDecl,
+    VM,
+    VoidType,
+    WhileStatement
 } from '../../utils'
 import {
     cast_get,
     fast_cast,
-    fast_operation, operation_get,
+    fast_operation,
+    resolve_type,
     slang_check_visitor,
     to_right,
-    type_is, type_sub, type_view, resolve_type
+    type_is,
+    type_sub,
+    type_view
 } from '../tool'
+
 const Type_Assign:slang_check_visitor=(ast:Assign,scope,call)=>{
     call(ast.data,3,scope)
     call(ast.value,3,scope)

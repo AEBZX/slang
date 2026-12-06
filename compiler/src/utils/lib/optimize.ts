@@ -1,9 +1,8 @@
-import {slang_generate_visitor} from "../../generate";
+import PeepholeTool, {PeepholeScope, PeepholeTree} from './tool'
+import {slang_opt_visitor} from "../../optimize/tool";
 
 export type opt_visitor =(data:PeepholeTree, tool:PeepholeScope, bid:number, index:number)=>void
 export type opt_machine=(tool:PeepholeScope,call:(round:string,tree:PeepholeTree)=>opt_visitor)=>PeepholeScope
-import PeepholeTool, {PeepholeScope, PeepholeTree} from './tool'
-import {slang_opt_visitor} from "../../optimize/tool";
 export default class Optimize extends PeepholeTool{
     //轮次名 -> 该轮注册的 visitor
     ref:Map<string,(Map<any,slang_opt_visitor>)>=new Map()

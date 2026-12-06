@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {run_to_check} from '../helpers'
-import {NumberType, ListCommand, BinaryExpression, ReferenceType} from '../../src/utils'
+import {BinaryExpression, ListCommand, NumberType, ReferenceType} from '../../src/utils'
 
 const body_commands = (body: string) => {
     const {files} = run_to_check(`app: module { main: void() { ${body} } }`)

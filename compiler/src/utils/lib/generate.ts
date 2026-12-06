@@ -1,5 +1,5 @@
 import PeepholeTool, {PeepholeScope, PeepholeTree} from './tool'
-import {writeFileSync} from 'fs'
+
 export type generate_machine=(tool:PeepholeScope,call:(data:PeepholeTree)=>Buffer)=>Buffer
 export type generate_visitor=(data:PeepholeTree)=>Buffer
 export default class Generate extends PeepholeTool{

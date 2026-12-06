@@ -1,6 +1,6 @@
 import command from './command'
 import {Command} from 'commander'
-import {fileURLToPath, pathToFileURL} from 'node:url'
+import {pathToFileURL} from 'node:url'
 
 export function build_command(){
     let c=new Command()

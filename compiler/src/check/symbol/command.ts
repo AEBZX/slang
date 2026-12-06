@@ -1,16 +1,24 @@
 import {Scope, slang_check_visitor} from '../tool'
 import {
     Assign,
-    Await, Delete,
+    Await,
+    Delete,
     DoWhileStatement,
-    ExprCommand, ForStatement, GotoCommand,
-    IfStatement, LabelCommand, ListCommand,
-    Return, SwitchStatement,
-    Throw, TryStatement,
+    ExprCommand,
+    ForStatement,
+    GotoCommand,
+    IfStatement,
+    LabelCommand,
+    ListCommand,
+    Return,
+    SwitchStatement,
+    Throw,
+    TryStatement,
     VarDecl,
     VM,
     WhileStatement
 } from '../../utils'
+
 const Symbol_Assign:slang_check_visitor=(ast:Assign,scope,call)=>{
     call(ast.data,2,scope)
     call(ast.value,2,scope)

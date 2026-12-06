@@ -1,7 +1,18 @@
 import {describe, expect, it} from 'vitest'
 import parser from '../../src/parser'
-import {lexer, tokens} from '../../src/utils'
-import {ArrayType, BooleanType, ClassType, GenericType, LambdaType, NumberType, PointType, ReferenceType, VoidType} from '../../src/utils'
+import {
+    ArrayType,
+    BooleanType,
+    ClassType,
+    GenericType,
+    LambdaType,
+    lexer,
+    NumberType,
+    PointType,
+    ReferenceType,
+    tokens,
+    VoidType
+} from '../../src/utils'
 
 const parse_type = (src: string) => {
     const file = parser.run([lexer(`m: ${src};`, tokens)])[0] as any

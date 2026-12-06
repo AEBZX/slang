@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {run_to_check, run_to_ir} from '../helpers'
-import {BINARY, IdentifierExpr, MOV} from '../../src/utils'
+import {BINARY, MOV} from '../../src/utils'
 
 //负号的语义等价([dsugar]/12):内置 `-x` ≡ `0 - x`(重载负号经 oper 走 [static.overload]/6)
 const ir_blocks = (src: string) => {

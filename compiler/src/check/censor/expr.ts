@@ -1,12 +1,18 @@
 import {slang_check_visitor} from '../tool'
 import {
     ArgumentsPostfix,
-    ArrayExpression, BinaryExpression,
+    ArrayExpression,
+    BinaryExpression,
     DecrementPostfix,
     IncrementPostfix,
     IndexPostfix,
-    LambdaExpression, MemberPostfix, PrefixExpression, TernaryExpression, TypePrefix
+    LambdaExpression,
+    MemberPostfix,
+    PrefixExpression,
+    TernaryExpression,
+    TypePrefix
 } from '../../utils'
+
 const Censor_Array:slang_check_visitor=(ast:ArrayExpression,scope,call)=>{
     for(const item of ast.elements)
         call(item,0,scope)

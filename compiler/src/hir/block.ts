@@ -1,5 +1,6 @@
-import {slang_hir_visitor,register} from './tool'
-import {Module, File, HModule, Class, Variable, Interface, HVariable} from '../utils'
+import {register, slang_hir_visitor} from './tool'
+import {Class, File, HModule, HVariable, Interface, Module, Variable} from '../utils'
+
 const H_File:slang_hir_visitor=(node:File,scope,call)=>{
     scope=scope.enter()
     for(const link of node.links)

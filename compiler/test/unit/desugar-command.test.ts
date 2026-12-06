@@ -1,9 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {run_to_desugar} from '../helpers'
-import {
-    AAssign, AddExpression, GotoCommand, IfStatement, InequalExpression, LabelCommand,
-    ListCommand, NullLiteral, Variable
-} from '../../src/utils'
+import {AAssign, GotoCommand, IfStatement, LabelCommand, ListCommand, NullLiteral, Variable} from '../../src/utils'
 
 //跑管线到 desugar,取 main 函数 lambda 体里的语句列表
 const desugar_body = (body: string) => {

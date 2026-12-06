@@ -1,10 +1,11 @@
-import {Config, Data, DataConfig, EmailData, Result, UserConfig} from './model'
-import nodemailer, {Mail, Transporter} from 'nodemailer'
+import {Config, DataConfig, Result} from './model'
+import nodemailer, {Transporter} from 'nodemailer'
 import SMTPTransport from 'nodemailer/lib/smtp-transport'
-import crypto, {createHash} from 'crypto'
-import {writeFileSync,readFileSync} from 'fs'
-import {isAbsolute,resolve} from 'path'
+import crypto from 'crypto'
+import {readFileSync, writeFileSync} from 'fs'
+import {isAbsolute, resolve} from 'path'
 import {v6} from 'uuid'
+
 export function email_send(EMailTool: Transporter<SMTPTransport.SentMessageInfo>,
                     from: string, to: string, subject: string, content: string,
                     fallback: (success: boolean) => void) {

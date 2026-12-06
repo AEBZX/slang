@@ -1,5 +1,6 @@
 import {HIRTree} from '../../data'
 import {HCommand} from './command'
+
 export class HExpr extends HIRTree{}
 export class HPrimaryExpr extends HExpr{}
 export class HLiteral extends HPrimaryExpr{}

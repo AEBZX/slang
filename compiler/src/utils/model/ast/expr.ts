@@ -1,6 +1,7 @@
 import {ASTTree} from '../../data'
 import {Type} from './identifier'
 import {Command} from './command'
+
 export class Expression extends ASTTree{
     public oper:string=null
     public cast:string=null

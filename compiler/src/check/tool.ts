@@ -1,20 +1,33 @@
 import {
-    ArrayType, Assign,
+    ArrayType,
     ASTTree,
-    Block, BlockType, BooleanType,
-    Cast, Class,
-    ClassType, Enum, EnumType, Expression, FixType,
-    Function, GenericType, GotoCommand, IdentifierExpr,
-    Interface, LabelCommand, LambdaType, LiteralType,
-    Module, NumberType,
-    Operation, PointType, ReferencePrefix,
+    Block,
+    BlockType,
+    BooleanType,
+    Cast,
+    Class,
+    ClassType,
+    Enum,
+    EnumType,
+    Expression,
+    Function,
+    GenericType,
+    GotoCommand,
+    Interface,
+    LabelCommand,
+    LambdaType,
+    LiteralType,
+    Module,
+    NumberType,
+    Operation,
+    PointType,
     ReferenceType,
-    Type, VarDecl,
-    Variable, VoidType
+    Type,
+    Variable,
+    VoidType
 } from '../utils'
 import {PeepholeScope} from '../utils/lib/tool'
-import {assertType} from 'vitest'
-import ast from '../parser/ast'
+
 export class Scope extends PeepholeScope{
     parent:Scope
     block_parent:Scope

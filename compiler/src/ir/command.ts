@@ -1,18 +1,33 @@
 import {expr_set, left_addr, slang_ir_factory, to_v, VMMap} from './tool'
 import {
     CALL,
-    CZ, DELETE,
-    HAssign, HAwait, HDelete,
+    CZ,
+    DELETE,
+    HAssign,
+    HAwait,
+    HDelete,
     HGoto,
-    HIdentifierExpr, HIfStatement,
+    HIfStatement,
     HIndexExpr,
-    HLabel, HListCommand,
-    HReferenceExpr, HReturn, HThrow, HTryStatement, HVM, IfStatement, INT, INT_GET, INT_REGISTER,
+    HLabel,
+    HListCommand,
+    HReturn,
+    HThrow,
+    HTryStatement,
+    HVM,
+    INT,
+    INT_GET,
+    INT_REGISTER,
     IRArgs,
-    JMP, ListCommand,
-    MOV, NOT, OFFSET_GET,
-    OFFSET_SET, PUSH, RET, THREAD, TryStatement
+    JMP,
+    MOV,
+    NOT,
+    OFFSET_SET,
+    PUSH,
+    RET,
+    THREAD
 } from '../utils'
+
 const I_Assign:slang_ir_factory=(data:HAssign,tool,call)=>{
     if(data.data instanceof HIndexExpr){
         const addr=IRArgs.reg(tool.temp_alloc())

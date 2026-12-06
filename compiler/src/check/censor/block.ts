@@ -2,17 +2,19 @@ import {slang_check_visitor} from '../tool'
 import {
     Cast,
     Class,
+    Enum,
     File,
+    Function,
     Interface,
     LiteralType,
     Modifier,
     Module,
     Operation,
+    ReferenceType,
     Value,
-    Variable,
-    Function,
-    Enum, ReferenceType
+    Variable
 } from '../../utils'
+
 const Censor_File:slang_check_visitor=(ast:File,scope,call)=>{
     //link别名相同
     const alias_list=ast.links.map(l=>l.as)

@@ -1,10 +1,34 @@
 import lexer from './lexer'
 import parser from './parser'
 import {
-    ArrayType, Block, BooleanType, Cast, Class, Command, DoWhileStatement, Enum, File, ForStatement,
-    ForeachStatement, Function, IfStatement, Interface, ListCommand, Module, NumberType, Operation,
-    PointType, ReferenceType, SwitchStatement, TokenType, TryStatement, Value, VarDecl, Variable,
-    VoidType, WhileStatement
+    ArrayType,
+    Block,
+    BooleanType,
+    Cast,
+    Class,
+    Command,
+    DoWhileStatement,
+    Enum,
+    File,
+    ForeachStatement,
+    ForStatement,
+    Function,
+    IfStatement,
+    Interface,
+    ListCommand,
+    Module,
+    NumberType,
+    Operation,
+    PointType,
+    ReferenceType,
+    SwitchStatement,
+    TokenType,
+    TryStatement,
+    Value,
+    VarDecl,
+    Variable,
+    VoidType,
+    WhileStatement
 } from './utils'
 
 export type SymbolInfo = {name: string, kind: string, detail: string}

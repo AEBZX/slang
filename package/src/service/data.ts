@@ -1,15 +1,8 @@
 import {DataConfig, route} from '../model'
-import {
-    cfg_dir,
-    readData,
-    readUsers,
-    result,
-    sha256,
-    verify,
-    writeData
-} from '../utils'
+import {cfg_dir, readData, readUsers, result, sha256, verify, writeData} from '../utils'
 import {readFileSync, writeFileSync} from 'fs'
 import {v6} from 'uuid'
+
 const file=(id:string)=>cfg_dir()+'/data/'+id
 const plain=(config:DataConfig)=>{
     const out:Record<string,any>={}

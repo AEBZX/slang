@@ -3,23 +3,31 @@ import {
     BINARY,
     BIT_NOT,
     CALL,
-    ControlStream, ControlStreamCond,
-    CZ, DELETE, IN, INT, INT_GET, INT_REGISTER, IRArgs,
+    CZ,
+    DELETE,
+    IN,
+    INT,
+    INT_GET,
+    INT_REGISTER,
+    IRArgs,
     IRTree,
     JMP,
     JZ,
     MOV,
-    NOT, OFFSET_GET,
-    OFFSET_SET, OUT,
+    NOT,
+    OFFSET_GET,
+    OFFSET_SET,
+    OUT,
     POP,
-    PUSH, REF,
+    PUSH,
+    REF,
     RET,
-    THREAD, THREAD_ONLY,
+    THREAD,
+    THREAD_ONLY,
     TZ
 } from './utils'
 import Generate from './utils/lib/generate'
 import {OPTTool} from './optimize/tool'
-import {slang_ir_factory} from './ir/tool'
 //指令4字节,3参数12字节,共16字节
 export type slang_generate_visitor=(data:IRTree)=>Buffer
 const CommandOffset=new Map<any,number>([

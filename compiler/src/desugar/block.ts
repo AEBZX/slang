@@ -1,18 +1,35 @@
 import {reset_loops, slang_desugar_visitor} from './tool'
 
 import {
-    AddressPrefix, Block, BooleanType, Cast,
+    Block,
+    BooleanType,
+    Cast,
     Class,
-    Command, Enum, Expression,
+    ClassType,
+    Command,
+    Enum,
+    Expression,
     File,
-    Function, IdentifierExpr,
+    Function,
+    IdentifierExpr,
     Interface,
     LambdaExpression,
-    LambdaType, ListCommand, Modifier, ClassType,
-    Module, NullLiteral, NumberLiteral, NumberType, Operation, ReferenceType, Return, Value,
+    LambdaType,
+    ListCommand,
+    Modifier,
+    Module,
+    NullLiteral,
+    NumberLiteral,
+    NumberType,
+    Operation,
+    ReferenceType,
+    Return,
+    Value,
     VarDecl,
-    Variable, VoidType
+    Variable,
+    VoidType
 } from '../utils'
+
 const D_File:slang_desugar_visitor=(node:File,call)=>{
     node.children=node.children.map(call) as Block[]
     return node

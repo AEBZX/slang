@@ -1,8 +1,17 @@
 import {describe, expect, it} from 'vitest'
 import parser from '../../src/parser'
-import {lexer, tokens} from '../../src/utils'
 import {
-    Class, Enum, Function, Link, Module, NumberType, Operation, Variable, Value
+    Class,
+    Enum,
+    Function,
+    lexer,
+    Link,
+    Module,
+    NumberType,
+    Operation,
+    tokens,
+    Value,
+    Variable
 } from '../../src/utils'
 
 const parse_file = (src: string) => parser.run([lexer(src, tokens)])[0] as any

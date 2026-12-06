@@ -1,5 +1,5 @@
 import {expr_set, slang_ir_factory} from './tool'
-import {HModule, HVariable, IRArgs, JMP, MOV, THREAD_ONLY} from '../utils'
+import {HModule, HVariable, IRArgs, JMP, MOV} from '../utils'
 
 const G_Variable:slang_ir_factory=(data:HVariable,tool,call)=>{
     const value_id=tool.id()

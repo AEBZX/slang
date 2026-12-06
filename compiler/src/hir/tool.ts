@@ -1,16 +1,23 @@
 import {PeepholeScope} from '../utils/lib/tool'
 import {
-    ASTTree, Await,
+    ASTTree,
+    Await,
     Block,
-    Class, Command,
+    Class,
+    Command,
     Expression,
-    HCommand, HIdentifierExpr,
-    HIRTree, HLabel,
-    IdentifierExpr, IfStatement,
-    Interface, LabelCommand, ListCommand,
+    HIdentifierExpr,
+    HIRTree,
+    IdentifierExpr,
+    IfStatement,
+    Interface,
+    LabelCommand,
+    ListCommand,
     MemberPostfix,
-    Module, TryStatement
+    Module,
+    TryStatement
 } from '../utils'
+
 export type slang_hir_visitor =(node:ASTTree, scope:HScope, call:(node:ASTTree,s?:HScope)=>HIRTree)=>HIRTree
 export class HScope extends PeepholeScope{
     public index:number=1

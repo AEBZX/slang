@@ -1,10 +1,24 @@
 import {describe, expect, it} from 'vitest'
 import parser from '../../src/parser'
-import {lexer, tokens} from '../../src/utils'
 import {
-    AddressPrefix, ArgumentsPostfix, ArrayExpression, BinaryExpression, IdentifierExpr,
-    IncrementPostfix, LambdaExpression, MemberPostfix, MinusPrefix, NewPrefix, NotPrefix,
-    NumberLiteral, NumberType, ReferencePrefix, TernaryExpression, TypePrefix
+    AddressPrefix,
+    ArgumentsPostfix,
+    ArrayExpression,
+    BinaryExpression,
+    IdentifierExpr,
+    IncrementPostfix,
+    LambdaExpression,
+    lexer,
+    MemberPostfix,
+    MinusPrefix,
+    NewPrefix,
+    NotPrefix,
+    NumberLiteral,
+    NumberType,
+    ReferencePrefix,
+    TernaryExpression,
+    tokens,
+    TypePrefix
 } from '../../src/utils'
 
 const parse_expr = (src: string) => {

@@ -1,5 +1,5 @@
-import {process} from './tool'
-import PeepholeTool, {init_peephole, PeepholeScope, PeepholeTree} from './tool'
+import PeepholeTool, {init_peephole, PeepholeScope, PeepholeTree, process} from './tool'
+
 export type check_visitor=(ast:PeepholeTree,scope:PeepholeScope,call:(ast:PeepholeTree,round:number,scope?:PeepholeScope)=>void)=>void
 export default class Check extends PeepholeTool{
     ref:Map<number,Map<any,check_visitor>>

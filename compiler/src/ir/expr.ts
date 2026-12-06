@@ -1,17 +1,38 @@
 ﻿import {BinaryDict, expr_set, left_addr, slang_ir_factory, to_v} from './tool'
 import {
     ALLOC,
-    BINARY, BIT_NOT, CALL, CZ, DELETE, HAddressExpr, HArgumentsExpr,
-    HArrayExpr, HBinaryExpr, HBitNotExpr,
-    HIdentifierExpr, HIndexExpr,
-    HLambdaExpr, HNotExpr,
+    BINARY,
+    BIT_NOT,
+    CALL,
+    CZ,
+    HAddressExpr,
+    HArgumentsExpr,
+    HArrayExpr,
+    HBinaryExpr,
+    HBitNotExpr,
+    HIdentifierExpr,
+    HIndexExpr,
+    HLambdaExpr,
+    HNotExpr,
     HNullLiteral,
-    HNumberLiteral, HPostDecrementExpr, HPostIncrementExpr, HPreDecrementExpr, HPreIncrementExpr, HReferenceExpr,
+    HNumberLiteral,
+    HPostDecrementExpr,
+    HPostIncrementExpr,
+    HPreDecrementExpr,
+    HPreIncrementExpr,
+    HReferenceExpr,
     HTernaryExpr,
     IRArgs,
-    MOV, NOT, OFFSET_GET,
-    OFFSET_SET, POP, PUSH, REF, THREAD_ONLY
+    MOV,
+    NOT,
+    OFFSET_GET,
+    OFFSET_SET,
+    POP,
+    PUSH,
+    REF,
+    THREAD_ONLY
 } from '../utils'
+
 const G_Number:slang_ir_factory=(data:HNumberLiteral,tool,call)=>{
     tool.push(new MOV(tool.set_arg,IRArgs.reg(data.value)))
 }

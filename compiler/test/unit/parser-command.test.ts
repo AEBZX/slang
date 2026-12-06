@@ -1,10 +1,29 @@
 import {describe, expect, it} from 'vitest'
 import parser from '../../src/parser'
-import {lexer, tokens} from '../../src/utils'
 import {
-    AddAssign, AAssign, Break, Continue, Delete, DoWhileStatement, Expression, ForeachStatement,
-    ForStatement, GotoCommand, IfStatement, LabelCommand, ListCommand, NumberLiteral, Return,
-    SwitchStatement, Throw, TryStatement, VarDecl, VM, WhileStatement
+    AAssign,
+    AddAssign,
+    Break,
+    Continue,
+    Delete,
+    DoWhileStatement,
+    Expression,
+    ForeachStatement,
+    ForStatement,
+    GotoCommand,
+    IfStatement,
+    LabelCommand,
+    lexer,
+    ListCommand,
+    NumberLiteral,
+    Return,
+    SwitchStatement,
+    Throw,
+    tokens,
+    TryStatement,
+    VarDecl,
+    VM,
+    WhileStatement
 } from '../../src/utils'
 
 const parse_body = (src: string) => {

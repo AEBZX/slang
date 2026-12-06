@@ -1,18 +1,6 @@
-import {
-    Class,
-    File,
-    Module,
-    Function,
-    Interface,
-    Operation,
-    ClassType,
-    Cast,
-    Variable,
-    Enum,
-    Value,
-    NumberType, BooleanType, ArrayType
-} from '../utils'
-import {class_generic_type, join_path, slang_check_visitor} from './tool'
+import {Cast, Class, Enum, File, Function, Interface, Module, NumberType, Operation, Value, Variable} from '../utils'
+import {join_path, slang_check_visitor} from './tool'
+
 const Build_File:slang_check_visitor=(ast:File,scope,call)=>{
     for(const module of ast.children){
         scope.path=module instanceof Value?(module.value instanceof NumberType?'number':'boolean'):module.name
