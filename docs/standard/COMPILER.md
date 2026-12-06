@@ -841,7 +841,7 @@ uint64BE            id 空间总长（块号与槽号的上界）
 | 25 | gui.render | arr [num 窗口 ID, arr HTML] | 无 |
 
 - **[annex.host]/1** 命令字集合与语义由宿主定义；上表为参考实现，其他宿主 **may** 扩展或替换。
-- **[annex.host]/2** Windows 参考宿主的 23/24/25 使用 WebView2 渲染 HTML；WebView2Loader 以资源形式嵌入单一 vm.exe，不复制 DLL 到输出目录。WebView2 运行时缺失时 23 返回 0，24/25 无效果。设置环境变量 SLANG_GUI_HEADLESS=1 时使用无窗口后端，便于测试命令链路。gui.render 只接受已打开的窗口 ID，HTML 按 [isa.host]/3 解码。
+- **[annex.host]/2** Windows 参考宿主的 23/24/25 使用 WebView2 渲染 HTML；WebView2Loader 以资源形式嵌入单一 vm.exe，不复制 DLL 到输出目录。WebView2 运行时缺失时 23 返回 0，24/25 无效果。设置环境变量 SLANG_GUI_HEADLESS=1 时使用无窗口后端，便于测试命令链路。gui.render 只接受已打开的窗口 ID，HTML 按 [isa.host]/3 解码；窗口标题随 HTML 文档的 document.title 更新。
 
 ## 附录 C 诊断 [annex.diag]
 

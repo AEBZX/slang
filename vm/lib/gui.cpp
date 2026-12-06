@@ -214,6 +214,47 @@ void navigate_id(int id)
     if (it != g_native.end()) navigate(*it->second, current_html(id));
 }
 
+class TitleHandler final : public ICoreWebView2DocumentTitleChangedEventHandler
+{
+public:
+    explicit TitleHandler(HWND hwnd) : hwnd_(hwnd) {}
+    STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override
+    {
+        static const IID unknown = {0, 0, 0, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}};
+        static const IID handler = {0xF5F2B923, 0x953E, 0x4042, {0x9F, 0x95, 0xF3, 0xA1, 0x18, 0xE1, 0xAF, 0xD4}};
+        if (ppv == nullptr) return E_POINTER;
+        if (riid == unknown || riid == handler)
+        {
+            *ppv = static_cast<ICoreWebView2DocumentTitleChangedEventHandler*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+    STDMETHODIMP_(ULONG) AddRef() override { return ++refs_; }
+    STDMETHODIMP_(ULONG) Release() override
+    {
+        const ULONG now = --refs_;
+        if (now == 0) delete this;
+        return now;
+    }
+    STDMETHODIMP Invoke(ICoreWebView2* sender, IUnknown*) override
+    {
+        if (sender == nullptr || !IsWindow(hwnd_)) return S_OK;
+        LPWSTR title = nullptr;
+        if (SUCCEEDED(sender->get_DocumentTitle(&title)) && title != nullptr)
+        {
+            SetWindowTextW(hwnd_, title);
+            CoTaskMemFree(title);
+        }
+        return S_OK;
+    }
+private:
+    HWND hwnd_;
+    std::atomic<ULONG> refs_{1};
+};
+
 class EnvHandler final : public ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler
 {
 public:
@@ -296,6 +337,10 @@ private:
             controller->AddRef();
             window.controller = controller;
             window.webview = webview;
+            EventRegistrationToken token{};
+            auto* title_handler = new TitleHandler(hwnd_);
+            webview->add_DocumentTitleChanged(title_handler, &token);
+            title_handler->Release();
             navigate(window, current_html(id_));
             return S_OK;
         }

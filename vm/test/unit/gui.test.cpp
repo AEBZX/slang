@@ -77,12 +77,26 @@ TEST_CASE("gui: real webview renders html", "[gui]")
     gui::set_headless(false);
     if (!gui::available())
         SKIP("WebView2 运行时不可用,跳过真实窗口测试");
-    const int id = gui::open("slang-gui-test", "<html><body><h1>slang gui</h1></body></html>");
+    const int id = gui::open("slang-gui-test", "<html><head><title>slang-gui-title</title></head><body><h1>slang gui</h1></body></html>");
     REQUIRE(id > 0);
     REQUIRE(wait_for([&] { return gui::window_count() >= 1; }, 10000));
     REQUIRE(wait_for([&] { return gui::loaded_count() >= 1; }, 20000));
-    REQUIRE(gui::render(id, "<html><body><h1>updated</h1></body></html>"));
+    REQUIRE(wait_for([&] {
+        HWND hwnd = FindWindowW(L"SlangGuiWindow", nullptr);
+        if (hwnd == nullptr) return false;
+        wchar_t title[128]{};
+        GetWindowTextW(hwnd, title, 128);
+        return std::wstring(title) == L"slang-gui-title";
+    }, 10000));
+    REQUIRE(gui::render(id, "<html><head><title>slang-gui-updated</title></head><body><h1>updated</h1></body></html>"));
     REQUIRE(wait_for([&] { return gui::loaded_count() >= 2; }, 10000));
+    REQUIRE(wait_for([&] {
+        HWND hwnd = FindWindowW(L"SlangGuiWindow", nullptr);
+        if (hwnd == nullptr) return false;
+        wchar_t title[128]{};
+        GetWindowTextW(hwnd, title, 128);
+        return std::wstring(title) == L"slang-gui-updated";
+    }, 10000));
     REQUIRE(gui::close(id));
     REQUIRE(wait_for([&] {
         return gui::window_count() == 0 && FindWindowW(L"SlangGuiWindow", nullptr) == nullptr;
