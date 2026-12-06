@@ -33,10 +33,15 @@ const cases: [string, string, string][] = [
     ['op-this', `app: module { C: class { public unstatic sync x: number; public unstatic sync constructor: void(v: number) { this.x = v; } plus: operation '+' (self: C&, o: C) => number { this.x = this.x + o.x; return this.x; } } main: void() { var a: C = new C(1); var b: C = new C(2); var r: number = a + b; if (r == 3) { if (a.x == 3) { vm('in', 0, 'opthis', 0); } } } }`, 'opthis'],
 ]
 
-const run_vm = (dir: string, name: string, src: string, input?: string) => {
+const run_vm = (dir: string, name: string, src: string, input?: string, extra_env?: NodeJS.ProcessEnv) => {
     const file = join(dir, name + '.sbin')
     writeFileSync(file, run_to_generate(src))
-    return execFileSync(vm, [file], {encoding: 'utf8', timeout: 10000, input})
+    return execFileSync(vm, [file], {
+        encoding: 'utf8',
+        timeout: 20000,
+        input,
+        env: extra_env ? {...process.env, ...extra_env} : process.env,
+    })
 }
 
 describe.skipIf(!vm || !existsSync(vm))('e2e: compiler 产出在 vm 上执行', () => {
@@ -94,6 +99,19 @@ describe.skipIf(!vm || !existsSync(vm))('e2e: compiler 产出在 vm 上执行', 
             const out = run_vm(dir, 'await-this', `app: module { C: class { public unstatic sync x: number; public unstatic sync constructor: void(v: number) { this.x = v; } public unstatic sync spawn: void() { await { if (this.x == 7) { vm('in', 0, 'THIS_CHILD', 0); } } } } main: void() { var c: C = new C(7); c.spawn(); vm('in', 0, 'MAIN', 0); } }`)
             expect(out).toContain('THIS_CHILD')
             expect(out).toContain('MAIN')
+        } finally {
+            rmSync(dir, {recursive: true, force: true})
+        }
+    })
+
+    it('GUI 23/24/25 命令打开、渲染并关闭窗口', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'slang-e2e-'))
+        try {
+            const out = run_vm(dir, 'gui-headless', `app: module { main: void() { vm('in', 23, 0, 0); var id: number = 0; vm('out', 0, id, 0); if (id > 0) { vm('in', 0, 'GUI_OPEN', 0); } else { vm('in', 0, 'GUI_OPEN_BAD', 0); } var page: number[] = [60,104,49,62,72,105,60,47,104,49,62]; vm('in', 25, [id, page], 0); if (id > 0) { vm('in', 0, 'GUI_RENDER', 0); } vm('in', 24, id, 0); vm('in', 0, 'GUI_DONE', 0); } }`, undefined, {SLANG_GUI_HEADLESS: '1'})
+            expect(out).toContain('GUI_OPEN')
+            expect(out).toContain('GUI_RENDER')
+            expect(out).toContain('GUI_DONE')
+            expect(out).not.toContain('GUI_OPEN_BAD')
         } finally {
             rmSync(dir, {recursive: true, force: true})
         }

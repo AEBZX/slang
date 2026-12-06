@@ -1,4 +1,4 @@
-﻿cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.20)
 project(slang LANGUAGES CXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if (CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
@@ -12,6 +12,45 @@ if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif ()
 option(SLANG_BUILD_TESTS "构建测试(vm_test)" ON)
 
+#WebView2 SDK:只用于生成单一 exe 内嵌 Loader,不复制任何 DLL 到输出目录
+set(SLANG_WEBVIEW2_FOUND FALSE)
+set(SLANG_GUI_RESOURCE "")
+if(WIN32)
+    set(_wv2_root "$ENV{SLANG_WEBVIEW2_DIR}")
+    if(NOT _wv2_root)
+        file(GLOB _wv2_candidates
+                "$ENV{USERPROFILE}/.nuget/packages/microsoft.web.webview2/*/build/native")
+        if(_wv2_candidates)
+            list(SORT _wv2_candidates)
+            list(REVERSE _wv2_candidates)
+            list(GET _wv2_candidates 0 _wv2_root)
+        endif()
+    endif()
+    if(_wv2_root)
+        set(_wv2_inc "${_wv2_root}/include")
+        if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+            set(_wv2_loader "${_wv2_root}/x64/WebView2Loader.dll")
+        else()
+            set(_wv2_loader "${_wv2_root}/x86/WebView2Loader.dll")
+        endif()
+        if(EXISTS "${_wv2_inc}/WebView2.h" AND EXISTS "${_wv2_loader}")
+            set(SLANG_WEBVIEW2_FOUND TRUE)
+            set(SLANG_WEBVIEW2_INCLUDE "${_wv2_inc}")
+            set(SLANG_WEBVIEW2_LOADER "${_wv2_loader}")
+            message(STATUS "WebView2 SDK found: ${_wv2_root}")
+        endif()
+    endif()
+endif()
+if(SLANG_WEBVIEW2_FOUND)
+    enable_language(RC)
+    file(TO_CMAKE_PATH "${SLANG_WEBVIEW2_LOADER}" SLANG_WEBVIEW2_LOADER_RC)
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/gui_loader.rc.in"
+            "${CMAKE_CURRENT_BINARY_DIR}/gui_loader.rc" @ONLY)
+    set(SLANG_GUI_RESOURCE "${CMAKE_CURRENT_BINARY_DIR}/gui_loader.rc")
+else()
+    message(STATUS "WebView2 SDK 未找到,GUI 命令 23/24/25 使用无窗口占位后端")
+endif()
+
 set(SLANG_VM_SOURCES lib/utils.cpp
         main.h
         lib/data.cpp
@@ -21,7 +60,9 @@ set(SLANG_VM_SOURCES lib/utils.cpp
         lib/ins/control.cpp
         lib/ins/calculate.cpp
         lib/ins/native.cpp
-        lib/decode.cpp)
+        lib/decode.cpp
+        lib/gui.cpp
+        ${SLANG_GUI_RESOURCE})
 
 function(slang_static_runtime target)
     if (MINGW)
@@ -54,8 +95,12 @@ endfunction()
 
 add_executable(vm main.cpp ${SLANG_VM_SOURCES})
 if (WIN32)
-    target_link_libraries(vm PRIVATE ws2_32)
+    target_link_libraries(vm PRIVATE ws2_32 ole32 oleaut32)
 endif ()
+if(SLANG_WEBVIEW2_FOUND)
+    target_include_directories(vm PRIVATE ${SLANG_WEBVIEW2_INCLUDE})
+    target_compile_definitions(vm PRIVATE SLANG_WEBVIEW2 SLANG_WEBVIEW2_EMBEDDED)
+endif()
 slang_static_runtime(vm)
 slang_check_single_exe(vm)
 
@@ -85,8 +130,12 @@ endif ()
 add_executable(vm_test ${SLANG_VM_TEST_SOURCES} ${SLANG_VM_SOURCES})
 target_link_libraries(vm_test PRIVATE Catch2::Catch2WithMain)
 if (WIN32)
-    target_link_libraries(vm_test PRIVATE ws2_32)
+    target_link_libraries(vm_test PRIVATE ws2_32 ole32 oleaut32)
 endif ()
+if(SLANG_WEBVIEW2_FOUND)
+    target_include_directories(vm_test PRIVATE ${SLANG_WEBVIEW2_INCLUDE})
+    target_compile_definitions(vm_test PRIVATE SLANG_WEBVIEW2 SLANG_WEBVIEW2_EMBEDDED)
+endif()
 slang_static_runtime(vm_test)
 slang_check_single_exe(vm_test)
 if (WIN32)

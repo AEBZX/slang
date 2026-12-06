@@ -285,7 +285,26 @@ void in(runtime::Runtime*rt,data::reg& p1,data::reg& p2)
             rt->father->stop();
             break;
         }
-    //23,24,25保留给GUI
+    case 23:
+        {
+            data::reg out;
+            out.null=false;
+            out.value=gui::open("Slang", "");
+            rt->out.push(out);
+            break;
+        }
+    case 24:
+        {
+            const int id=p2.offset.contains(0)?reg_data(p2.offset[0]).value:p2.value;
+            gui::close(id);
+            break;
+        }
+    case 25:
+        {
+            if(p2.offset.contains(0)&&p2.offset.contains(1))
+                gui::render(reg_data(p2.offset[0]).value,array_to_string(rt,reg_data(p2.offset[1])));
+            break;
+        }
     }
 }
 INSTRUCTION_TWO_PARAM(in,{

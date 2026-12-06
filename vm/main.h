@@ -79,18 +79,6 @@ namespace util
         std::mutex global_mutex;
         std::unordered_map<int, Net> nets;
     };
-    //保留,渲染HTML到窗口
-    class GUI
-    {
-        int handle = 0;
-    public:
-        explicit GUI(const std::string&);
-        ~GUI();
-        void load(const std::string&);
-        void close();
-        GUI(const GUI&) = delete;
-        GUI& operator=(const GUI&) = delete;
-    };
     void print(const std::string&);
     std::string input();
     void init(const std::vector<std::string>&);
@@ -111,6 +99,20 @@ namespace util
     std::string homedir();
     void sleep(uint32_t);
     inline std::vector<std::string> args;
+}
+
+//宿主 GUI:VM 的 23/24/25 号 in 命令调用
+namespace gui
+{
+    bool available();
+    int open(const std::string& title, const std::string& html);
+    bool close(int id);
+    bool render(int id, const std::string& html);
+    int window_count();
+    void close_all();
+    int loaded_count();
+    void set_headless(bool enabled);
+    std::wstring utf8_to_wide(const std::string& s);
 }
 
 namespace data

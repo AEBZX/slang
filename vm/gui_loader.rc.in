@@ -1,0 +1,2 @@
+#include <windows.h>
+101 RCDATA "@SLANG_WEBVIEW2_LOADER_RC@"
