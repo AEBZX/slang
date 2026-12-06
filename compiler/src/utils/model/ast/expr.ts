@@ -52,6 +52,7 @@ export class IndexPostfix extends PostfixExpression{
 }
 export class ArgumentsPostfix extends PostfixExpression{
     public receiver_first:boolean=false
+    public receiver_ref:boolean=false
     public call_target:string=null
     constructor(expr:Expression,public generic:Type[],public args:Expression[]) {
         super(expr)

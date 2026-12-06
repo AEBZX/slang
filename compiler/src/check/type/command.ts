@@ -36,7 +36,7 @@ import {
 const Type_Assign:slang_check_visitor=(ast:Assign,scope,call)=>{
     call(ast.data,3,scope)
     call(ast.value,3,scope)
-    if(fast_operation(scope,ast,'=',ast.data.type,ast.value))
+    if(fast_operation(scope,ast,ast.op,ast.data.type,ast.value))
         return
     //常规情况
     if(!(ast.data.type instanceof ReferenceType))
@@ -60,7 +60,7 @@ const Type_Assign:slang_check_visitor=(ast:Assign,scope,call)=>{
 const Type_VarDecl:slang_check_visitor=(ast:VarDecl,scope,call)=>{
     call(ast.t,3,scope)
     ast.t=resolve_type(ast.t,scope)
-    scope.set(ast.name,ast.t instanceof ReferenceType?ast.t:new ReferenceType(ast.t))
+    scope.set(ast.name,ast.t)
     //引用类型必须赋值
     if(ast.t instanceof ReferenceType&&ast.value==null)
         scope.thr('引用类型必须初始化',ast)

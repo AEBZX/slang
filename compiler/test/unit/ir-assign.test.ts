@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest'
+﻿import {describe, expect, it} from 'vitest'
 import {run_to_ir} from '../helpers'
 import {BINARY, MOV} from '../../src/utils'
 

@@ -29,7 +29,6 @@ int main(const int argc, char** argv)
     uint32_t id_max=0;
     auto command = sbin::decode(util::readBinary(args[1]),&id_max);
     runtime::Manage manage=runtime::Manage(command,id_max);
-    util::print("Help poor children in Uganda\n");
     manage.start();
     return 0;
 }

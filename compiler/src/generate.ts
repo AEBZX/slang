@@ -15,6 +15,7 @@ import {
     JZ,
     MOV,
     NOT,
+    OFFSET_ADDR,
     OFFSET_GET,
     OFFSET_SET,
     OUT,
@@ -54,7 +55,8 @@ const CommandOffset=new Map<any,number>([
     [INT_GET,20],
     [NOT,21],
     [BIT_NOT,22],
-    [BINARY,23]
+    [BINARY,23],
+    [OFFSET_ADDR,44],
 ])
 const BinaryOffset=new Map<string,number>([
     ['add',0],
@@ -111,6 +113,7 @@ const G_PUSH:slang_generate_visitor=(data:PUSH)=>fill(data,data.target)
 const G_POP:slang_generate_visitor=(data:POP)=>fill(data,data.target)
 const G_OFFSET_SET:slang_generate_visitor=(data:OFFSET_SET)=>fill(data,data.target,data.offset,data.value)
 const G_OFFSET_GET:slang_generate_visitor=(data:OFFSET_GET)=>fill(data,data.target,data.data,data.offset)
+const G_OFFSET_ADDR:slang_generate_visitor=(data:OFFSET_ADDR)=>fill(data,data.target,data.data,data.offset)
 const G_IN:slang_generate_visitor=(data:IN)=>fill(data,data.oper,data.target)
 const G_OUT:slang_generate_visitor=(data:OUT)=>fill(data,data.oper,data.target)
 const G_DELETE:slang_generate_visitor=(data:DELETE)=>fill(data,data.data,data.offset)
@@ -136,6 +139,7 @@ export default new Generate().use(new Map<any,slang_generate_visitor>([
     [POP,G_POP],
     [OFFSET_SET,G_OFFSET_SET],
     [OFFSET_GET,G_OFFSET_GET],
+    [OFFSET_ADDR,G_OFFSET_ADDR],
     [IN,G_IN],
     [OUT,G_OUT],
     [DELETE,G_DELETE],

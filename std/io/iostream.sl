@@ -9,7 +9,7 @@ std:module{
             this.data=[];
         }
         public unstatic sync flush:void(){
-            vm('in',0,this.data);
+            vm('in',0,this.data,0);
             this.data=[];
             this.count=0;
         }
@@ -28,7 +28,8 @@ std:module{
             this.sync_in=sync_in;
         }
         get: operation '>>' (self:in&, data:number[]&)=>in&{
-            if(self.sync_in)vm('out',1);
+            vm('in',1,0,0);
+            vm('out',0,data,0);
             return self;
         }
     }

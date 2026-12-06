@@ -1,4 +1,4 @@
-﻿import {BinaryDict, expr_set, left_addr, slang_ir_factory, to_v} from './tool'
+import {BinaryDict, expr_set, is_lvalue, left_addr, slang_ir_factory, to_v} from './tool'
 import {
     ALLOC,
     BINARY,
@@ -30,6 +30,7 @@ import {
     POP,
     PUSH,
     REF,
+    ReferenceType,
     THREAD_ONLY
 } from '../utils'
 
@@ -45,6 +46,8 @@ const G_IdentifierExpr:slang_ir_factory=(data:HIdentifierExpr,tool,call)=>{
         const temp=tool.temp_alloc()
         tool.push(new BINARY('add',IRArgs.reg(temp),IRArgs.reg(data.name),IRArgs.value(tool.offset.get(tool.block_id))))
         tool.push(new REF(tool.set_arg,IRArgs.value(temp)))
+        if(data.type instanceof ReferenceType&&data.type.t instanceof ReferenceType)
+            tool.push(new REF(tool.set_arg,to_v(tool.set_arg)))
         return
     }
     if(data.catch_){
@@ -55,6 +58,8 @@ const G_IdentifierExpr:slang_ir_factory=(data:HIdentifierExpr,tool,call)=>{
         tool.push(new REF(IRArgs.reg(base),IRArgs.value(base)))
         tool.push(new BINARY('add',IRArgs.reg(address),IRArgs.value(base),IRArgs.reg(data.name)))
         tool.push(new REF(tool.set_arg,IRArgs.value(address)))
+        if(data.type instanceof ReferenceType&&data.type.t instanceof ReferenceType)
+            tool.push(new REF(tool.set_arg,to_v(tool.set_arg)))
         return
     }
     tool.push(new MOV(tool.set_arg,IRArgs.value(data.name)))
@@ -168,21 +173,31 @@ const G_PreDec:slang_ir_factory=(data:HPreDecrementExpr,tool,call)=>{
 }
 const G_Arguments:slang_ir_factory=(data:HArgumentsExpr,tool,call)=>{
     const set_arg=tool.set_arg
+    const refs=data.args.length==data.refs.length?data.refs:[]
     tool.push(new PUSH(IRArgs.value(tool.offset.get(tool.block_id))))
-    for(const value of data.args.values()){
-        const param_set_arg=tool.temp_alloc()
-        expr_set(IRArgs.reg(param_set_arg),value,tool,call)
-        tool.push(new PUSH(IRArgs.value(param_set_arg)))
-    }
+    data.args.forEach((arg,index)=>{
+        const temp=IRArgs.reg(tool.temp_alloc())
+        if(refs[index]){
+            if(is_lvalue(arg))left_addr(temp,arg,tool,call)
+            else{
+                const value=IRArgs.reg(tool.temp_alloc())
+                expr_set(value,arg,tool,call)
+                const holder=IRArgs.reg(tool.temp_alloc())
+                tool.push(new ALLOC(holder,IRArgs.reg(1)))
+                tool.push(new MOV(to_v(holder),to_v(value)))
+                tool.push(new MOV(temp,to_v(holder)))
+            }
+        }else expr_set(temp,arg,tool,call)
+        tool.push(new PUSH(IRArgs.value(temp.data as number)))
+    })
     const target=IRArgs.reg(tool.temp_alloc())
     expr_set(target,data.target,tool,call)
     tool.push(new CALL(to_v(target),IRArgs.reg(1)))
-    //非 void:POP 返回值;void 被调方不推返回值,直接 POP 帧链
     if(!data.void_ret)
         tool.push(new POP(set_arg))
-    //恢复alloc
     tool.push(new POP(IRArgs.reg(tool.offset.get(tool.block_id))))
 }
+
 const G_Not:slang_ir_factory=(data:HNotExpr,tool,call)=>{
     const set_arg=tool.set_arg
     const expr=IRArgs.reg(tool.temp_alloc())

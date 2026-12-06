@@ -1,4 +1,4 @@
-import {expr_set, left_addr, slang_ir_factory, to_v, VMMap} from './tool'
+import {expr_set, left_addr, slang_ir_factory, store_lvalue, to_v, VMMap, vm_operand_mode} from './tool'
 import {
     CALL,
     CZ,
@@ -8,7 +8,6 @@ import {
     HDelete,
     HGoto,
     HIfStatement,
-    HIndexExpr,
     HLabel,
     HListCommand,
     HReturn,
@@ -20,31 +19,16 @@ import {
     INT_REGISTER,
     IRArgs,
     JMP,
-    MOV,
     NOT,
-    OFFSET_SET,
     PUSH,
     RET,
     THREAD
 } from '../utils'
 
 const I_Assign:slang_ir_factory=(data:HAssign,tool,call)=>{
-    if(data.data instanceof HIndexExpr){
-        const addr=IRArgs.reg(tool.temp_alloc())
-        const index=IRArgs.reg(tool.temp_alloc())
-        const value=IRArgs.reg(tool.temp_alloc())
-        left_addr(addr,data.data.target,tool,call)
-        expr_set(index,data.data.index,tool,call)
-        expr_set(value,data.value,tool,call)
-        const target=data.data.target instanceof HIndexExpr?addr:to_v(addr)
-        tool.push(new OFFSET_SET(target,to_v(index),value))
-        return
-    }
-    const left=tool.temp_alloc()
-    const right=tool.temp_alloc()
-    left_addr(IRArgs.reg(left),data.data,tool,call)
-    expr_set(IRArgs.reg(right),data.value,tool,call)
-    tool.push(new MOV(IRArgs.value(left),IRArgs.value(right)))
+    const value=IRArgs.reg(tool.temp_alloc())
+    expr_set(value,data.value,tool,call)
+    store_lvalue(data.data,value,tool,call)
 }
 const I_Label:slang_ir_factory=(data:HLabel,tool,call)=>{
     tool.offset.set(data.name,tool.offset.get(tool.block_id))
@@ -56,13 +40,16 @@ const I_Goto:slang_ir_factory=(data:HGoto,tool,call)=>{
     tool.push(new JMP(IRArgs.reg(data.label),IRArgs.reg(0)))
 }
 const I_VM:slang_ir_factory=(data:HVM,tool,call)=>{
-    const param1=tool.temp_alloc()
-    const param2=tool.temp_alloc()
-    const param3=tool.temp_alloc()
-    expr_set(IRArgs.reg(param1),data.param[0],tool,call)
-    expr_set(IRArgs.reg(param2),data.param[1],tool,call)
-    expr_set(IRArgs.reg(param3),data.param[2],tool,call)
-    tool.push(VMMap.get(data.data)(IRArgs.reg(param1),IRArgs.reg(param2),IRArgs.reg(param3)))
+    const slots=[tool.temp_alloc(),tool.temp_alloc(),tool.temp_alloc()]
+    data.param.forEach((param,index)=>{
+        if(vm_operand_mode(data.data,index)=='target')return
+        expr_set(IRArgs.reg(slots[index]),param,tool,call)
+    })
+    tool.push(VMMap.get(data.data)(IRArgs.reg(slots[0]),IRArgs.reg(slots[1]),IRArgs.reg(slots[2])))
+    data.param.forEach((param,index)=>{
+        if(vm_operand_mode(data.data,index)!='target')return
+        store_lvalue(param,IRArgs.reg(slots[index]),tool,call)
+    })
 }
 const I_Return:slang_ir_factory=(data:HReturn,tool,call)=>{
     const temp=tool.temp_alloc()

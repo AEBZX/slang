@@ -140,6 +140,7 @@ void data::Scheduler::worker_loop(const size_t idx)
             SLANG_SCHED_PAUSE();
             continue;
         }
+        notify_all();
         std::unique_lock<std::mutex> g(mtx);
         ++sleepers;
         cv.wait(g, [&]

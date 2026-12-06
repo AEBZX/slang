@@ -681,6 +681,7 @@ function compile(
 | 5 | CZ | 13 | OFFSET_SET | 21 | NOT |
 | 6 | TZ | 14 | OFFSET_GET | 22 | BIT_NOT |
 | 7 | JMP | 15 | IN | 23 | BINARY |
+| | | | | 44 | OFFSET_ADDR |
 
 - **[isa.enc]/4** BINARY 子号：`add 0 / sub 1 / mul 2 / div 3 / mod 4 / shl 5 / shr 6 / and 7 / or 8 / xor 9 / eq 10 / grt 11 / smr 12`；BINARY 的完整基号 = `23 + 子号`。
 
@@ -707,6 +708,7 @@ function compile(
 | BINARY op, dst, l, r | 3 | dst ← l op r，语义见 [num.arith] |
 | OFFSET_SET obj, idx, val | 3 | obj[idx] ← val（obj 为堆块基址，obj[idx] = obj + idx） |
 | OFFSET_GET dst, obj, idx | 3 | dst ← obj[idx]；idx 越界为 UB（[ub.alloc]） |
+| OFFSET_ADDR dst, obj, idx | 3 | dst ← obj[idx] 的存储槽地址；槽不存在时创建 |
 | PUSH x / POP dst | 1 | 值栈：PUSH value n 入栈槽 n 的内容，PUSH reg n 入栈槽 n 的引用；POP 弹出并按 [isa.op] 写入 dst |
 | DELETE obj, idx | 2 | 释放 obj[idx] 引用的堆块 |
 | IN oper, target | 2 | 调用宿主命令 oper，参数为 target（[isa.host]） |
@@ -855,12 +857,3 @@ uint64BE            id 空间总长（块号与槽号的上界）
 
 | # | 检查项 | 依据 |
 |--|--|--|
-| 1 | 所有良构程序被接受并产出可执行二进制 | [conform]/1 |
-| 2 | 所有非良构程序被诊断且不产出二进制 | [conform]/2 |
-| 3 | 诊断包含 1 基行号 | [conform]/3 |
-| 4 | 工具链接口与 [tool.entry] 一致 | [tool.entry] |
-| 5 | 产物符合第 13 章字节布局 | [binfmt] |
-| 6 | 第 9 章的可观测行为在一致性虚拟机上成立 | [conform]/6 |
-| 7 | 重载/cast 决议唯一且具体性正确 | [static.call]、[static.op] |
-| 8 | number 字面量与内建运算语义符合第 6.7 节 | [num.literal]、[num.arith] |
-| 9 | 字符串字面量的类型与编码符合 6.8 节 | [str.model]、[str.encode] |

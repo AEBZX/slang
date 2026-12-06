@@ -10,6 +10,7 @@ import {
     HIndexExpr,
     HIRTree,
     HReferenceExpr,
+    ReferenceType,
     IN,
     IRArgs,
     IRTree,
@@ -17,6 +18,7 @@ import {
     JZ,
     MOV,
     NOT,
+    OFFSET_ADDR,
     OFFSET_GET,
     OFFSET_SET,
     OUT,
@@ -29,7 +31,6 @@ import {
     TZ
 } from '../utils'
 import {PeepholeScope} from '../utils/lib/tool'
-
 export type slang_ir_factory=(data:HIRTree,tool:IRTool,call:(data:HIRTree)=>void)=>void
 export const BinaryDict=new Map([
     ['+','add'],
@@ -80,6 +81,16 @@ export const VMMap=new Map<string,(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>IRTree>([
     ['in',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new IN(to_v(p1),p2)],
     ['out',(p1:IRArgs,p2:IRArgs,p3:IRArgs)=>new OUT(to_v(p1),p2)]
 ])
+//宿主命令参数模式:target 表示该参数是左值目标,宿主结果先写入临时槽,再经统一左值存储写回
+export type VMOperandMode='value'|'target'
+const VMOperandModes=new Map<string,[VMOperandMode,VMOperandMode,VMOperandMode]>([
+    ['out',['value','target','value']]
+])
+export function vm_operand_mode(command:string,index:number):VMOperandMode{
+    const modes=VMOperandModes.get(command)
+    if(modes==null)return 'value'
+    return modes[index]
+}
 export class IRTool extends PeepholeScope{
     code:Map<number,IRTree[]>=new Map()
     offset:Map<number,number>=new Map()
@@ -119,10 +130,21 @@ export function expr_set(arg:IRArgs,data:HExpr,tool:IRTool,call:(data:HIRTree)=>
 export function to_v(arg:IRArgs){
     return IRArgs.value(arg.data)
 }
+export function is_lvalue(arg:HExpr):boolean{
+    return arg instanceof HIdentifierExpr||arg instanceof HReferenceExpr||arg instanceof HIndexExpr
+}
+//统一左值写入:source 为保存待写值的槽;索引左值经 OFFSET_SET,其余经地址间接写
+export function store_lvalue(target:HExpr,source:IRArgs,tool:IRTool,call:(data:HIRTree)=>void){
+    const address=IRArgs.reg(tool.temp_alloc())
+    left_addr(address,target,tool,call)
+    tool.push(new MOV(to_v(address),to_v(source)))
+}
 export function left_addr(set_arg:IRArgs,target:HExpr,tool:IRTool,call:(data:HIRTree)=>void){
     if(target instanceof HIdentifierExpr){
         if(target.offset){
             tool.push(new BINARY('add',set_arg,IRArgs.value(tool.offset.get(tool.block_id)),IRArgs.reg(target.name)))
+            if(target.type instanceof ReferenceType&&target.type.t instanceof ReferenceType)
+                tool.push(new REF(set_arg,IRArgs.value(set_arg.data)))
             return
         }
         if(target.catch_){
@@ -131,6 +153,8 @@ export function left_addr(set_arg:IRArgs,target:HExpr,tool:IRTool,call:(data:HIR
                 IRArgs.value(tool.offset.get(tool.block_id)),IRArgs.reg(tool.catches.get(target.alloc_offset))))
             tool.push(new REF(IRArgs.reg(base),IRArgs.value(base)))
             tool.push(new BINARY('add',set_arg,IRArgs.value(base),IRArgs.reg(target.name)))
+            if(target.type instanceof ReferenceType&&target.type.t instanceof ReferenceType)
+                tool.push(new REF(set_arg,IRArgs.value(set_arg.data)))
             return
         }
         tool.push(new MOV(set_arg,IRArgs.reg(target.name)))
@@ -138,13 +162,20 @@ export function left_addr(set_arg:IRArgs,target:HExpr,tool:IRTool,call:(data:HIR
     if(target instanceof HReferenceExpr){
         const address=IRArgs.reg(tool.temp_alloc())
         expr_set(address,target.target,tool,call)
-        tool.push(new MOV(set_arg,address))
+        tool.push(new MOV(set_arg,to_v(address)))
     }
     if(target instanceof HIndexExpr){
-        const offset=IRArgs.reg(tool.temp_alloc())
+        const object=IRArgs.reg(tool.temp_alloc())
         const index=IRArgs.reg(tool.temp_alloc())
-        expr_set(offset,target.target,tool,call)
+        let object_arg:IRArgs
+        if(target.target instanceof HIdentifierExpr||target.target instanceof HReferenceExpr){
+            left_addr(object,target.target,tool,call)
+            object_arg=to_v(object)
+        }else{
+            expr_set(object,target.target,tool,call)
+            object_arg=object
+        }
         expr_set(index,target.index,tool,call)
-        tool.push(new OFFSET_GET(set_arg,offset,to_v(index)))
+        tool.push(new OFFSET_ADDR(set_arg,object_arg,to_v(index)))
     }
 }

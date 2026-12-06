@@ -26,17 +26,86 @@ const cases: [string, string, string][] = [
     ['array-write', 'app: module { main: void() { var a: number[] = [1,2,3]; a[1] = 9; if (a[1] == 9) { vm("in", 0, "set", 0); } } }', 'set'],
     ['array-copy', 'app: module { main: void() { var a: number[] = [1,2,3]; var b: number[] = a; if (b[2] == 3) { vm("in", 0, "copy", 0); } } }', 'copy'],
     ['foreach-var', 'app: module { main: void() { var a: number[] = [1,2,3]; var s: number = 0; foreach (v: a) { s = s + v; } if (s == 6) { vm("in", 0, "eachv", 0); } } }', 'eachv'],
+    ['array-many', 'app: module { main: void() { var a: number[] = [1,2,3,4,5,6,7,8,9]; if (a[8] == 9) { vm("in", 0, "arr9", 0); } } }', 'arr9'],
+    ['ref-write', 'app: module { f: void(d: number&) { d = 7; } main: void() { var x: number = 0; f(&x); if (x == 7) { vm("in", 0, "ref", 0); } } }', 'ref'],
+    ['temp-receiver', 'app: module { C: class { public unstatic sync x: number; public unstatic sync constructor: void(v: number) { this.x = v; } public unstatic sync get: number() { return this.x; } } main: void() { if (new C(5).get() == 5) { vm("in", 0, "temp", 0); } } }', 'temp'],
+    ['this-ref', 'app: module { C: class { public unstatic sync x: number; public unstatic sync constructor: void(v: number) { this.x = v; } public unstatic sync bump: void() { this.x = this.x + 1; } public unstatic sync reset: void(v: number) { this = new C(v); } public unstatic sync get: number() { return this.x; } } main: void() { var a: C = new C(1); a.bump(); a.reset(9); if (a.get() == 9) { vm("in", 0, "thisref", 0); } } }', 'thisref'],
+    ['op-this', `app: module { C: class { public unstatic sync x: number; public unstatic sync constructor: void(v: number) { this.x = v; } plus: operation '+' (self: C&, o: C) => number { this.x = this.x + o.x; return this.x; } } main: void() { var a: C = new C(1); var b: C = new C(2); var r: number = a + b; if (r == 3) { if (a.x == 3) { vm('in', 0, 'opthis', 0); } } } }`, 'opthis'],
 ]
+
+const run_vm = (dir: string, name: string, src: string, input?: string) => {
+    const file = join(dir, name + '.sbin')
+    writeFileSync(file, run_to_generate(src))
+    return execFileSync(vm, [file], {encoding: 'utf8', timeout: 10000, input})
+}
 
 describe.skipIf(!vm || !existsSync(vm))('e2e: compiler 产出在 vm 上执行', () => {
     for (const [name, src, want] of cases)
         it(name, () => {
             const dir = mkdtempSync(join(tmpdir(), 'slang-e2e-'))
-            const file = join(dir, name + '.sbin')
-            writeFileSync(file, run_to_generate(src))
-            const out = execFileSync(vm, [file], {encoding: 'utf8', timeout: 5000})
-            rmSync(dir, {recursive: true, force: true})
-            expect(out).toContain('Help poor children in Uganda')
-            expect(out).toContain(want)
+            try {
+                expect(run_vm(dir, name, src)).toContain(want)
+            } finally {
+                rmSync(dir, {recursive: true, force: true})
+            }
         })
+
+    it('await 启动协程且父流程继续', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'slang-e2e-'))
+        try {
+            const out = run_vm(dir, 'await-simple', `app: module { main: void() { vm('in', 0, 'MAIN_BEFORE', 0); await { vm('in', 0, 'CHILD', 0); } vm('in', 0, 'MAIN_AFTER', 0); } }`)
+            expect(out).toContain('MAIN_BEFORE')
+            expect(out).toContain('CHILD')
+            expect(out).toContain('MAIN_AFTER')
+        } finally {
+            rmSync(dir, {recursive: true, force: true})
+        }
+    })
+
+    it('await 支持嵌套与函数内协程', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'slang-e2e-'))
+        try {
+            const out = run_vm(dir, 'await-nested', `app: module { work: void() { await { vm('in', 0, 'WORK_CHILD', 0); } } main: void() { await { vm('in', 0, 'OUTER', 0); await { vm('in', 0, 'NESTED', 0); } } work(); vm('in', 0, 'MAIN', 0); } }`)
+            expect(out).toContain('OUTER')
+            expect(out).toContain('NESTED')
+            expect(out).toContain('WORK_CHILD')
+            expect(out).toContain('MAIN')
+        } finally {
+            rmSync(dir, {recursive: true, force: true})
+        }
+    })
+
+    it('await 并发协程的帧与临时槽互不串扰', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'slang-e2e-'))
+        try {
+            const out = run_vm(dir, 'await-concurrent', `app: module { worker: void(n: number) { var s: number = 0; var i: number = 0; while (i < 200) { s = s + n; i = i + 1; } vm('in', 17, 1, 0); if (s == n * 200) { if (n == 1) vm('in', 0, 'W1', 0); if (n == 2) vm('in', 0, 'W2', 0); if (n == 3) vm('in', 0, 'W3', 0); } else { vm('in', 0, 'WORKER_BAD', 0); } } main: void() { await { worker(1); } await { worker(2); } await { worker(3); } vm('in', 0, 'MAIN', 0); } }`)
+            expect(out).toContain('W1')
+            expect(out).toContain('W2')
+            expect(out).toContain('W3')
+            expect(out).not.toContain('WORKER_BAD')
+        } finally {
+            rmSync(dir, {recursive: true, force: true})
+        }
+    })
+
+    it('await 子协程在成员方法返回后仍可访问 this', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'slang-e2e-'))
+        try {
+            const out = run_vm(dir, 'await-this', `app: module { C: class { public unstatic sync x: number; public unstatic sync constructor: void(v: number) { this.x = v; } public unstatic sync spawn: void() { await { if (this.x == 7) { vm('in', 0, 'THIS_CHILD', 0); } } } } main: void() { var c: C = new C(7); c.spawn(); vm('in', 0, 'MAIN', 0); } }`)
+            expect(out).toContain('THIS_CHILD')
+            expect(out).toContain('MAIN')
+        } finally {
+            rmSync(dir, {recursive: true, force: true})
+        }
+    })
+
+    it('宿主 out 写入引用目标', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'slang-e2e-'))
+        try {
+            const out = run_vm(dir, 'vm-ref-out', 'app: module { read: void(d: number[]&) { vm("in", 1, 0, 0); vm("out", 0, d, 0); } main: void() { var r: number[] = []; read(&r); vm("in", 0, r, 0); } }', 'hello\n')
+            expect(out).toContain('hello')
+        } finally {
+            rmSync(dir, {recursive: true, force: true})
+        }
+    })
 })

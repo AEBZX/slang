@@ -22,6 +22,7 @@ export type ast_data={
 export class ASTTree extends PeepholeTree{
     type:Type
     line:string[]
+    param_refs:boolean[]=[]
 }
 export class KeyMap<K,V> extends Map<K,V>{
     dup:K[]=[]

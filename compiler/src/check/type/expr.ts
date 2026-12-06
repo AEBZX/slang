@@ -6,6 +6,7 @@ import {
     param_best,
     param_cast,
     param_check,
+    replace_right_type,
     Scope,
     slang_check_visitor,
     to_right,
@@ -101,7 +102,7 @@ const Type_Identifier:slang_check_visitor=(ast:IdentifierExpr,scope,call)=>{
     if(right_type instanceof ClassType&&right_type.generic!=null&&right_type.generic.length>0){
         const block=scope.get(right_type.local.join('.'))
         if(block instanceof Class||block instanceof Interface)
-            sym_type=class_generic_type(block,right_type.generic,scope)
+            sym_type=replace_right_type(sym_type,class_generic_type(block,right_type.generic,scope))
     }
     ast.type=new ReferenceType(sym_type,'identifier')
 }
@@ -220,6 +221,7 @@ const Type_Arguments:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
             if(param_check(ast,expr_type.params,ast.args.map(i=>i.type),expr_type.generic,ast.generic,scope)||
                 param_cast(scope,expr_type.params,ast.args,expr_type.generic,ast.generic,true)){
                 ast.type=expr_type.returnType
+                ast.param_refs=[...expr_type.params.values()].map(t=>t instanceof ReferenceType)
                 return
             }
             scope.thr('参数或者泛型不相容',ast)
@@ -262,9 +264,11 @@ const Type_Arguments:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
         if(survivors.length!=1)return
         param_cast(scope,survivors[0].params,ast.args,survivors[0].generic,ast.generic,true)
         ast.type=survivors[0].return_type
+        ast.param_refs=[...survivors[0].params.values()].map(t=>t instanceof ReferenceType)
         if(ast.expr instanceof MemberPostfix){
             const host=type_view(ast.expr.expr.type) as BlockType|ClassType
             ast.call_target=host.local.join('.')+'.'+survivors[0].name+'@'+survivors[0].index
+            ast.receiver_ref=survivors[0].modifiers?.unstatic===true
         }else{
             ast.call_target=survivors[0].global_local.join('.')+'@'+survivors[0].index
         }
@@ -302,6 +306,7 @@ const Type_Arguments:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
                 scope.thr('构造函数不存在',ast)
             if(constructor.length>0){
                 param_cast(scope,constructor[0].params,ast.args,ctor_generic,ast.generic,true)
+                ast.param_refs=[...constructor[0].params.values()].map(t=>t instanceof ReferenceType)
                 ast.call_target=block.global_local.join('.')+'.constructor@'+constructor[0].index
             }
             ast.type=class_generic_type(block,ast.generic,scope)
@@ -389,7 +394,7 @@ const Type_Point:slang_check_visitor=(ast:AddressPrefix,scope,call)=>{
     if(fast_operation(scope,ast,'&',ast.expr.type))
         return
     if(ast.expr.type instanceof ReferenceType){
-        ast.type=new PointType(ast.expr.type.t)
+        ast.type=new ReferenceType(ast.expr.type.t)
         return
     }
     //转换

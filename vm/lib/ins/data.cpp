@@ -36,7 +36,7 @@ INSTRUCTION_ONE_PARAM(pop,{
 })
 INSTRUCTION_THREE_PARAM(offset_set,{
     auto& obj=reg_data(_slot_i(p1));
-    const uint32_t index=static_cast<uint32_t>(_slot_i(p2));
+    const uint32_t index=static_cast<uint32_t>(p2);
     obj.null=false;
     if (!obj.offset.contains(index))
         obj.offset[index]=rt->father->memory.malloc(1);
@@ -44,7 +44,7 @@ INSTRUCTION_THREE_PARAM(offset_set,{
 })
 INSTRUCTION_THREE_PARAM(offset_get,{
     auto& obj=reg_data(_slot_i(p2));
-    const uint32_t index=static_cast<uint32_t>(_slot_i(p3));
+    const uint32_t index=static_cast<uint32_t>(p3);
     if (!obj.offset.contains(index))
     {
         set_null(reg_data(_slot_i(p1)));
@@ -53,6 +53,14 @@ INSTRUCTION_THREE_PARAM(offset_get,{
     auto& stored=rt->father->memory[obj.offset[index]];
     if(stored.offset.table==nullptr)stored.offset.ensure();
     reg_data(_slot_i(p1))=stored;
+})
+INSTRUCTION_THREE_PARAM(offset_addr,{
+    auto& obj=reg_data(_slot_i(p2));
+    const uint32_t index=static_cast<uint32_t>(p3);
+    obj.null=false;
+    if (!obj.offset.contains(index))
+        obj.offset[index]=rt->father->memory.malloc(1);
+    set_scalar(rt,reg_data(_slot_i(p1)),obj.offset[index]);
 })
 void init_data()
 {
@@ -65,4 +73,5 @@ void init_data()
     register_one_param(pop,COMMAND_ID_OFFSET(12))
     register_three_param(offset_set,COMMAND_ID_OFFSET(13))
     register_three_param(offset_get,COMMAND_ID_OFFSET(14))
+    register_three_param(offset_addr,COMMAND_ID_OFFSET(44))
 }

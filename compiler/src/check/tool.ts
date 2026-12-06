@@ -386,6 +386,13 @@ export function type_view(type:Type){
     if(d instanceof Block)return d.type
     return d
 }
+//保留外层引用/指针/数组包装,只替换最内层的类类型
+export function replace_right_type(type:Type,right:Type):Type{
+    if(type instanceof ReferenceType)return new ReferenceType(replace_right_type(type.t,right),type.literal)
+    if(type instanceof PointType)return new PointType(replace_right_type(type.t,right))
+    if(type instanceof ArrayType)return new ArrayType(replace_right_type(type.t,right))
+    return right
+}
 export function local(scope:Scope,ast:Block){
     return scope.path==''?ast.name:scope.path+'.'+ast.name
 }
@@ -464,6 +471,12 @@ export function generic_field_get(ast:Block,generic:Map<string,Type>):Block{
     }
     return ast
 }
+//把 link 别名开头的类型路径展开成实际模块路径
+function resolve_local_path(scope:Scope,local:string[]):string[]{
+    const alias=scope.get(local[0])
+    if(alias instanceof BlockType)return [...alias.local,...local.slice(1)]
+    return local
+}
 //得到推断后的ClassType
 //把类型注解中的类路径解析成实际 ClassType(字段已按泛型实参实例化)
 export function resolve_type(type:Type,scope:Scope):Type{
@@ -471,9 +484,11 @@ export function resolve_type(type:Type,scope:Scope):Type{
     if(type instanceof PointType)return new PointType(resolve_type(type.t,scope))
     if(type instanceof ArrayType)return new ArrayType(resolve_type(type.t,scope))
     if(type instanceof ClassType&&type.field.length==0){
-        const block=scope.get(type.local.join('.'))
+        const path=resolve_local_path(scope,type.local)
+        const block=scope.get(path.join('.'))
         if(block instanceof Class||block instanceof Interface)
             return class_generic_type(block,type.generic,scope)
+        if(path!==type.local)return new ClassType(path,type.field,type.generic)
     }
     return type
 }
@@ -600,6 +615,7 @@ export function fast_operation(scope:Scope,ast:ASTTree,oper:string,left:Type,...
     }
     //operation 节点的类型即其 lambda 的返回类型
     ast.type=operation.command.ret
+    ast.param_refs=[...operation.command.params.values()].map(i=>i instanceof ReferenceType)
     ast['oper']=oper+'@'+operation.index
     return true
 }

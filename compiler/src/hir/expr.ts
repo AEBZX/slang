@@ -49,7 +49,7 @@ const H_Array:slang_hir_visitor=(node:ArrayExpression,scope,call)=>{
     return new HArrayExpr(node.elements.map(i=>call(i)))
 }
 const H_Identifier:slang_hir_visitor=(node:IdentifierExpr,scope,call)=>{
-    let ret=new HIdentifierExpr(scope.symbol_get(node.name),scope.symbol_func_get(node.name)!=null,node.catch_,0)
+    let ret=new HIdentifierExpr(scope.symbol_get(node.name),scope.symbol_func_get(node.name)!=null,node.catch_,0,node.type)
     if(ret.catch_){
         ret.alloc_offset=scope.alloc_get(node.name)
         scope.catch_list.add(scope.alloc_get(node.name))
@@ -145,7 +145,7 @@ const H_Member:slang_hir_visitor=(node:MemberPostfix,scope,call)=>{
 const H_Arguments:slang_hir_visitor=(node:ArgumentsPostfix,scope,call)=>{
     const void_ret=(node.type instanceof ReferenceType?node.type.t:node.type) instanceof VoidType
     const args=node.args.map(arg=>call(arg,scope))
-    return new HArgumentsExpr(call(node.expr,scope),args,void_ret)
+    return new HArgumentsExpr(call(node.expr,scope),args,void_ret,node.param_refs)
 }
 const H_PreInc:slang_hir_visitor=(node:IncrementPrefix,scope,call)=>{
     return new HPreIncrementExpr(call(node.expr,scope))

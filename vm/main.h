@@ -9,6 +9,7 @@
 #include <functional>
 #include <unordered_set>
 #include <unordered_map>
+#include <map>
 #include <vector>
 #include <coroutine>
 #include <memory>
@@ -275,9 +276,28 @@ namespace data
             {
                 SpinGuard g(wait_lk);
                 if (p()) post_now = true;
-                else waiters.push_back({ t, std::move(p) });
+                else waiters.push_back({ t, p });
             }
-            if (post_now) post(t);
+            if (post_now)
+            {
+                post(t);
+                return;
+            }
+            bool ready = false;
+            {
+                SpinGuard g(wait_lk);
+                for (auto it = waiters.begin(); it != waiters.end(); ++it)
+                    if (it->h == t)
+                    {
+                        if (p())
+                        {
+                            waiters.erase(it);
+                            ready = true;
+                        }
+                        break;
+                    }
+            }
+            if (ready) post(t);
         }
 
         template <class Pred>
@@ -458,7 +478,7 @@ namespace runtime
     {
         bool page_use;
         std::bitset<SLANG_PAGE_SIZE> _use;
-        std::bitset<SLANG_PAGE_SIZE> _lock;
+        std::shared_ptr<std::atomic<uint16_t>> _lock;
         data::reg data[SLANG_PAGE_SIZE];
     public:
         VMemoryPage();
@@ -481,10 +501,11 @@ namespace runtime
         data::Bitmap _use;
         data::Bitmap _lock;
         unsigned int page_size = SLANG_PAGE_SIZE;
-        std::vector<VMemoryPage> pages;
+        std::deque<VMemoryPage> pages;
         std::mutex malloc_mtx;
+        std::mutex pages_mtx;
         bool slot_use(uint32_t);
-        void ensure(uint32_t);
+        void ensure_unlocked(uint32_t);
     public:
         VMemory();
         ~VMemory();
@@ -548,7 +569,9 @@ namespace runtime
         Manage& operator=(const Manage&) = delete;
         VMemory memory;
         std::unordered_map<uint32_t, std::vector<instruction_task>> code;
-        std::unordered_map<uint32_t, Runtime> runtime;
+        //节点稳定,协程持有 Runtime* 时插入新运行时不会失效
+        std::map<uint32_t, Runtime> runtime;
+        std::mutex runtime_mtx;
         std::atomic<int> live{0};
         std::mutex done_mtx;
         std::condition_variable done_cv;

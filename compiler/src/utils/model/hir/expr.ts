@@ -11,7 +11,7 @@ export class HNumberLiteral extends HLiteral{
 }
 export class HNullLiteral extends HLiteral{}
 export class HIdentifierExpr extends HPrimaryExpr{
-    constructor(public name:number,public offset:boolean,public catch_:boolean,public alloc_offset:number) {
+    constructor(public name:number,public offset:boolean,public catch_:boolean,public alloc_offset:number,public type:any=null) {
         super()
     }
 }
@@ -52,7 +52,7 @@ export class HPreDecrementExpr extends HFixExpr{
     }
 }
 export class HArgumentsExpr extends HFixExpr{
-    constructor(public target:HExpr,public args:HExpr[],public void_ret:boolean=false) {
+    constructor(public target:HExpr,public args:HExpr[],public void_ret:boolean=false,public refs:boolean[]=[]) {
         super()
     }
 }

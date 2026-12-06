@@ -33,9 +33,10 @@ export function de_operation(ast:VarDecl|Assign|Expression,expr:Expression,oper:
         ret=new ArgumentsPostfix(new MemberPostfix(expr,oper),[],param)
         ret.receiver_first=true
     }
-    //决议产物上的类型与 cast 标记转移到包装节点,供后续 de_cast 消费
+    //决议产物上的类型、cast 标记与形参引用模式转移到包装节点
     ret.type=ast.type
     ret.cast=ast.cast
+    ret.param_refs=ast.param_refs
     ast.cast=null
     return ret
 }

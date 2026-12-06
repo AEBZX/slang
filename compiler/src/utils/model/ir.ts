@@ -94,6 +94,11 @@ export class OFFSET_GET extends IRTree{
         super()
     }
 }
+export class OFFSET_ADDR extends IRTree{
+    constructor(public target:IRArgs,public data:IRArgs,public offset:IRArgs) {
+        super()
+    }
+}
 export class IN extends IRTree{
     constructor(public oper:IRArgs,public target:IRArgs) {
         super()

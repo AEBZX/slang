@@ -64,7 +64,7 @@ const D_Assign:slang_desugar_visitor=(node:Assign,call)=>{
     node.data=call(node.data) as Expression
     node.value=call(node.value) as Expression
     if(node.oper!=null)
-        return call(de_operation(node,node.data,node.oper,node.value)) as Expression
+        return call(new ExprCommand(de_operation(node,node.data,node.oper,node.value) as Expression)) as Expression
     if(node instanceof AddAssign)node.value=new AddExpression(node.data,node.value)
     if(node instanceof SubAssign)node.value=new SubExpression(node.data,node.value)
     if(node instanceof MulAssign)node.value=new MulExpression(node.data,node.value)

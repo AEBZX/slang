@@ -1,6 +1,7 @@
 import {reset_loops, slang_desugar_visitor} from './tool'
 
 import {
+    AddressPrefix,
     Block,
     BooleanType,
     Cast,
@@ -51,13 +52,15 @@ const D_Class_Interface:slang_desugar_visitor=(node:Interface|Class,call)=>{
 const D_Function:slang_desugar_visitor=(node:Function,call)=>{
     const host_local=node.host_local
     const host_children=node.host_children
-    const this_type=host_local==null
-        ?new ReferenceType(new VoidType())
-        :new ReferenceType(new ClassType(host_local,host_children??[]))
-    if(node.modifiers.unstatic&&node.name!='constructor'&&!node.operation)
+    const class_type=host_local==null
+        ?new VoidType()
+        :new ClassType(host_local,host_children??[])
+    const method=node.modifiers.unstatic&&node.name!='constructor'&&!node.operation
+    const this_type=method?new ReferenceType(class_type):class_type
+    if(method)
         node.params=new Map([...node.params,['this',this_type]])
     const commands=node.name=='constructor'
-        ?new ListCommand([new VarDecl('this',this_type,new NullLiteral('')),node.commands,new Return(new IdentifierExpr('this'))])
+        ?new ListCommand([new VarDecl('this',class_type,new NullLiteral('')),node.commands,new Return(new IdentifierExpr('this'))])
         :node.commands
     node.commands=call(commands) as Command
     return new Variable(node.modifiers,node.name+'@'+node.index,
@@ -69,10 +72,25 @@ const D_Value:slang_desugar_visitor=(node:Value,call)=>{
 }
 const D_Operation:slang_desugar_visitor=(node:Operation,call)=>{
     const first=Array.from(node.command.params.keys())[0]
-    const commands=first==null?node.command.body:new ListCommand([
-        new VarDecl('this',node.command.params.get(first),new IdentifierExpr(first)),
-        node.command.body
-    ])
+    let commands=node.command.body
+    if(first!=null){
+        const param_type=node.command.params.get(first)
+        const self=new IdentifierExpr(first)
+        self.type=new ReferenceType(param_type,'identifier')
+        if(param_type instanceof ReferenceType){
+            commands=new ListCommand([
+                new VarDecl('this',param_type,new AddressPrefix(self)),
+                node.command.body
+            ])
+        }else{
+            const target=new IdentifierExpr('this')
+            target.type=new ReferenceType(param_type,'identifier')
+            commands=new ListCommand([
+                new VarDecl('this',param_type,self),
+                node.command.body
+            ])
+        }
+    }
     const fn=new Function(node.modifiers,node.oper,new Map(),node.command.params,node.command.ret,commands)
     fn.operation=true
     fn.index=node.index

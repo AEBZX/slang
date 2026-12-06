@@ -13,7 +13,7 @@ import {
     Value,
     Variable
 } from '../../utils'
-import {add_ref, instance_field, slang_check_visitor, symbol_iden, type_view} from '../tool'
+import {instance_field, slang_check_visitor, symbol_iden, type_view} from '../tool'
 
 const Type_File:slang_check_visitor=(ast:File,scope,call)=>{
     scope=scope.enter(false,true)
@@ -43,7 +43,7 @@ const Type_Class_Interface:slang_check_visitor=(ast:Class|Interface,scope,call)=
     ast.type=new BlockType(ast.global_local,ast.children.filter(i=>!i.modifiers._private))
     scope=scope.enter(false,true)
     scope.set('up',new BlockType(ast.global_local,ast.children.filter(i=>!i.modifiers.unstatic)))
-    scope.set('this',new ReferenceType(new ClassType(ast.global_local,instance_field(ast.children,true))))
+    scope.set('this',new ClassType(ast.global_local,instance_field(ast.children,true)))
     if(ast.implement!=null){
         call(ast.implement,3,scope)
         scope.implement_set(ast.global_local,ast.implement as ClassType)
@@ -56,10 +56,13 @@ const Type_Class_Interface:slang_check_visitor=(ast:Class|Interface,scope,call)=
 const Type_Function:slang_check_visitor=(ast:Function,scope,call)=>{
     ast.type=new LambdaType(ast.generic,ast.params,ast.return_type,true,ast.name)
     scope=scope.enter(true)
+    const this_type=scope.get('this')
+    if(ast.modifiers.unstatic&&ast.name!='constructor'&&this_type instanceof ClassType)
+        scope.set('this',new ReferenceType(this_type,'identifier'))
     for(const [name,type] of ast.generic)
         scope.set_generic(name,type)
     for(const [name,type] of ast.params)
-        scope.set(name,add_ref(type))
+        scope.set(name,type)
     for(const type of ast.generic.values())
         call(type,3,scope)
     for(const type of ast.params.values())
@@ -74,6 +77,14 @@ const Type_Variable:slang_check_visitor=(ast:Variable,scope,call)=>{
     call(ast.value,3,scope)
 }
 const Type_Operation:slang_check_visitor=(ast:Operation,scope,call)=>{
+    const first=ast.command.params.values().next().value
+    if(first instanceof ReferenceType){
+        scope=scope.enter()
+        scope.set('this',first)
+        call(ast.command,3,scope)
+        scope=scope.leave()
+        return
+    }
     call(ast.command,3,scope)
 }
 const Type_Cast:slang_check_visitor=(ast:Cast,scope,call)=>{

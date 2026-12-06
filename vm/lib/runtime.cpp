@@ -1,16 +1,20 @@
 #include "../main.h"
 
+static uint16_t page_mask(uint8_t index)
+{
+    return static_cast<uint16_t>(1u<<index);
+}
 runtime::VMemoryPage::VMemoryPage()
 {
     page_use=false;
+    _lock=std::make_shared<std::atomic<uint16_t>>(0);
 }
 runtime::VMemoryPage::VMemoryPage(int use_num)
 {
     page_use = true;
+    _lock=std::make_shared<std::atomic<uint16_t>>(0);
     for (int i = 0; i < use_num; i++)
         _use[i] = true;
-    for (int i = 0; i < SLANG_PAGE_SIZE; i++)
-        _lock[i] = false;
     for (auto& i : data)
         i.null = true;
 }
@@ -20,7 +24,7 @@ void runtime::VMemoryPage::free()
 {
     page_use = false;
     _use.reset();
-    _lock.reset();
+    _lock->store(0);
     for (auto& i : data)
         i.null = true;
 }
@@ -28,6 +32,7 @@ void runtime::VMemoryPage::free()
 void runtime::VMemoryPage::free(uint8_t index)
 {
     _use[index] = false;
+    _lock->fetch_and(static_cast<uint16_t>(~page_mask(index)));
 }
 
 bool runtime::VMemoryPage::use()
@@ -42,19 +47,18 @@ bool runtime::VMemoryPage::use(uint8_t index)
 
 bool runtime::VMemoryPage::lock(uint8_t index)
 {
-    if (is_lock(index))return false;
-    _lock[index] = true;
-    return true;
+    const uint16_t mask=page_mask(index);
+    return !(_lock->fetch_or(mask)&mask);
 }
 
 bool runtime::VMemoryPage::is_lock(uint8_t index)
 {
-    return _lock[index];
+    return (_lock->load()&page_mask(index))!=0;
 }
 
 void runtime::VMemoryPage::unlock(uint8_t index)
 {
-    _lock[index] = false;
+    _lock->fetch_and(static_cast<uint16_t>(~page_mask(index)));
 }
 
 data::reg& runtime::VMemoryPage::operator[](uint8_t index)
@@ -73,12 +77,14 @@ runtime::VMemory::VMemory()=default;
 runtime::VMemory::~VMemory()=default;
 data::reg& runtime::VMemory::operator[](uint32_t index)
 {
-    ensure(index+1);
+    std::lock_guard lock(pages_mtx);
+    ensure_unlocked(index+1);
     return pages[index/SLANG_PAGE_SIZE][static_cast<uint8_t>(index%SLANG_PAGE_SIZE)];
 }
 uint32_t runtime::VMemory::malloc(uint32_t size)
 {
-    std::lock_guard lock(malloc_mtx);
+    std::lock_guard malloc_lock(malloc_mtx);
+    std::lock_guard page_lock(pages_mtx);
     if (size==0)size=1;
     uint32_t start=base;
     uint32_t run=0;
@@ -93,7 +99,7 @@ uint32_t runtime::VMemory::malloc(uint32_t size)
         if (run==0)start=index;
         if (++run==size)break;
     }
-    ensure(start+size);
+    ensure_unlocked(start+size);
     for (uint32_t index=start;index<start+size;index++)
     {
         const uint32_t page_index=index/SLANG_PAGE_SIZE;
@@ -105,28 +111,38 @@ uint32_t runtime::VMemory::malloc(uint32_t size)
 }
 void runtime::VMemory::lock(uint32_t index)
 {
-    ensure(index+1);
+    std::lock_guard lock(pages_mtx);
+    ensure_unlocked(index+1);
     pages[index/SLANG_PAGE_SIZE].lock(static_cast<uint8_t>(index%SLANG_PAGE_SIZE));
 }
 void runtime::VMemory::unlock(uint32_t index)
 {
-    ensure(index+1);
+    std::lock_guard lock(pages_mtx);
+    ensure_unlocked(index+1);
     pages[index/SLANG_PAGE_SIZE].unlock(static_cast<uint8_t>(index%SLANG_PAGE_SIZE));
 }
 void runtime::VMemory::free(uint32_t index)
 {
+    std::lock_guard malloc_lock(malloc_mtx);
+    std::lock_guard page_lock(pages_mtx);
     if (index/SLANG_PAGE_SIZE>=pages.size())return;
     pages[index/SLANG_PAGE_SIZE].free(static_cast<uint8_t>(index%SLANG_PAGE_SIZE));
 }
 bool runtime::VMemory::is_lock(uint32_t index)
 {
+    std::lock_guard lock(pages_mtx);
     if (index/SLANG_PAGE_SIZE>=pages.size())return false;
     return pages[index/SLANG_PAGE_SIZE].is_lock(static_cast<uint8_t>(index%SLANG_PAGE_SIZE));
 }
 void runtime::VMemory::free(uint32_t start, uint32_t end)
 {
+    std::lock_guard malloc_lock(malloc_mtx);
+    std::lock_guard page_lock(pages_mtx);
     for (uint32_t index=start;index<end;index++)
-        free(index);
+    {
+        if (index/SLANG_PAGE_SIZE>=pages.size())continue;
+        pages[index/SLANG_PAGE_SIZE].free(static_cast<uint8_t>(index%SLANG_PAGE_SIZE));
+    }
 }
 bool runtime::VMemory::slot_use(uint32_t index)
 {
@@ -134,7 +150,7 @@ bool runtime::VMemory::slot_use(uint32_t index)
     if (page_index>=pages.size())return false;
     return pages[page_index].use()&&pages[page_index].use(static_cast<uint8_t>(index%SLANG_PAGE_SIZE));
 }
-void runtime::VMemory::ensure(uint32_t slots)
+void runtime::VMemory::ensure_unlocked(uint32_t slots)
 {
     const uint32_t page_num=slots/SLANG_PAGE_SIZE+(slots%SLANG_PAGE_SIZE?1:0);
     while (pages.size()<page_num)
@@ -147,11 +163,6 @@ runtime::Runtime::Runtime(uint32_t _id,uint32_t _frame,uint32_t _block, Runtime*
     frame.block=_block;
     frame.pc=0;
     _stop=false;
-    if (extends!=nullptr)
-    {
-        stack=extends->stack;
-        out=extends->out;
-    }
     parent=extends;
     father=_father;
 }
@@ -210,6 +221,7 @@ std::vector<runtime::instruction_task>* runtime::Manage::get(uint32_t id)
 }
 void runtime::Manage::malloc(uint32_t block,uint32_t frame,Runtime* extends)
 {
+    std::lock_guard lock(runtime_mtx);
     const uint32_t id=this->runtime_max.fetch_add(1);
     runtime[id]=Runtime(id,frame,block,extends,this);
     if (extends!=nullptr)
@@ -238,6 +250,7 @@ void runtime::Manage::finish()
 }
 void runtime::Manage::stop()
 {
+    std::lock_guard lock(runtime_mtx);
     for (auto& i:runtime)
         i.second.stop();
 }

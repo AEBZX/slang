@@ -1,4 +1,4 @@
-﻿import {char_to_number, de_cast, de_operation, de_ref, slang_desugar_visitor, type_view} from './tool'
+import {char_to_number, de_cast, de_operation, de_ref, slang_desugar_visitor, type_view} from './tool'
 import {
     AddressPrefix,
     ArgumentsPostfix,
@@ -95,10 +95,11 @@ const D_Index:slang_desugar_visitor=(node:IndexPostfix,call)=>{
 }
 const D_Arguments:slang_desugar_visitor=(node:ArgumentsPostfix,call)=>{
     const host=node.expr
-    const receiver=host instanceof MemberPostfix&&type_view(host.expr.type) instanceof ClassType
+    let receiver=host instanceof MemberPostfix&&type_view(host.expr.type) instanceof ClassType
         ?host.expr:null
     const rawTarget=node.expr
     node.expr=call(node.expr) as Expression
+    if(receiver!=null&&host instanceof MemberPostfix)receiver=host.expr
     node.args=node.args.map(call) as Expression[]
     if(node.oper!=null)
         return de_ref(node.cast==null?node:<Expression>call(de_cast(node.cast,<Expression>call(de_operation(node,node.expr, node.oper,...node.args)))))
@@ -118,7 +119,10 @@ const D_Arguments:slang_desugar_visitor=(node:ArgumentsPostfix,call)=>{
         node.expr=new IdentifierExpr(node.call_target)
     if(receiver!=null){
         if(node.receiver_first)node.args.unshift(receiver)
-        else node.args.push(receiver)
+        else{
+            node.args.push(receiver)
+            node.param_refs=[...node.param_refs,node.receiver_ref]
+        }
     }
     return node
 }

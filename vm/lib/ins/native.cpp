@@ -71,7 +71,7 @@ void string_to_array(runtime::Runtime* rt,uint32_t start,std::string& str)
 void write_array(runtime::Runtime* rt,data::reg& reg,int start,int size)
 {
     for (int i=0;i<size;i++)
-        reg_data(reg.offset[i]).value=start+i;
+        reg.offset[i]=start+i;
 }
 void add_string(runtime::Runtime* rt,data::reg& reg,std::string str)
 {
@@ -295,7 +295,6 @@ INSTRUCTION_TWO_PARAM(in,{
     in(rt,oper,reg_data(_slot_i(p2)));
 })
 INSTRUCTION_TWO_PARAM(out,{
-    if (rt->out.empty())return;
     deep_copy(rt,reg_data(_slot_i(p2)),rt->out.top());
     rt->out.pop();
 })

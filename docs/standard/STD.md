@@ -35,7 +35,7 @@ array<T>: class {
 
 | 成员 | 说明 |
 | --- | --- |
-| `a = b` | 赋值（数组值语义，深复制） |
+| `a = b` | 赋值（逐元素复制到 `a`，值语义） |
 | `a[i]` | 下标，返回元素值 |
 | `a.size()` | 元素个数 |
 | `a.push(v)` | 尾部追加 |
@@ -45,7 +45,7 @@ array<T>: class {
 
 `index` 是当前元素个数，等价于 `size()`。
 
-`at` 是命名 operation，可通过 `[]` 或 `a.at(i)` 调用。
+`at` 是命名 operation `[]` 的实现名，通过 `a[i]` 调用。
 
 ```slang
 var a: array<number> = new array<number>([1, 2, 3]);
@@ -153,7 +153,7 @@ var quarter: bignum = one / new bignum(4);
 var three_quarters: bignum = half + quarter;
 ```
 
-除法结果的小数部分按 limb 截断：`1 / 3` 的 `_frac[0] == 10922`。
+乘除结果的小数部分均按 limb 截断到 3 个 limb；例如 `1 / 2` 的 `_frac[0] == 16384`，`1 / 3` 的 `_frac[0] == 10922`。
 
 ## boolean
 

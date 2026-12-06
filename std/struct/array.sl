@@ -7,26 +7,64 @@ std:module{
             this.index=0;
         }
         public unstatic sync constructor:void(data:@T[]){
-            this.data=data;
+            this.data=[];
             this.index=0;
-            foreach(i:data)
-                this.index++;
+            foreach(i:data){
+                this.data[this.index]=i;
+                this.index=this.index+1;
+            }
         }
         public unstatic sync constructor:void(data:array<@T>){
-            this.data=data.data;
-            this.index=data.index;
+            this.data=[];
+            this.index=0;
+            foreach(i:data.data){
+                this.data[this.index]=i;
+                this.index=this.index+1;
+            }
         }
         public unstatic sync assign: operation '=' (self:array<@T>&, data:@T[])=>array<@T>&{
-            return new array<@T>(data);
+            var tmp:@T[]=[];
+            var k:number=0;
+            foreach(x:data){
+                tmp[k]=x;
+                k=k+1;
+            }
+            self.data=tmp;
+            self.index=k;
+            return self;
         }
         assign: operation '=' (self:array<@T>&, data:@T[],air:number)=>array<@T>&{
-            return new array<@T>(data);
+            var tmp:@T[]=[];
+            var k:number=0;
+            foreach(x:data){
+                tmp[k]=x;
+                k=k+1;
+            }
+            self.data=tmp;
+            self.index=k;
+            return self;
         }
         assign: operation '=' (self:array<@T>&, data:array<@T>)=>array<@T>&{
-            return new array<@T>(data);
+            var tmp:@T[]=[];
+            var k:number=0;
+            foreach(x:data.data){
+                tmp[k]=x;
+                k=k+1;
+            }
+            self.data=tmp;
+            self.index=k;
+            return self;
         }
         assign: operation '=' (self:array<@T>&, data:array<@T>,air:number)=>array<@T>&{
-            return new array<@T>(data);
+            var tmp:@T[]=[];
+            var k:number=0;
+            foreach(x:data.data){
+                tmp[k]=x;
+                k=k+1;
+            }
+            self.data=tmp;
+            self.index=k;
+            return self;
         }
         public unstatic sync size:number(){
             return this.index;
@@ -50,9 +88,12 @@ std:module{
         }
         public unstatic sync filter:array<@T>(cond:(item:@T,index:number)=>boolean){
             var ret:array<@T> = new array<@T>();
-            foreach(i:this.data)
-                if(cond(i,this.index))
+            var k:number=0;
+            foreach(i:this.data){
+                if(cond(i,k))
                     ret.push(i);
+                k=k+1;
+            }
             return ret;
         }
         public unstatic sync filter:array<@T>(cond:(item:@T)=>boolean){
