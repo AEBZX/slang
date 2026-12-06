@@ -1,7 +1,7 @@
 import {
     ArrayType, Assign,
     ASTTree,
-    Block, BooleanType,
+    Block, BlockType, BooleanType,
     Cast, Class,
     ClassType, Enum, EnumType, Expression, FixType,
     Function, GenericType, GotoCommand, IdentifierExpr,
@@ -212,8 +212,10 @@ export function symbol_check_implement(ast:ASTTree,type:Type,scope:Scope){
     }
 }
 export function symbol_do_generic(ast:ASTTree,generic:Map<string,Type>,scope:Scope,call:(ast:ASTTree,round:number)=>void){
+    //只有显式接口约束才做 implements 检查;无约束泛型形参不是类型实参
     for(const generic_implement of generic.values())
-        symbol_check_implement(ast,generic_implement,scope)
+        if(generic_implement instanceof ClassType)
+            symbol_check_implement(ast,generic_implement,scope)
     //检查泛型
     for(const _generic of generic.values())
         call(_generic,2)
@@ -226,8 +228,22 @@ export function type_is(a:Type,b:Type,scope:Scope){
     if(a==b)return a
     if(a instanceof ReferenceType)return type_is(a.t,b,scope)
     if(b instanceof ReferenceType)return type_is(a,b.t,scope)
-    if(a instanceof GenericType)return type_is(scope.get_generic(a.generic),b,scope)
-    if(b instanceof GenericType)return type_is(a,scope.get_generic(b.generic),scope)
+    if(a instanceof GenericType){
+        const raw=scope.get_generic(a.generic)
+        if(raw)return type_is(raw,b,scope)
+        if(a.generic=='number')return type_is(new NumberType(),b,scope)
+        if(a.generic=='boolean')return type_is(new BooleanType(),b,scope)
+        if(a.generic=='void')return type_is(new VoidType(),b,scope)
+        return type_is(raw as unknown as Type,b,scope)
+    }
+    if(b instanceof GenericType){
+        const raw=scope.get_generic(b.generic)
+        if(raw)return type_is(a,raw,scope)
+        if(b.generic=='number')return type_is(a,new NumberType(),scope)
+        if(b.generic=='boolean')return type_is(a,new BooleanType(),scope)
+        if(b.generic=='void')return type_is(a,new VoidType(),scope)
+        return type_is(a,raw as unknown as Type,scope)
+    }
     //其中一个是Null返回另一个
     if(a instanceof VoidType)return b
     if(b instanceof VoidType)return a
@@ -281,17 +297,15 @@ export function type_sub(a:Type,b:Type,scope:Scope):boolean{
     if(a instanceof ArrayType&&b instanceof ArrayType)return type_sub(a.t,b.t,scope)
     if(a instanceof PointType&&b instanceof PointType)return type_sub(a.t,b.t,scope)
     if(a instanceof LambdaType&&b instanceof LambdaType){
-        //a的泛型都是b的泛型的子类型
-        for(const [key,value] of a.generic){
-            const bg=b.generic.get(key)
-            if(bg==null||!type_sub(value,bg,scope))return false
-        }
-        //a的参数都是b的参数的子类型
-        for(const [key,value] of a.params){
-            const bp=b.params.get(key)
-            if(bp==null||!type_sub(value,bp,scope))return false
-        }
-        //a的返回值是b的返回值的子类型
+        if(a.params.size!=b.params.size||a.generic.size!=b.generic.size)return false
+        const pa=Array.from(a.params.values())
+        const pb=Array.from(b.params.values())
+        for(let i=0;i<pa.length;i++)
+            if(!type_sub(pa[i],pb[i],scope))return false
+        const ga=Array.from(a.generic.values())
+        const gb=Array.from(b.generic.values())
+        for(let i=0;i<ga.length;i++)
+            if(!type_sub(ga[i],gb[i],scope))return false
         return type_sub(a.returnType,b.returnType,scope)
     }
     if(a instanceof ClassType&&b instanceof ClassType){
@@ -325,13 +339,15 @@ export function param_check(ast:ASTTree,param_iden:Map<string,Type>,param_real:T
         return false
     if(generic_iden.size!=generic_real.length)
         return false
-    const iden=Array.from(param_iden.values())
+    const gen_map=new Map<string,Type>()
+    ;[...generic_iden.keys()].forEach((k,i)=>gen_map.set(k,generic_real[i]))
+    const iden=Array.from(param_iden.values()).map(t=>generic_type_get(t,gen_map))
     for(let i=0;i<iden.length;i++)
-        if(!type_sub(iden[i],param_real[i],scope))
+        if(!type_sub(to_right(iden[i]),to_right(param_real[i]),scope))
             return false
     const gen=Array.from(generic_iden.values())
     for(let i=0;i<gen.length;i++)
-        if(!type_sub(gen[i],generic_real[i],scope))
+        if(!(gen[i] instanceof GenericType)&&!type_sub(to_right(gen[i]),to_right(generic_real[i]),scope))
             return false
     return true
 }
@@ -341,10 +357,10 @@ export function param_cast(scope:Scope,param_iden:Map<string,Type>,args:Expressi
     if(generic_iden.size!=generic_real.length)return false
     const gen=Array.from(generic_iden.values())
     for(let i=0;i<gen.length;i++)
-        if(!type_sub(gen[i],generic_real[i],scope))return false
+        if(!(gen[i] instanceof GenericType)&&!type_sub(to_right(gen[i]),to_right(generic_real[i]),scope))return false
     for(let i=0;i<iden.length;i++){
         const arg=args[i]
-        if(type_sub(iden[i],arg.type,scope))continue
+        if(type_sub(to_right(iden[i]),to_right(arg.type),scope))continue
         if(apply){
             if(!fast_cast(scope,arg,arg.type,iden[i]))return false
         }else if(cast_get(scope,arg,arg.type,iden[i])==null)
@@ -363,8 +379,21 @@ export function local(scope:Scope,ast:Block){
 export function join_path(base:string,name:string){
     return base==''||base==null?name:base+'.'+name
 }
+export function resolve_generic_type(t:Type,scope:Scope):Type{
+    if(!(t instanceof GenericType))return t
+    const name=t.generic
+    if(name=='number')return new NumberType()
+    if(name=='boolean')return new BooleanType()
+    if(name=='void')return new VoidType()
+    const sym=scope.get(name)
+    if(sym instanceof Module||sym instanceof Class||sym instanceof Interface){
+        const local=sym.global_local??[name]
+        return new BlockType(local,sym.children)
+    }
+    return t
+}
 //给定type和表做类型推断
-function generic_type_get(type:Type,generic:Map<string,Type>):Type{
+export function generic_type_get(type:Type,generic:Map<string,Type>):Type{
     if(type instanceof GenericType&&generic.has(type.generic))
         return generic.get(type.generic)
     if(type instanceof ReferenceType)return new ReferenceType(generic_type_get(type.t,generic))
@@ -380,17 +409,22 @@ function generic_type_get(type:Type,generic:Map<string,Type>):Type{
         return ret
     }
     if(type instanceof ClassType)
-        return new ClassType(type.local,type.field.map(i=>generic_field_get(i,generic)))
+        //不递归展开字段:自引用泛型类(如 array<@T>)会无限递归
+        return new ClassType(type.local,type.field,(type.generic??[]).map(g=>generic_type_get(g,generic)))
     return type
 }
-function generic_field_get(ast:Block,generic:Map<string,Type>):Block{
+export function generic_field_get(ast:Block,generic:Map<string,Type>):Block{
+    //浅拷贝 AST 节点:structuredClone 会被 parent/命令里的循环引用打爆
+    const clone=<T extends object>(obj:T):T=>Object.assign(Object.create(Object.getPrototypeOf(obj)),obj)
     if(ast instanceof Variable){
-        let ret=structuredClone(ast)
+        const ret=clone(ast)
         ret.t=generic_type_get(ast.t,generic)
         return ret
     }
     if(ast instanceof Function){
-        let ret=structuredClone(ast)
+        const ret=clone(ast)
+        ret.generic=new Map(ast.generic)
+        ret.params=new Map(ast.params)
         for(const [key,value] of ret.generic)
             ret.generic.set(key,generic_type_get(value,generic))
         for(const [key,value] of ret.params)
@@ -399,18 +433,37 @@ function generic_field_get(ast:Block,generic:Map<string,Type>):Block{
         return ret
     }
     if(ast instanceof Operation){
-        let ret=structuredClone(ast)
+        const ret=clone(ast)
+        ret.command=clone(ast.command)
         ret.command.type=generic_type_get(ast.command.type,generic)
+        if(ast.command.ret!=null)
+            ret.command.ret=generic_type_get(ast.command.ret,generic)
+        if(ast.command.params!=null)
+            ret.command.params=new Map([...ast.command.params].map(([k,v]:any)=>[k,generic_type_get(v,generic)]))
+        if(ast.command.params!=null)
+            ret.command.params=new Map([...ast.command.params].map(([k,v])=>[k,generic_type_get(v,generic)]))
         return ret
     }
     if(ast instanceof Cast){
-        let ret=structuredClone(ast)
+        const ret=clone(ast)
         ret.t=generic_type_get(ast.t,generic)
         return ret
     }
     return ast
 }
 //得到推断后的ClassType
+//把类型注解中的类路径解析成实际 ClassType(字段已按泛型实参实例化)
+export function resolve_type(type:Type,scope:Scope):Type{
+    if(type instanceof ReferenceType)return new ReferenceType(resolve_type(type.t,scope),type.literal)
+    if(type instanceof PointType)return new PointType(resolve_type(type.t,scope))
+    if(type instanceof ArrayType)return new ArrayType(resolve_type(type.t,scope))
+    if(type instanceof ClassType&&type.field.length==0){
+        const block=scope.get(type.local.join('.'))
+        if(block instanceof Class||block instanceof Interface)
+            return class_generic_type(block,type.generic,scope)
+    }
+    return type
+}
 export function class_generic_type(ast:Class|Interface,generic:Type[],scope:Scope,_this=false){
     let real_generic=new Map<string,Type>()
     {
@@ -418,7 +471,7 @@ export function class_generic_type(ast:Class|Interface,generic:Type[],scope:Scop
         for(const index of ast.generic.keys())
             real_generic.set(index,generic[i++])
     }
-    const field=ast.children.filter(i=>i.modifiers.unstatic).filter(i=>this||!i.modifiers._private)
+    const field=ast.children.filter(i=>i instanceof Operation||i instanceof Cast||i.modifiers.unstatic!==false).filter(i=>this||!i.modifiers._private)
         .map(i=>generic_field_get(i,real_generic))
     return new ClassType(ast.global_local,field)
 }

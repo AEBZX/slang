@@ -36,7 +36,7 @@ INSTRUCTION_THREE_PARAM(shr,{
     set_scalar(rt,reg_data(_slot_i(p1)),p2>>p3);
 })
 INSTRUCTION_THREE_PARAM(eq,{
-    set_scalar(rt,reg_data(_slot_i(p1)),p2==p3);
+    set_scalar(rt,reg_data(_slot_i(p1)),deep_cmp(rt,reg_data(p2_at),reg_data(p3_at)));
 })
 INSTRUCTION_THREE_PARAM(grt,{
     set_scalar(rt,reg_data(_slot_i(p1)),p2>p3);

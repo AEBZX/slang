@@ -44,11 +44,13 @@ export class MemberPostfix extends PostfixExpression{
     }
 }
 export class IndexPostfix extends PostfixExpression{
+    public call_target:string=null
     constructor(expr:Expression,public index:Expression) {
         super(expr)
     }
 }
 export class ArgumentsPostfix extends PostfixExpression{
+    public receiver_first:boolean=false
     public call_target:string=null
     constructor(expr:Expression,public generic:Type[],public args:Expression[]) {
         super(expr)

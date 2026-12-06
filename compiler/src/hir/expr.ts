@@ -10,7 +10,7 @@ import {
     HPostIncrementExpr, HPreDecrementExpr, HPreIncrementExpr,
     HReferenceExpr, HTernaryExpr, IdentifierExpr, IncrementPostfix, IncrementPrefix, IndexPostfix,
     LambdaExpression, MemberPostfix, NewPrefix, NotPrefix,
-    NumberLiteral, NumberType, BooleanType, ReferenceType, ReferencePrefix, TernaryExpression, VoidType
+    NumberLiteral, NumberType, BooleanType, ReferenceType, ReferencePrefix, TernaryExpression, VoidType, Variable
 } from '../utils'
 
 const H_Number:slang_hir_visitor=(node:NumberLiteral,scope,call)=>{
@@ -53,6 +53,19 @@ const H_Index:slang_hir_visitor=(node:IndexPostfix,scope,call)=>{
     return new HIndexExpr(call(node.expr,scope),call(node.index,scope))
 }
 const H_Member:slang_hir_visitor=(node:MemberPostfix,scope,call)=>{
+    let host=node.expr.type
+    while(host instanceof ReferenceType)host=host.t
+    if(host instanceof ClassType){
+        const member=host.field.find(i=>i.name==node.name)
+        if(member instanceof Variable){
+            const key=host.field.filter(i=>i instanceof Variable).indexOf(member)
+            return new HIndexExpr(call(node.expr,scope),new HNumberLiteral(key))
+        }
+    }
+    if(host instanceof ClassType&&node.name.includes('@')){
+        const id=scope.symbol_get(host.local.join('.')+'.'+node.name)
+        if(id!=null)return new HIdentifierExpr(id,false,false,0)
+    }
     const chain=member_visit(node,call,scope)
     const index=(expr:HExpr,id:number)=>{
         return new HIndexExpr(expr,new HNumberLiteral(id))
@@ -67,6 +80,13 @@ const H_Member:slang_hir_visitor=(node:MemberPostfix,scope,call)=>{
     }
     if(chain==null){
         const t=node.expr.type instanceof ReferenceType?node.expr.type.t:node.expr.type
+        if(t instanceof ClassType){
+            const member=t.field.find(i=>i.name==node.name)
+            if(member instanceof Variable){
+                const key=t.field.filter(i=>i instanceof Variable).indexOf(member)
+                return index(call(node.expr),key)
+            }
+        }
         let base:string[]=null
         if(t instanceof ClassType)base=t.local
         else if(t instanceof NumberType)base=['number']
@@ -94,8 +114,9 @@ const H_Member:slang_hir_visitor=(node:MemberPostfix,scope,call)=>{
         scope.symbol_get(global_name),chain.offset,chain.catch_,chain.alloc_offset),global_name,chain.chain.slice(end_index))
 }
 const H_Arguments:slang_hir_visitor=(node:ArgumentsPostfix,scope,call)=>{
-    const void_ret=node.type instanceof VoidType
-    return new HArgumentsExpr(call(node.expr,scope),node.args.map(i=>call(i,scope)),void_ret)
+    const void_ret=(node.type instanceof ReferenceType?node.type.t:node.type) instanceof VoidType
+    const args=node.args.map(arg=>call(arg,scope))
+    return new HArgumentsExpr(call(node.expr,scope),args,void_ret)
 }
 const H_PreInc:slang_hir_visitor=(node:IncrementPrefix,scope,call)=>{
     return new HPreIncrementExpr(call(node.expr,scope))

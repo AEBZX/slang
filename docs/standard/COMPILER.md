@@ -163,7 +163,7 @@ variable    ::= type ('=' expression)? ';'
 - **[grammar.block]/3** enum 成员重名 ill-formed；成员类型为 `number`，取值依次为 `0,1,…`。
 - **[grammar.block]/4** class/interface 的 `implements` 只能引用 interface，否则 ill-formed。
 - **[grammar.block]/5** class/interface 的成员只能是函数、变量、operation、cast；module 的成员只能是块；enum 的成员只能是标识符。
-- **[grammar.block]/6** class/interface 的 operation/cast 成员不带名字，其重载键为宿主类型（[static.op]）。
+- **[grammar.block]/6** class/interface 的 operation/cast 成员**必须带名字**（`name: operation opSymbol lambda`、`name: cast type lambda`）；value 块中的 operation/cast 不带名字。重载键仍是宿主类型（[static.op]）。
 
 ## 5.3 修饰符 [grammar.mod]
 

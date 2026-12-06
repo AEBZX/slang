@@ -21,7 +21,8 @@ const I_Assign:slang_ir_factory=(data:HAssign,tool,call)=>{
         left_addr(addr,data.data.target,tool,call)
         expr_set(index,data.data.index,tool,call)
         expr_set(value,data.value,tool,call)
-        tool.push(new OFFSET_SET(to_v(addr),to_v(index),value))
+        const target=data.data.target instanceof HIndexExpr?addr:to_v(addr)
+        tool.push(new OFFSET_SET(target,to_v(index),value))
         return
     }
     const left=tool.temp_alloc()

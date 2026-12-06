@@ -18,7 +18,7 @@ export class LambdaType extends BasicType{
     }
 }
 export class ClassType extends BasicType{
-    constructor(public local:string[],public field:Block[]=[]){
+    constructor(public local:string[],public field:Block[]=[],public generic:Type[]=[]){
         super()
     }
 }

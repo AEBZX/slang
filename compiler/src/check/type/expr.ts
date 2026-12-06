@@ -1,11 +1,11 @@
-import {
+import {generic_field_get, generic_type_get, resolve_generic_type,
     Scope,
     type_view,
     param_best,
     param_check,
     instance_field,
     slang_check_visitor, symbol_do_generic, to_right,
-    type_is, type_sub, fast_operation, fast_cast, cast_get, param_cast
+    type_is, type_sub, fast_operation, fast_cast, cast_get, param_cast, class_generic_type
 } from '../tool'
 import {
     AddressPrefix,
@@ -13,7 +13,7 @@ import {
     ArrayExpression,
     ArrayType,
     BinaryExpression, BitNotPrefix, BlockType,
-    BooleanLiteral, BooleanType, Class, ClassType, DecrementPostfix, DecrementPrefix,
+    BooleanLiteral, BooleanType, Class, ClassType, GenericType, DecrementPostfix, DecrementPrefix,
     IdentifierExpr, IncrementPostfix, IncrementPrefix, IndexPostfix, LambdaExpression, LambdaType, MemberPostfix,
     MinusPrefix, NewPrefix,
     NotPrefix,
@@ -22,16 +22,10 @@ import {
     NumberType, PointType, ReferencePrefix,
     ReferenceType,
     StringLiteral, TernaryExpression, Type, TypePrefix,
-    VoidType, convert, Function, Variable, Module
+    VoidType, convert, Function, Variable, Module, Interface, Block
 } from '../../utils'
 
 const Type_Number:slang_check_visitor=(ast:NumberLiteral,scope,call)=>{
-    //number 是 32 位整数,小数/指数无法表示;以前会被 parseInt 静默截断成整数
-    if(/[.eE]/.test(ast.value)){
-        scope.thr(`number 字面量不支持小数或指数: ${ast.value}`,ast)
-        ast.type=new NumberType()
-        return
-    }
     const data=convert(ast.value)
     if(typeof data=='string'){
         ast.type=new NumberType()
@@ -63,7 +57,23 @@ const Type_Identifier:slang_check_visitor=(ast:IdentifierExpr,scope,call)=>{
         s=s.parent
     }
     if(!found)ast.catch_=true
-    ast.type=new ReferenceType(scope.get(ast.name),'identifier')
+    const sym:Type|Block=scope.get(ast.name)
+    let sym_type:Type=sym
+    if(sym instanceof Module)
+        sym_type=new BlockType(sym.global_local??[ast.name],sym.children)
+    else if(sym instanceof Class||sym instanceof Interface){
+        if(sym.type==null)sym.type=new BlockType(sym.global_local??[ast.name],sym.children)
+        sym_type=sym.type
+    }else if(sym instanceof Block&&sym.type!=null&&(sym.type instanceof ClassType||sym.type instanceof BlockType)&&sym.type.local!=null)
+        sym_type=sym.type
+    let right_type:any=sym_type
+    while(right_type instanceof ReferenceType)right_type=right_type.t
+    if(right_type instanceof ClassType&&right_type.generic!=null&&right_type.generic.length>0){
+        const block=scope.get(right_type.local.join('.'))
+        if(block instanceof Class||block instanceof Interface)
+            sym_type=class_generic_type(block,right_type.generic,scope)
+    }
+    ast.type=new ReferenceType(sym_type,'identifier')
 }
 const Type_Array:slang_check_visitor=(ast:ArrayExpression,scope,call)=>{
     for(const item of ast.elements)
@@ -118,10 +128,18 @@ const Type_Member:slang_check_visitor=(ast:MemberPostfix,scope,call)=>{
     }
     if(member instanceof Function)
         ast.type=member.type
-    else if(member instanceof Variable)
-        ast.type=member.t
-    else if(member instanceof Module)
+    else if(member instanceof Variable){
+        //实例字段访问产生左值引用;静态变量仍是值
+        ast.type=block_type instanceof ClassType?new ReferenceType(member.t,"identifier"):member.t
+    }
+    else if(member instanceof Module){
+        if(member.type==null)member.type=new BlockType(member.global_local??[member.name],member.children)
         ast.type=member.type
+    }
+    else if(member instanceof Class||member instanceof Interface){
+        if(member.type==null)member.type=new BlockType(member.global_local??[member.name],member.children)
+        ast.type=member.type
+    }
     else
         scope.thr('字段'+ast.name+'不可通过.访问',ast)
     if(ast.expr.type instanceof ReferenceType&&member instanceof Function)
@@ -131,9 +149,12 @@ const Type_Index:slang_check_visitor=(ast:IndexPostfix,scope,call)=> {
     call(ast.expr, 3)
     call(ast.index, 3)
     ast.type=new VoidType()
-    if (fast_operation(scope,ast,'[]',ast.expr.type,ast.index))
+    if (fast_operation(scope,ast,'[]',ast.expr.type,ast.index)){
+        const host=type_view(ast.expr.type)
+        if(host instanceof ClassType)ast.call_target=host.local.join('.')+'.'+ast['oper']
         return
-    if (to_right(ast.expr.type) instanceof ArrayType && ast.index.type instanceof NumberType) {
+    }
+    if (to_right(ast.expr.type) instanceof ArrayType && to_right(ast.index.type) instanceof NumberType) {
         ast.type = new ReferenceType((to_right(ast.expr.type) as ArrayType).t, 'identifier')
         return
     }
@@ -156,6 +177,15 @@ const Type_Arguments:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
         return
     if(expr_type instanceof LambdaType){
         //是否是overload(是不是函数,不是函数当lambda变量)
+        //成员方法调用需要绑定函数符号,否则构造函数内调用会落到 CALL 0
+        if(ast.expr instanceof MemberPostfix){
+            const mhost=type_view(ast.expr.expr.type)
+            if(mhost instanceof ClassType){
+                const member=mhost.field.find(i=>i instanceof Function&&i.name==(<MemberPostfix>ast.expr).name)
+                if(member instanceof Function)
+                    ast.call_target=mhost.local.join('.')+'.'+member.name+'@'+member.index
+            }
+        }
         if(!expr_type.overload){
             if(param_check(ast,expr_type.params,ast.args.map(i=>i.type),expr_type.generic,ast.generic,scope)||
                 param_cast(scope,expr_type.params,ast.args,expr_type.generic,ast.generic,true)){
@@ -170,8 +200,17 @@ const Type_Arguments:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
         if(ast.expr instanceof MemberPostfix){
             const host=type_view(ast.expr.expr.type)
             candidates=(host instanceof BlockType||host instanceof ClassType)
-                ?host.field.filter(i=>i instanceof Function&&i.name== (<MemberPostfix>ast.expr).name)
-                :[] as any
+                ?host.field.filter((i):i is Function=>i instanceof Function&&i.name== (<MemberPostfix>ast.expr).name)
+                :[]
+            if(host instanceof ClassType&&host.generic!=null&&host.generic.length>0){
+                const block=scope.get(host.local.join('.'))
+                if(block instanceof Class){
+                    const map=new Map<string,Type>()
+                    let gi=0
+                    for(const key of block.generic.keys())map.set(key,host.generic[gi++])
+                    candidates=candidates.map(f=>generic_field_get(f,map) as Function)
+                }
+            }
         }else{
             const name=(ast.expr as IdentifierExpr).name
             const sym=scope.get(name)
@@ -212,8 +251,14 @@ const Type_Arguments:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
             //参数匹配
             const all=expr_type.field.filter(i=>i instanceof Function)
                 .filter(i=>i.name=='constructor')
-            const exact=all.filter(i=>param_check(ast,i.params,ast.args.map(i=>i.type),i.generic,ast.generic,scope))
-            const candidates=exact.length>0?exact:all.filter(i=>param_cast(scope,i.params,ast.args,i.generic,ast.generic,false))
+            const ctor_generic=new Map<string,Type>()
+            {
+                let gi=0
+                for(const key of block.generic.keys())
+                    ctor_generic.set(key,ast.generic[gi++]??new VoidType())
+            }
+            const exact=all.filter(i=>param_check(ast,i.params,ast.args.map(i=>i.type),ctor_generic,ast.generic,scope))
+            const candidates=exact.length>0?exact:all.filter(i=>param_cast(scope,i.params,ast.args,ctor_generic,ast.generic,false))
             //具体性决策
             const constructor=candidates.filter(i=>{
                 for(const other of candidates){
@@ -225,9 +270,12 @@ const Type_Arguments:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
             })
             if(constructor.length==0&&ast.args.length>0)
                 scope.thr('构造函数不存在',ast)
-            if(constructor.length>0)
-                param_cast(scope,constructor[0].params,ast.args,constructor[0].generic,ast.generic,true)
-            ast.type=new ClassType(block.global_local,instance_field(block.children,false))
+            if(constructor.length>0){
+                param_cast(scope,constructor[0].params,ast.args,ctor_generic,ast.generic,true)
+            if(block.name=='array') console.log('NEWT',constructor[0].index,[...constructor[0].params.values()].map(t=>t.constructor.name+':'+((t as any).t?.constructor?.name??'')).join('|'),ast.args.map(a=>a.type&&a.type.constructor.name).join(','))
+                ast.call_target=block.global_local.join('.')+'.constructor@'+constructor[0].index
+            }
+            ast.type=class_generic_type(block,ast.generic,scope)
             return
         }
         scope.thr('不是类',ast)
@@ -249,6 +297,10 @@ const Type_PreInc_Dec:slang_check_visitor=(ast:IncrementPrefix|DecrementPrefix,s
 const Type_Not:slang_check_visitor=(ast:NotPrefix,scope,call)=>{
     call(ast.expr,3,scope)
     ast.type=new VoidType()
+    if(type_view(ast.expr.type) instanceof BooleanType){
+        ast.type=new BooleanType()
+        return
+    }
     if(fast_operation(scope,ast,'!',ast.expr.type))
         return
     if(ast.expr.type instanceof BooleanType){
@@ -336,8 +388,15 @@ const Type_Binary:slang_check_visitor=(ast:BinaryExpression,scope,call)=>{
     call(ast.left,3,scope)
     call(ast.right,3,scope)
     const fo = fast_operation(scope,ast,ast.op,ast.left.type,ast.right)
-    if(fo)
-        return
+    if(['==','!='].includes(ast.op)){
+        const lv=type_view(ast.left.type)
+        const rv=type_view(ast.right.type)
+        if(lv instanceof VoidType||rv instanceof VoidType){
+            ast.type=new BooleanType()
+            return
+        }
+    }
+    if(fo)return
     if(['|','&','==','<','>','&&','||','^'].includes(ast.op)&&ast.left.type instanceof BooleanType&&ast.right.type instanceof BooleanType){
         ast.type=new BooleanType()
         return

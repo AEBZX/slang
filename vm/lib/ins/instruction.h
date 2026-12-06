@@ -61,30 +61,22 @@ inline void copy_offset(runtime::Runtime* rt,data::reg& dst,data::reg& src,uint3
 }
 inline void deep_copy(runtime::Runtime* rt,data::reg& dst,data::reg& src)
 {
-    for (auto& [key,value]:dst.offset)
-        rt->father->memory.free(value);
-    dst.offset.clear();
-    dst.null=src.null;
-    if (src.null)return;
-    const uint32_t need_memory=offset_num(rt,src);
-    if (need_memory==0)
-    {
-        dst.value=src.value;
-        return;
-    }
-    uint32_t start=rt->father->memory.malloc(need_memory);
-    copy_offset(rt,dst,src,start);
+    dst=src;
 }
 inline void set_null(data::reg& dst)
 {
+    if (dst.offset.shared())dst.offset.detach();
     dst.null=true;
     dst.value=0;
     dst.offset.clear();
 }
 inline void set_scalar(runtime::Runtime* rt,data::reg& dst,int value)
 {
-    for (auto& [key,slot]:dst.offset)
-        rt->father->memory.free(slot);
+    if (dst.offset.shared())
+        dst.offset.detach();
+    else
+        for (auto& [key,slot]:dst.offset)
+            rt->father->memory.free(slot);
     dst.offset.clear();
     dst.null=false;
     dst.value=value;

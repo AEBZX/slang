@@ -88,12 +88,23 @@ const G_IndexExpr:slang_ir_factory=(data:HIndexExpr,tool,call)=>{
 }
 const G_PostInc:slang_ir_factory=(data:HPostIncrementExpr,tool,call)=>{
     const set_arg=tool.set_arg
-    const expr=IRArgs.reg(tool.temp_alloc())
-    expr_set(expr,data.target,tool,call)
-    tool.push(new MOV(set_arg,to_v(expr)))
+    const old=IRArgs.reg(tool.temp_alloc())
+    expr_set(old,data.target,tool,call)
+    tool.push(new MOV(set_arg,to_v(old)))
+    if(data.target instanceof HIndexExpr){
+        const addr=IRArgs.reg(tool.temp_alloc())
+        const index=IRArgs.reg(tool.temp_alloc())
+        const next=IRArgs.reg(tool.temp_alloc())
+        left_addr(addr,data.target.target,tool,call)
+        expr_set(index,data.target.index,tool,call)
+        tool.push(new BINARY('add',next,to_v(old),IRArgs.reg(1)))
+        const target=data.target.target instanceof HIndexExpr?addr:to_v(addr)
+        tool.push(new OFFSET_SET(target,to_v(index),next))
+        return
+    }
     const left_address=IRArgs.reg(tool.temp_alloc())
     left_addr(left_address,data.target,tool,call)
-    tool.push(new BINARY('add',to_v(left_address),to_v(expr),IRArgs.reg(1)))
+    tool.push(new BINARY('add',to_v(left_address),to_v(old),IRArgs.reg(1)))
 }
 const G_PostDec:slang_ir_factory=(data:HPostDecrementExpr,tool,call)=>{
     const set_arg=tool.set_arg
@@ -106,12 +117,24 @@ const G_PostDec:slang_ir_factory=(data:HPostDecrementExpr,tool,call)=>{
 }
 const G_PreInc:slang_ir_factory=(data:HPreIncrementExpr,tool,call)=>{
     const set_arg=tool.set_arg
-    const expr=IRArgs.reg(tool.temp_alloc())
-    expr_set(expr,data.target,tool,call)
+    const old=IRArgs.reg(tool.temp_alloc())
+    expr_set(old,data.target,tool,call)
+    if(data.target instanceof HIndexExpr){
+        const addr=IRArgs.reg(tool.temp_alloc())
+        const index=IRArgs.reg(tool.temp_alloc())
+        const next=IRArgs.reg(tool.temp_alloc())
+        left_addr(addr,data.target.target,tool,call)
+        expr_set(index,data.target.index,tool,call)
+        tool.push(new BINARY('add',to_v(next),to_v(old),IRArgs.reg(1)))
+        const target=data.target.target instanceof HIndexExpr?addr:to_v(addr)
+        tool.push(new OFFSET_SET(target,to_v(index),next))
+        tool.push(new MOV(set_arg,to_v(next)))
+        return
+    }
     const left_address=IRArgs.reg(tool.temp_alloc())
     left_addr(left_address,data.target,tool,call)
-    tool.push(new BINARY('add',to_v(left_address),to_v(expr),IRArgs.reg(1)))
-    tool.push(new MOV(set_arg,to_v(expr)))
+    tool.push(new BINARY('add',to_v(left_address),to_v(old),IRArgs.reg(1)))
+    tool.push(new MOV(set_arg,to_v(old)))
 }
 const G_PreDec:slang_ir_factory=(data:HPreDecrementExpr,tool,call)=>{
     const set_arg=tool.set_arg
@@ -124,9 +147,9 @@ const G_PreDec:slang_ir_factory=(data:HPreDecrementExpr,tool,call)=>{
 }
 const G_Arguments:slang_ir_factory=(data:HArgumentsExpr,tool,call)=>{
     const set_arg=tool.set_arg
-    const param_set_arg=tool.temp_alloc()
     tool.push(new PUSH(IRArgs.value(tool.offset.get(tool.block_id))))
     for(const value of data.args.values()){
+        const param_set_arg=tool.temp_alloc()
         expr_set(IRArgs.reg(param_set_arg),value,tool,call)
         tool.push(new PUSH(IRArgs.value(param_set_arg)))
     }

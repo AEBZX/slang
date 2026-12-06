@@ -6,7 +6,7 @@ import {
     ExprCommand, ForeachStatement, ForStatement, IfStatement, ListCommand,
     NumberType,
     ReferenceType,
-    Return, SwitchStatement, Throw, TryStatement,
+    IdentifierExpr, Return, SwitchStatement, Throw, TryStatement,
     VarDecl, VM,
     VoidType, WhileStatement
 } from '../../utils'
@@ -16,12 +16,11 @@ import {
     fast_operation, operation_get,
     slang_check_visitor,
     to_right,
-    type_is, type_sub, type_view
+    type_is, type_sub, type_view, resolve_type
 } from '../tool'
 const Type_Assign:slang_check_visitor=(ast:Assign,scope,call)=>{
     call(ast.data,3,scope)
     call(ast.value,3,scope)
-    //先看有没有重载
     if(fast_operation(scope,ast,'=',ast.data.type,ast.value))
         return
     //常规情况
@@ -45,6 +44,7 @@ const Type_Assign:slang_check_visitor=(ast:Assign,scope,call)=>{
 }
 const Type_VarDecl:slang_check_visitor=(ast:VarDecl,scope,call)=>{
     call(ast.t,3,scope)
+    ast.t=resolve_type(ast.t,scope)
     scope.set(ast.name,ast.t instanceof ReferenceType?ast.t:new ReferenceType(ast.t))
     //引用类型必须赋值
     if(ast.t instanceof ReferenceType&&ast.value==null)
@@ -126,7 +126,7 @@ const Type_Foreach:slang_check_visitor=(ast:ForeachStatement,scope,call)=>{
             return
         }
         //尝试强转
-        const cast=cast_get(scope,ast as any,ast.data.type,new ArrayType(new VoidType()))
+        const cast=cast_get(scope,ast,ast.data.type,new ArrayType(new VoidType()))
         if(cast!=null){
             ast.data.cast='cast@'+cast.id
             ast.data.type=cast.t

@@ -1,13 +1,14 @@
-import {slang_desugar_visitor} from './tool'
+import {reset_loops, slang_desugar_visitor} from './tool'
+
 import {
-    Block, BooleanType, Cast,
+    AddressPrefix, Block, BooleanType, Cast,
     Class,
     Command, Enum, Expression,
     File,
     Function, IdentifierExpr,
     Interface,
     LambdaExpression,
-    LambdaType, ListCommand, Modifier,
+    LambdaType, ListCommand, Modifier, ClassType,
     Module, NullLiteral, NumberLiteral, NumberType, Operation, ReferenceType, Return, Value,
     VarDecl,
     Variable, VoidType
@@ -17,18 +18,29 @@ const D_File:slang_desugar_visitor=(node:File,call)=>{
     return node
 }
 const D_Module:slang_desugar_visitor=(node:Module,call)=>{
+    reset_loops()
     node.children=node.children.map(call) as Block[]
     return node
 }
 const D_Class_Interface:slang_desugar_visitor=(node:Interface|Class,call)=>{
+    for(const child of node.children)
+        if(child instanceof Function){
+            child.host_local=node.global_local
+            child.host_children=node.children
+        }
     node.children=node.children.map(call) as Block[]
     return node
 }
 const D_Function:slang_desugar_visitor=(node:Function,call)=>{
-    if(node.modifiers.unstatic&&node.name!='constructor')
-        node.params=new Map([...node.params,['this',new ReferenceType(new VoidType())]])
+    const host_local=node.host_local
+    const host_children=node.host_children
+    const this_type=host_local==null
+        ?new ReferenceType(new VoidType())
+        :new ReferenceType(new ClassType(host_local,host_children??[]))
+    if(node.modifiers.unstatic&&node.name!='constructor'&&!node.operation)
+        node.params=new Map([...node.params,['this',this_type]])
     const commands=node.name=='constructor'
-        ?new ListCommand([new VarDecl('this',new ReferenceType(new VoidType()),new NullLiteral('')),node.commands,new Return(new IdentifierExpr('this'))])
+        ?new ListCommand([new VarDecl('this',this_type,new NullLiteral('')),node.commands,new Return(new IdentifierExpr('this'))])
         :node.commands
     node.commands=call(commands) as Command
     return new Variable(node.modifiers,node.name+'@'+node.index,
@@ -39,12 +51,18 @@ const D_Value:slang_desugar_visitor=(node:Value,call)=>{
     return call(new Module(node.modifiers,node instanceof BooleanType?'boolean':'number',node.children))
 }
 const D_Operation:slang_desugar_visitor=(node:Operation,call)=>{
-    const fn=new Function(node.modifiers,node.oper,new Map(),new Map(),node.command.ret,node.command.body)
+    const first=Array.from(node.command.params.keys())[0]
+    const commands=first==null?node.command.body:new ListCommand([
+        new VarDecl('this',node.command.params.get(first),new IdentifierExpr(first)),
+        node.command.body
+    ])
+    const fn=new Function(node.modifiers,node.oper,new Map(),node.command.params,node.command.ret,commands)
+    fn.operation=true
     fn.index=node.index
     return call(fn)
 }
 const D_Cast:slang_desugar_visitor=(node:Cast,call)=>{
-    const fn=new Function(node.modifiers,'cast',new Map(),new Map(),node.command.ret,node.command.body)
+    const fn=new Function(node.modifiers,'cast',new Map(),node.command.params,node.command.ret,node.command.body)
     fn.index=node.id
     return call(fn)
 }

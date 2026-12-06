@@ -6,7 +6,7 @@ INSTRUCTION_TWO_PARAM(mov,{
         set_scalar(rt,reg_data(_slot_i(p1)),p2);
 })
 INSTRUCTION_TWO_PARAM(ref,{
-    deep_copy(rt,reg_data(_slot_i(p1)),reg_data(p2));
+    reg_data(_slot_i(p1))=reg_data(_slot_i(p2));
 })
 INSTRUCTION_TWO_PARAM(alloc,{
     set_scalar(rt,reg_data(_slot_i(p1)),static_cast<int>(rt->father->memory.malloc(static_cast<uint32_t>(p2))));
@@ -14,30 +14,29 @@ INSTRUCTION_TWO_PARAM(alloc,{
 INSTRUCTION_ONE_PARAM(thread_only,{
     for (auto& [id,runtime]:rt->father->runtime)
         if (!runtime.thread_only.contains(static_cast<uint32_t>(p1)))
-            runtime.thread_only[p1]=rt->father->memory.malloc(1);
+        {
+            const uint32_t fresh=rt->father->memory.malloc(1);
+            rt->father->memory[fresh]=rt->father->memory[rt->real_index(p1)];
+            runtime.thread_only[p1]=fresh;
+        }
 })
 INSTRUCTION_TWO_PARAM(delete,{
     rt->father->memory.free(static_cast<uint32_t>(p1),static_cast<uint32_t>(p1+p2));
 })
 INSTRUCTION_ONE_PARAM(push,{
     if (p1_is_value)
-    {
-        data::reg src;
-        src.null=false;
-        src.value=p1;
-        rt->stack.push(src);
-    }
+        rt->stack.push(reg_data(p1_at));
     else
         rt->stack.push(reg_data(_slot_i(p1)));
 })
 INSTRUCTION_ONE_PARAM(pop,{
     if (rt->stack.empty())return;
-    deep_copy(rt,reg_data(_slot_i(p1)),rt->stack.top());
+    reg_data(_slot_i(p1))=rt->stack.top();
     rt->stack.pop();
 })
 INSTRUCTION_THREE_PARAM(offset_set,{
     auto& obj=reg_data(_slot_i(p1));
-    const uint32_t index=static_cast<uint32_t>(p2);
+    const uint32_t index=static_cast<uint32_t>(_slot_i(p2));
     obj.null=false;
     if (!obj.offset.contains(index))
         obj.offset[index]=rt->father->memory.malloc(1);
@@ -45,13 +44,15 @@ INSTRUCTION_THREE_PARAM(offset_set,{
 })
 INSTRUCTION_THREE_PARAM(offset_get,{
     auto& obj=reg_data(_slot_i(p2));
-    const uint32_t index=static_cast<uint32_t>(p3);
+    const uint32_t index=static_cast<uint32_t>(_slot_i(p3));
     if (!obj.offset.contains(index))
     {
         set_null(reg_data(_slot_i(p1)));
         return;
     }
-    deep_copy(rt,reg_data(_slot_i(p1)),rt->father->memory[obj.offset[index]]);
+    auto& stored=rt->father->memory[obj.offset[index]];
+    if(stored.offset.table==nullptr)stored.offset.ensure();
+    reg_data(_slot_i(p1))=stored;
 })
 void init_data()
 {

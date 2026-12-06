@@ -1,4 +1,5 @@
-import {de_cond, de_operation, de_ref, slang_desugar_visitor} from './tool'
+import {current_loop, de_cond, de_operation, de_ref, loop_name, pop_loop, push_loop, slang_desugar_visitor} from './tool'
+
 import {
     AAssign,
     Assign,
@@ -58,7 +59,7 @@ const D_Assign:slang_desugar_visitor=(node:Assign,call)=>{
     node.data=call(node.data) as Expression
     node.value=call(node.value) as Expression
     if(node.oper!=null)
-        return call(de_operation(node,node.data,node.oper,node.value)) as any
+        return call(de_operation(node,node.data,node.oper,node.value)) as Expression
     if(node instanceof AddAssign)node.value=new AddExpression(node.data,node.value)
     if(node instanceof SubAssign)node.value=new SubExpression(node.data,node.value)
     if(node instanceof MulAssign)node.value=new MulExpression(node.data,node.value)
@@ -81,8 +82,8 @@ const D_VarDecl:slang_desugar_visitor=(node:VarDecl,call)=>{
     node.value=call(node.value) as Expression
     //operation
     if(node.oper!=null){
-        const ret=de_operation(node,new IdentifierExpr(node.name),node.oper,node.value)
-        if(ret instanceof Expression)return call(new ExprCommand(de_ref(ret)))
+        const ret=de_operation(node,(()=>{const id=new IdentifierExpr(node.name);id.type=node.t;return id})(),node.oper,node.value,new NumberLiteral('0'))
+        if(ret instanceof Expression)return new AAssign(new IdentifierExpr(node.name),call(ret) as Expression)
         if(ret instanceof VarDecl)return new AAssign(new IdentifierExpr(ret.name),ret.value)
     }
     if(is_ref)node.value=(node.value as ReferencePrefix).expr
@@ -107,10 +108,12 @@ const D_Throw:slang_desugar_visitor=(node:Throw,call)=>{
     return node
 }
 const D_Continue:slang_desugar_visitor=(node:Continue,call)=>{
-    return new GotoCommand('continue')
+    const id=current_loop()
+    return new GotoCommand(id==null?'continue':loop_name('continue',id))
 }
 const D_Break:slang_desugar_visitor=(node:Break,call)=>{
-    return new GotoCommand('break')
+    const id=current_loop()
+    return new GotoCommand(id==null?'break':loop_name('break',id))
 }
 const D_VM:slang_desugar_visitor=(node:VM,call)=>{
     node.param=node.param.map(call) as Expression[]
@@ -129,13 +132,17 @@ const D_If:slang_desugar_visitor=(node:IfStatement,call)=>{
     return node
 }
 const D_While:slang_desugar_visitor=(node:WhileStatement,call)=>{
-    return call(new ListCommand([
-        new LabelCommand('while'),
+    const id=push_loop()
+    const ret=call(new ListCommand([
+        new LabelCommand(loop_name('while',id)),
+        new IfStatement(node.condition,new ListCommand([]),new GotoCommand(loop_name('break',id))),
         node.commands,
-        new LabelCommand('continue'),
-        new IfStatement(node.condition,new GotoCommand('while'),null),
-        new LabelCommand('break')
+        new LabelCommand(loop_name('continue',id)),
+        new GotoCommand(loop_name('while',id)),
+        new LabelCommand(loop_name('break',id))
     ]))
+    pop_loop()
+    return ret
 }
 const D_DoWhile:slang_desugar_visitor=(node:DoWhileStatement,call)=>{
     return call(new ListCommand([

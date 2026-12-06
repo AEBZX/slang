@@ -19,27 +19,31 @@ describe('desugar command: while 降糖', () => {
         expect(wl).toBeInstanceOf(ListCommand)
         expect(wl.commands[0]).toBeInstanceOf(LabelCommand)
         expect(wl.commands[0].name).toBe('while')
-        expect(wl.commands[3]).toBeInstanceOf(IfStatement)
+        expect(wl.commands[1]).toBeInstanceOf(IfStatement)
         //没有标准库时 cond 的 != 落地为 !(x == null)
-        const cond = wl.commands[3].condition as any
+        const cond = wl.commands[1].condition as any
         expect(cond.constructor.name).toBe('NotPrefix')
         expect(cond.expr.constructor.name).toBe('EqualExpression')
         expect(cond.expr.right).toBeInstanceOf(NullLiteral)
-        expect(wl.commands[3].commands.name).toBe('while')
-        expect(wl.commands[4]).toBeInstanceOf(LabelCommand)
-        expect(wl.commands[4].name).toBe('break')
+        expect((wl.commands[1] as any).else_.name).toBe('break')
+        expect(wl.commands[3]).toBeInstanceOf(LabelCommand)
+        expect(wl.commands[3].name).toBe('continue')
+        expect(wl.commands[4]).toBeInstanceOf(GotoCommand)
+        expect(wl.commands[4].name).toBe('while')
+        expect(wl.commands[5]).toBeInstanceOf(LabelCommand)
+        expect(wl.commands[5].name).toBe('break')
     })
 
     it('continue 降糖为 goto continue 标签', () => {
         const commands = desugar_body('while (c) { continue; }') as any[]
-        const body = (commands[0] as ListCommand).commands[1] as ListCommand
+        const body = (commands[0] as ListCommand).commands[2] as ListCommand
         expect(body.commands[0]).toBeInstanceOf(GotoCommand)
         expect(body.commands[0].name).toBe('continue')
     })
 
     it('break 降糖为 goto break 标签', () => {
         const commands = desugar_body('while (c) { break; }') as any[]
-        const body = (commands[0] as ListCommand).commands[1] as ListCommand
+        const body = (commands[0] as ListCommand).commands[2] as ListCommand
         expect(body.commands[0]).toBeInstanceOf(GotoCommand)
         expect(body.commands[0].name).toBe('break')
     })

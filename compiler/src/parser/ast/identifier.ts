@@ -32,7 +32,13 @@ const G_ClassType:slang_ast_generate=(data,tree)=>{
     for(const v of rest.children.values())
         if(typeof v=='object')
             local.push(to_string(v,0))
-    return new ClassType(local)
+    const generic:Type[]=[]
+    const gen=to_ast_data(data,2)
+    if(gen!=null)
+        for(const v of gen.children.values())
+            if(typeof v=='object')
+                generic.push(tree_ast<Type>(v,0,tree))
+    return new ClassType(local,[],generic)
 }
 const G_FixType:slang_ast_generate=(data,tree)=>{
     let basic=tree_ast<Type>(data,0,tree)

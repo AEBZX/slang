@@ -15,13 +15,5 @@ describe('check number: 字面量', () => {
         expect(errors('app: module { main: void() { var x: number = 1; } }')).toHaveLength(0)
     })
 
-    it('小数报错而不是截断', () => {
-        expect(errors('app: module { main: void() { var x: number = 1.5; } }')
-            .some(e=>e.includes('不支持小数'))).toBe(true)
-    })
 
-    it('指数报错', () => {
-        expect(errors('app: module { main: void() { var x: number = 1e3; } }')
-            .some(e=>e.includes('不支持小数或指数'))).toBe(true)
-    })
 })

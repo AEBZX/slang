@@ -331,11 +331,34 @@ namespace data
         int pc;
     };
 
+    struct OffsetTable
+    {
+        using Map=std::unordered_map<uint32_t,uint32_t>;
+        std::shared_ptr<Map> table;
+        OffsetTable()=default;
+        OffsetTable(const OffsetTable&)=default;
+        OffsetTable& operator=(const OffsetTable&)=default;
+        Map& ensure(){ if(!table)table=std::make_shared<Map>(); return *table; }
+        bool shared()const{ return table&&table.use_count()>1; }
+        void detach(){ if(table&&table.use_count()>1)table=std::make_shared<Map>(*table); }
+        bool empty()const{ return !table||table->empty(); }
+        size_t size()const{ return table?table->size():0; }
+        bool contains(uint32_t k)const{ return table&&table->contains(k); }
+        Map::iterator find(uint32_t k){ return ensure().find(k); }
+        Map::const_iterator find(uint32_t k)const{ static const Map empty_map; return (table?*table:empty_map).find(k); }
+        uint32_t& operator[](uint32_t k){ return ensure()[k]; }
+        uint32_t at(uint32_t k)const{ return table->at(k); }
+        void clear(){ if(table)table->clear(); }
+        Map::iterator begin(){ return ensure().begin(); }
+        Map::iterator end(){ return ensure().end(); }
+        Map::const_iterator begin()const{ static const Map empty_map; return (table?*table:empty_map).begin(); }
+        Map::const_iterator end()const{ static const Map empty_map; return (table?*table:empty_map).end(); }
+    };
     struct reg
     {
         bool null;
         int value=0;
-        std::unordered_map<uint32_t,uint32_t> offset;
+        OffsetTable offset;
         reg()
         {
             null=true;

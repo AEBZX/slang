@@ -22,7 +22,7 @@ export function de_operation(ast:VarDecl|Assign|Expression,expr:Expression,oper:
     else{
         //class就是调用内部函数
         ret=new ArgumentsPostfix(new MemberPostfix(expr,oper),[],param)
-        ;(ret as any).receiver_first=true
+        ret.receiver_first=true
     }
     //决议产物上的类型与 cast 标记转移到包装节点,供后续 de_cast 消费
     ret.type=ast.type
@@ -44,6 +44,7 @@ export function de_cast(cast:string,data:Expression){
     return new ArgumentsPostfix(new MemberPostfix(ret,name),[],[data])
 }
 export function de_cond(data:Expression){
+    console.log('COND',data.constructor.name,data.type&&data.type.constructor.name)
     if(data.type instanceof BooleanType)return data
     return new InequalExpression(data,new NullLiteral(''))
 }
@@ -65,4 +66,25 @@ export function de_ref(expr:Expression){
     let ret=new ReferencePrefix(expr)
     ret.type=expr.type
     return ret
+}
+let loop_counter=0
+const loop_stack:number[]=[]
+export function reset_loops(){
+    loop_counter=0
+    loop_stack.length=0
+}
+export function push_loop():number{
+    const id=loop_counter++
+    loop_stack.push(id)
+    return id
+}
+export function pop_loop(){
+    loop_stack.pop()
+}
+export function current_loop():number|undefined{
+    if(loop_stack.length==0)return undefined
+    return loop_stack[loop_stack.length-1]
+}
+export function loop_name(base:string,id:number):string{
+    return id==0?base:base+'#'+id
 }

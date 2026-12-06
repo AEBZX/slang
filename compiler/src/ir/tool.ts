@@ -89,7 +89,7 @@ export class IRTool extends PeepholeScope{
     id(){
         return this._id++
     }
-    constructor(public _id:number=0) {
+    constructor(public _id:number=1) {
         super(null,null)
         this.create(0)
     }
