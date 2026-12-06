@@ -1,160 +1,209 @@
 import {
-    ArrayExpression, ArrayType,
+    ArrayType,
     Assign,
-    Await, DoWhileStatement, ExprCommand, ForeachStatement, ForStatement,
-    IdentifierExpr, IfStatement,
-    IndexPostfix,
-    ListCommand, MapType,
-    MemberPostfix, NullLiteral,
-    ReferencePrefix, Return, StringType, SwitchStatement,
-    Throw, TryStatement, Type, VarDecl, VM, VoidType, WhileStatement
+    Await,
+    BooleanType,
+    Delete,
+    DoWhileStatement,
+    ExprCommand,
+    ForeachStatement,
+    ForStatement,
+    IfStatement,
+    ListCommand,
+    NumberType,
+    ReferenceType,
+    Return,
+    SwitchStatement,
+    Throw,
+    TryStatement,
+    VarDecl,
+    VM,
+    VoidType,
+    WhileStatement
 } from '../../utils'
-import {cast, operation, real_type, slang_check_visitor, to_point, type_} from '../tool'
-const Label_Await:slang_check_visitor=(ast:Await,scope,call)=>{
-    call(ast.command,3)
-}
-const Label_ListCommand:slang_check_visitor=(ast:ListCommand,scope,call)=>{
-    scope=scope.enter()
-    for(const i of ast.commands)
-        call(i,3,scope)
-    scope=scope.leave()
-}
-const Label_Assign:slang_check_visitor=(ast:Assign,scope,call)=>{
-    call(ast.data,3)
-    call(ast.value,3)
-    let is_left=false
-    if(ast.data instanceof ReferencePrefix||ast.data instanceof IdentifierExpr||ast.data instanceof IndexPostfix||
-        ast.data instanceof MemberPostfix)
-        is_left=true
-    if(operation(ast.op,ast.data,scope,to_point(ast.data.type),to_point(ast.value.type)))return
-    if(!is_left)scope.thr(`赋值的左侧不是可赋值的左值,在行${(ast.line??[]).join('\n')}`)
-    if(type_(ast.value.type,ast.data.type,scope))return
-    if(cast(ast,scope,ast.data.type))return
-    scope.thr(`赋值类型错误在行${(ast.line??[]).join('\n')}`)
-}
-const Label_ThrowOrReturnOrExprCommand:slang_check_visitor=(ast:Throw|Return|ExprCommand,scope,call)=>{
-    call(ast.data,3)
-    if(ast instanceof Return&&!type_(ast.data==null?null:ast.data.type,scope.get('return'),scope))
-        scope.thr(`返回类型错误在行${(ast.line??[]).join('\n')}`)
-    if(ast instanceof Throw){
-        const throw_type:Type=scope.get('throw')
-        if(throw_type==null)
-            scope.thr(`抛出异常没有try-catch在行${(ast.line??[]).join('\n')}`)
-        else if(!type_(ast.data==null?null:ast.data.type,throw_type,scope))
-            scope.thr(`抛出异常类型错误在行${(ast.line??[]).join('\n')}`)
-    }
-}
-const Label_VarDecl:slang_check_visitor=(ast:VarDecl,scope,call)=>{
-    call(ast.value,3)
-    call(ast.t,3)
-    ast.type=real_type(ast.t,scope)
-    scope.set(ast.name,ast)
-    if(ast.t instanceof VoidType)scope.thr(`变量${ast.name}声明类型为void,在行${(ast.line??[]).join('\n')}`)
-    //数组字面量按元素逐个检查:type_ 对 ArrayType 只看"都是数组",
-    //元素类型对不对是另一回事,这里补上
-    if(ast.value instanceof ArrayExpression&&ast.type instanceof ArrayType){
-        const elem=ast.type.t
-        for(const i of ast.value.elements)
-            if(!type_(i.type,elem,scope)&&!(i.type instanceof VoidType))
-                scope.thr(`数组元素类型错误在行${(i.line??[]).join('\n')}`)
-    }
-    if(ast.value==null)return
-    if(operation('=',ast,scope,to_point(ast.t),to_point(ast.value.type)))return
-    if(type_(ast.value.type,ast.t,scope))return
-    if(cast(ast,scope,ast.t))return
-    scope.thr(`赋值类型错误在行${(ast.line??[]).join('\n')}`)
-}
-const Label_IfStatement:slang_check_visitor=(ast:IfStatement,scope,call)=>{
-    call(ast.condition,3)
-    scope=scope.enter()
-    call(ast.commands,3,scope)
-    scope=scope.leave()
-    scope=scope.enter()
-    call(ast.else_,3,scope)
-    scope=scope.leave()
-}
-const Label_SwitchStatement:slang_check_visitor=(ast:SwitchStatement,scope,call)=>{
-    call(ast.condition,3)
-    for(const i of ast.case_list){
-        call(i.condition,3)
-        if(!type_(i.condition==null?null:i.condition.type,ast.condition.type,scope))
-            scope.thr(`switch case的类型和switch的类型不一致,在行${(ast.line??[]).join('\n')}`)
-        scope=scope.enter()
-        call(i.commands,3,scope)
-        scope=scope.leave()
-    }
-    scope=scope.enter()
-    call(ast.default_,3,scope)
-    scope=scope.leave()
-}
-const Label_WhileOrDoWhileStatement:slang_check_visitor=(ast:WhileStatement|DoWhileStatement,scope,call)=>{
-    call(ast.condition,3)
-    scope=scope.enter()
-    call(ast.commands,3,scope)
-    scope=scope.leave()
-}
-const Label_ForStatement:slang_check_visitor=(ast:ForStatement,scope,call)=>{
-    scope=scope.enter()
-    ast.init.forEach(i=>call(i,3,scope))
-    call(ast.condition,3,scope)
-    ast.step.forEach(i=>call(i,3,scope))
-    call(ast.commands,3,scope)
-    scope=scope.leave()
-}
-const Label_ForeachStatement:slang_check_visitor=(ast:ForeachStatement,scope,call)=>{
-    scope=scope.enter()
+import {
+    cast_get,
+    fast_cast,
+    fast_operation,
+    resolve_type,
+    slang_check_visitor,
+    to_right,
+    type_is,
+    type_sub,
+    type_view
+} from '../tool'
+
+const Type_Assign:slang_check_visitor=(ast:Assign,scope,call)=>{
     call(ast.data,3,scope)
-    const type=real_type(ast.data==null?null:ast.data.type,scope)
-    //元素类型能从容器类型直接拿到就以它为准,别让后面的 cast 覆盖成容器类型
-    const elem=type instanceof MapType||type instanceof ArrayType?type.t:
-        type instanceof StringType?new StringType():null
-    const vd=new VarDecl(ast.iden,elem??new VoidType(),new NullLiteral(null))
-    //标识符解析看的是 .type,VarDecl 构造只填了 .t,两个都要给
-    vd.type=vd.t
-    if(elem==null){
-        cast(vd,scope,new ArrayType(new VoidType()))
-        if(vd.t instanceof VoidType)cast(vd,scope,new MapType(new VoidType()))
+    call(ast.value,3,scope)
+    if(fast_operation(scope,ast,'=',ast.data.type,ast.value))
+        return
+    //常规情况
+    if(!(ast.data.type instanceof ReferenceType))
+        scope.thr('赋值左边不是合法左值',ast)
+    if(ast.op=='='&&!(type_is(ast.data.type,ast.value.type,scope) instanceof VoidType))
+        return
+    if(['&&=','&=','||=','|='].includes(ast.op)&&to_right(ast.data.type) instanceof BooleanType&&to_right(ast.value.type) instanceof BooleanType)
+        return
+    //只剩下关于number的运算
+    if(to_right(ast.data.type) instanceof NumberType&&to_right(ast.value.type) instanceof NumberType)
+        return
+    //尝试转换:cast 标记落在值表达式上,由脱糖落地为 cast 调用
+    const cast_bool=fast_cast(scope,ast.value,ast.value.type,new BooleanType())
+    const cast_number=fast_cast(scope,ast.value,ast.value.type,new NumberType())
+    if(type_view(ast.data.type) instanceof BooleanType&&cast_bool)
+        return
+    if(type_view(ast.data.type) instanceof NumberType&&cast_number)
+        return
+    scope.thr('两者第一没有重载,第二类型不匹配，第三类型转换不了',ast)
+}
+const Type_VarDecl:slang_check_visitor=(ast:VarDecl,scope,call)=>{
+    call(ast.t,3,scope)
+    ast.t=resolve_type(ast.t,scope)
+    scope.set(ast.name,ast.t instanceof ReferenceType?ast.t:new ReferenceType(ast.t))
+    //引用类型必须赋值
+    if(ast.t instanceof ReferenceType&&ast.value==null)
+        scope.thr('引用类型必须初始化',ast)
+    if(ast.value)call(ast.value,3,scope)
+    if(!(ast.t instanceof ReferenceType)){
+        //无初始化器:仅声明,无 '=' 重载决议
+        if(ast.value==null)return
+        //如果不是引用,那么就可以进行重载决议和cast决议
+        //=的参数基础上在加一个滚木number就是初始化'='
+        if(fast_operation(scope,ast,'=',ast.t,ast.value,new NumberType()))
+            return
+        //如果类型匹配就可以不管
+        if(ast.value.type&&type_sub(ast.value.type,ast.t,scope))return
+        //尝试转换:cast 标记落在初始化表达式上,由脱糖落地为 cast 调用
+        if(!fast_cast(scope,ast.value,ast.value.type,ast.t))scope.thr('变量声明类型不匹配',ast)
+        return
     }
-    scope.set(ast.iden,vd)
-    ast.iden_type=vd.t
+    if(ast.value&&!(ast.value.type instanceof ReferenceType))
+        scope.thr('引用类型的初始化必须是左值',ast)
+}
+const Type_Await:slang_check_visitor=(ast:Await,scope,call)=>{
+    call(ast.command,3,scope)
+}
+const Type_ExprCommand:slang_check_visitor=(ast:ExprCommand,scope,call)=>{
+    call(ast.data,3,scope)
+}
+const Type_Delete:slang_check_visitor=(ast:Delete,scope,call)=>{
+    call(ast.expr,3,scope)
+    if(!(ast.expr.type instanceof ReferenceType))
+        scope.thr('不能删除右值',ast)
+}
+const Type_Return:slang_check_visitor=(ast:Return,scope,call)=>{
+    call(ast.data,3,scope)
+    if(ast.data==null){
+        if(scope.ret instanceof VoidType)
+            return
+        scope.thr('函数返回值不是void但是你用了空return',ast)
+        return
+    }
+    if(ast.data.type&&type_sub(ast.data.type,scope.ret,scope))
+        return
+    if(fast_cast(scope,ast.data,ast.data.type,scope.ret))
+        return
+    scope.thr('函数返回值类型不匹配',ast)
+}
+const Type_Throw:slang_check_visitor=(ast:Throw,scope,call)=>{
+    call(ast.data,3,scope)
+}
+const Type_VM:slang_check_visitor=(ast:VM,scope,call)=>{
+    for(const param of ast.param)
+        call(param,3,scope)
+}
+const Type_If:slang_check_visitor=(ast:IfStatement,scope,call)=>{
+    call(ast.condition,3,scope)
+    call(ast.commands,3,scope)
+    call(ast.else_,3,scope)
+}
+const Type_While_DoWhile:slang_check_visitor=(ast:WhileStatement|DoWhileStatement,scope,call)=>{
+    call(ast.condition,3,scope)
+    call(ast.commands,3,scope)
+}
+const Type_For:slang_check_visitor=(ast:ForStatement,scope,call)=>{
+    scope=scope.enter()
+    for(const init of ast.init)
+        call(init,3,scope)
+    call(ast.condition,3,scope)
+    for(const step of ast.step)
+        call(step,3,scope)
     call(ast.commands,3,scope)
     scope=scope.leave()
 }
-const Label_TryStatement:slang_check_visitor=(ast:TryStatement,scope,call)=>{
-    scope=scope.enter()
-    call(ast.catch_.type,3,scope)
-    scope.set('throw',real_type(ast.catch_.type,scope))
+const Type_Foreach:slang_check_visitor=(ast:ForeachStatement,scope,call)=>{
+    call(ast.data,3,scope)
+    scope=scope.enter();
+    (()=>{
+        if(to_right(ast.data.type) instanceof ArrayType){
+            ast.iden_type=(to_right(ast.data.type) as ArrayType).t
+            return
+        }
+        //尝试强转
+        const cast=cast_get(scope,ast,ast.data.type,new ArrayType(new VoidType()))
+        if(cast!=null){
+            ast.data.cast='cast@'+cast.id
+            ast.data.type=cast.t
+            ast.iden_type=(cast.t as ArrayType).t
+            return
+        }
+        scope.thr('foreach的data类型不是数组也不能强转成数组',ast)
+    })()
+    scope.set(ast.iden,ast.iden_type)
     call(ast.commands,3,scope)
     scope=scope.leave()
+}
+const Type_Switch:slang_check_visitor=(ast:SwitchStatement,scope,call)=>{
+    call(ast.condition,3,scope)
+    for(const case_ of ast.case_list){
+        call(case_.condition,3,scope);
+        //检查两个是否是同一类型
+        (()=>{
+            if(!(type_is(ast.condition.type,case_.condition.type,scope) instanceof VoidType))
+                return
+            //尝试强转
+            const cast=cast_get(scope,ast as any,case_.condition.type,ast.condition.type)
+            if(cast!=null){
+                case_.condition.cast='cast@'+cast.id
+                case_.condition.type=cast.t
+                return
+            }
+            scope.thr('case的条件类型不匹配',case_.condition)
+        })()
+        call(case_.commands,3,scope)
+    }
+    call(ast.default_,3,scope)
+}
+const Type_Try:slang_check_visitor=(ast:TryStatement,scope,call)=>{
+    call(ast.commands,3,scope)
     scope=scope.enter()
-    const ct=real_type(ast.catch_.type,scope)
-    const cv=new VarDecl(ast.catch_.iden,ct,new NullLiteral(null))
-    cv.type=ct
-    scope.set(ast.catch_.iden,cv)
+    scope.set(ast.catch_.iden,ast.catch_.type)
     call(ast.catch_.command,3,scope)
     scope=scope.leave()
-    scope=scope.enter()
     call(ast.finally_,3,scope)
+}
+const Type_List:slang_check_visitor=(ast:ListCommand,scope,call)=>{
+    scope=scope.enter()
+    for(const item of ast.commands)
+        call(item,3,scope)
     scope=scope.leave()
 }
-const Label_VM:slang_check_visitor=(ast:VM,scope,call)=> {
-    for (const i of ast.param)
-        call(i, 3)
-}
 export default new Map<any,slang_check_visitor>([
-    [Await, Label_Await],
-    [ListCommand, Label_ListCommand],
-    [Assign, Label_Assign],
-    [Throw, Label_ThrowOrReturnOrExprCommand],
-    [Return, Label_ThrowOrReturnOrExprCommand],
-    [ExprCommand, Label_ThrowOrReturnOrExprCommand],
-    [VarDecl, Label_VarDecl],
-    [IfStatement, Label_IfStatement],
-    [SwitchStatement, Label_SwitchStatement],
-    [WhileStatement, Label_WhileOrDoWhileStatement],
-    [DoWhileStatement, Label_WhileOrDoWhileStatement],
-    [ForStatement, Label_ForStatement],
-    [ForeachStatement, Label_ForeachStatement],
-    [TryStatement, Label_TryStatement],
-    [VM, Label_VM]
+    [Assign,Type_Assign],
+    [VarDecl,Type_VarDecl],
+    [Await,Type_Await],
+    [ExprCommand,Type_ExprCommand],
+    [Return,Type_Return],
+    [Throw,Type_Throw],
+    [VM,Type_VM],
+    [Delete,Type_Delete],
+    [IfStatement,Type_If],
+    [WhileStatement,Type_While_DoWhile],
+    [DoWhileStatement,Type_While_DoWhile],
+    [ForStatement,Type_For],
+    [ForeachStatement,Type_Foreach],
+    [SwitchStatement,Type_Switch],
+    [TryStatement,Type_Try],
+    [ListCommand,Type_List]
 ])

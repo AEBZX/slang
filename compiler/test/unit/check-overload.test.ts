@@ -1,92 +1,173 @@
-//check/重载解析:按参数类型/个数选候选,具体形参优先于泛型形参
 import {describe, expect, it} from 'vitest'
-import {check_src} from './helper'
+import {run_to_check, run_to_desugar} from '../helpers'
 
-const has = (errs: string[], s: string) => errs.some(e => e.includes(s))
-const non_std = (errs: string[]) => errs.filter(e => !e.includes('std.ObjectInterface'))
+//operation 重载决议语义:决议输入为接收者类型,形参约定=[接收者,...实参];
+//引用串为相对名 <运算符>@<序号>,脱糖落地为 a.<运算符>@<序号>(实参) 成员调用
+const OP_CLASS = `app: module {
+    c: class {
+        add: operation '+' (x: c, y: c) => c { return x; }
+    }
+    main: void() {
+        var a: c = new c();
+        var s: c = a + a;
+    }
+}`
 
-//两个重载返回不同类型,用"赋给谁"来观测选中的是哪一个
-const TWO = `public m:module{
-    public static f:string(a:number){ return "n"; }
-    public static f:number(a:string){ return 1; }
-`
-
-describe('check/重载·按参数类型选择', () => {
-    it('数字实参选中返回 string 的那个', () => {
-        expect(check_src(TWO + `public static g:number(a:number){ var x:string=f(1); return a; } }`)).toEqual([])
+describe('check overload: 运算符重载决议', () => {
+    it('类 operation 二元运算命中且引用串为 相对名@序号', () => {
+        const {files, scope} = run_to_check(OP_CLASS)
+        expect(scope.global.error).toHaveLength(0)
+        const decl = (files[0].children[0] as any).children[1].commands.commands[1]
+        expect(decl.value.oper).toBe('+@0')
     })
 
-    it('字符串实参选中返回 number 的那个', () => {
-        expect(check_src(TWO + `public static g:number(a:number){ var x:number=f("s"); return a; } }`)).toEqual([])
+    it('value 块 operation 命中 number 运算', () => {
+        const {files, scope} = run_to_check(`value number {
+    operation '+' (x: number, y: number) => number { return x; }
+}
+app: module {
+    main: void() {
+        var n: number = 1 + 2;
+    }
+}`)
+        expect(scope.global.error).toHaveLength(0)
+        const decl = (files[0].children[1] as any).children[0].commands.commands[0]
+        expect(decl.value.oper).toBe('+@0')
     })
 
-    it('选错会报赋值类型错误', () => {
-        expect(has(check_src(TWO + `public static g:number(a:number){ var x:number=f(1); return a; } }`), '赋值类型错误')).toBe(true)
+    it('() 调用重载', () => {
+        const {files, scope} = run_to_check(`app: module {
+    c: class {
+        call: operation () (x: c) => number { return 1; }
+    }
+    main: void() {
+        var a: c = new c();
+        var n: number = a();
+    }
+}`)
+        expect(scope.global.error).toHaveLength(0)
+        const decl = (files[0].children[0] as any).children[1].commands.commands[1]
+        expect(decl.value.oper).toBe('()@0')
     })
 
-    it('三个重载各选各的', () => {
-        const src = `public m:module{
-            public static f:string(a:number){ return "n"; }
-            public static f:boolean(a:boolean){ return true; }
-            public static f:number(a:string){ return 1; }
-            public static g:number(a:number){ var x:boolean=f(true); return a; }
-            public static h:number(a:number){ var y:string=f(a); return a; }
-        }`
-        expect(check_src(src)).toEqual([])
-    })
-})
-
-describe('check/重载·候选筛选', () => {
-    it('参数个数不符', () => {
-        const errs = check_src(TWO + `public static g:number(a:number){ var x:string=f(1,2); return a; } }`)
-        expect(has(errs, '没有符合generic和param的重载')).toBe(true)
-    })
-
-    it('参数类型不符', () => {
-        const errs = check_src(TWO + `public static g:number(a:number){ var x:string=f(true); return a; } }`)
-        expect(has(errs, '没有符合generic和param的重载')).toBe(true)
-    })
-
-    it('一参和两参的重载并存', () => {
-        const src = `public m:module{
-            public static f:number(a:number){ return a; }
-            public static f:number(a:number,b:number){ return a; }
-            public static g:number(a:number){ return f(a,a); }
-            public static h:number(a:number){ return f(a); }
-        }`
-        expect(check_src(src)).toEqual([])
-    })
-
-    it('没有重载表时按普通函数检查', () => {
-        expect(check_src(`public m:module{ public static q:number(a:number){ return a; }
-            public static g:number(a:number){ return q(a); } }`)).toEqual([])
-    })
-})
-
-describe('check/重载·跨模块', () => {
-    it('不同模块的同名函数互不干扰', () => {
-        const src = `public a:module{ public static f:number(x:number){ return x; } }
-                     public b:module{ public static f:string(x:number){ return "s"; } }
-                     public m:module{ public static g:number(x:number){ var y:string=b.f(x); return x; } }`
-        expect(check_src(src)).toEqual([])
+    it('[] 索引重载', () => {
+        const {files, scope} = run_to_check(`app: module {
+    c: class {
+        get: operation [] (x: c, i: number) => number { return 1; }
+    }
+    main: void() {
+        var a: c = new c();
+        var n: number = a[1];
+    }
+}`)
+        expect(scope.global.error).toHaveLength(0)
+        const decl = (files[0].children[0] as any).children[1].commands.commands[1]
+        expect(decl.value.oper).toBe('[]@0')
     })
 })
 
-describe('check/重载·具体优先于泛型', () => {
-    it('有具体候选时不会因为泛型候选而报歧义', () => {
-        const src = `public m:module{
-            public static f:<T>@T(x:@T){ return x; }
-            public static f:number(x:number){ return x; }
-            public static g:number(a:number){ return f(a); }
-        }`
-        expect(non_std(check_src(src))).toEqual([])
+describe('check overload: ++/-- 重载', () => {
+    it('postfix++ 命中 (操作数) 单参重载', () => {
+        const {files, scope} = run_to_check(`app: module {
+    c: class {
+        inc: operation '++' (x: c) => c { return x; }
+    }
+    main: void() {
+        var a: c = new c();
+        a++;
+    }
+}`)
+        expect(scope.global.error).toHaveLength(0)
+        const expr = (files[0].children[0] as any).children[1].commands.commands[1].data
+        expect(expr.oper).toBe('++@0')
     })
 
-    it('只有泛型候选时也能解析', () => {
-        const src = `public m:module{
-            public static f:<T>@T(x:@T){ return x; }
-            public static g:number(a:number){ return f(a); }
-        }`
-        expect(non_std(check_src(src))).toEqual([])
+    it('prefix++ 命中同一个 (操作数) 单参重载', () => {
+        const {files, scope} = run_to_check(`app: module {
+    c: class {
+        inc: operation '++' (x: c) => c { return x; }
+    }
+    main: void() {
+        var a: c = new c();
+        ++a;
+    }
+}`)
+        expect(scope.global.error).toHaveLength(0)
+        const expr = (files[0].children[0] as any).children[1].commands.commands[1].data
+        expect(expr.oper).toBe('++@0')
+    })
+})
+
+describe('check overload: 初始化与赋值重载', () => {
+    it('var 声明的 = 重载命中(第三形参为滚木 number)', () => {
+        const {files, scope} = run_to_check(`app: module {
+    c: class {
+        mk: operation '=' (x: c, y: c, air: number) => c { return x; }
+    }
+    main: void() {
+        var a: c = new c();
+        var v: c = a;
+    }
+}`)
+        expect(scope.global.error).toHaveLength(0)
+        const decl = (files[0].children[0] as any).children[1].commands.commands[1]
+        expect(decl.oper).toBe('=@0')
+    })
+})
+
+describe('check overload: 决议失败', () => {
+    it('两个相同签名 operation 无法具体性决议', () => {
+        const {scope} = run_to_check(`app: module {
+    c: class {
+        p: operation '+' (x: c, y: c) => c { return x; }
+        q: operation '+' (x: c, y: c) => c { return y; }
+    }
+    main: void() {
+        var a: c = new c();
+        var s: c = a + a;
+    }
+}`)
+        expect(scope.global.error.length).toBeGreaterThan(0)
+    })
+
+    it('参数不匹配且无内建时报错', () => {
+        const {scope} = run_to_check(`app: module {
+    c: class {
+        add: operation '+' (x: c, y: c) => c { return x; }
+    }
+    main: void() {
+        var a: c = new c();
+        var s: c = a + 1;
+    }
+}`)
+        expect(scope.global.error.length).toBeGreaterThan(0)
+    })
+})
+
+describe('desugar 对齐: operation 命名', () => {
+    it('类 operation 成员脱糖后名为 运算符@N', () => {
+        const desugared = run_to_desugar(OP_CLASS) as any
+        const class_block = desugared[0].children[0].children[0]
+        expect(class_block.children[0].name).toBe('+@0')
+    })
+
+    it('运算符使用点脱糖为 a.+@N(实参) 成员调用', () => {
+        const desugared = run_to_desugar(OP_CLASS) as any
+        const value = desugared[0].children[0].children[1].value.body.commands[1].value
+        //ArgumentsPostfix(a.+@0)(a, a):接收者经 D_Arguments 补进参数区首位
+        expect(value.constructor.name).toBe('ArgumentsPostfix')
+        expect(value.expr.name).toBe('+@0')
+        expect(value.expr.expr.name).toBe('a')
+        expect(value.args).toHaveLength(2)
+        expect(value.args[0].name).toBe('a')
+    })
+
+    it('value 块 operation 脱糖后为 Module(number) 下的 运算符@N', () => {
+        const desugared = run_to_desugar(`value number {
+    operation '+' (x: number, y: number) => number { return x; }
+}`) as any
+        const value_module = desugared[0].children[0]
+        expect(value_module.name).toBe('number')
+        expect(value_module.children[0].name).toBe('+@0')
     })
 })

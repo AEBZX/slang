@@ -2,7 +2,7 @@
 <idea-plugin>
     <!-- Unique identifier of the plugin. It should be FQN. It cannot be changed between the plugin versions. -->
     <id>cn.ae.slang</id>
-    <idea-version since-build="252" until-build="262.*"/>
+    <idea-version since-build="252" until-build="263.*"/>
     <!-- Public plugin name should be written in Title Case.
      Guidelines: https://plugins.jetbrains.com/docs/marketplace/best-practices-for-listing.html#plugin-name -->
     <name>Slang</name>
@@ -11,9 +11,8 @@
     <!-- Description of the plugin displayed on the Plugin Page and IDE Plugin Manager.
          Guidelines: https://plugins.jetbrains.com/docs/marketplace/best-practices-for-listing.html#plugin-description -->
     <description><![CDATA[
-        Example of a plugin that is ready to work in a distributed environment.<br>
-        <em>Plugin is supposed to be installed into both frontend and backend IDE,
-        the set of features to be available is determined by their registration in either backend or frontend-specific XML descriptor files</em>
+        Slang 语言支持：语法高亮、关键字补全、注释与文件模板。<br>
+        不包含类型检查或错误诊断。
     ]]></description>
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.webstorm</depends>
@@ -26,6 +25,17 @@
                   language="Slang"
                   extensions="sl"/>
         <internalFileTemplate name="SlangSourceFile"/>
+        <lang.parserDefinition language="Slang"
+                               implementationClass="cn.ae.slang.SlangParserDefinition"/>
+        <lang.syntaxHighlighterFactory language="Slang"
+                                      implementationClass="cn.ae.slang.SlangSyntaxHighlighterFactory"/>
+        <lang.commenter language="Slang" implementationClass="cn.ae.slang.SlangCommenter"/>
+        <completion.contributor language="Slang"
+                                implementationClass="cn.ae.slang.SlangCompletionContributor"/>
+        <colorSettingsPage implementation="cn.ae.slang.SlangColorSettingsPage"/>
+        <typedHandler implementation="cn.ae.slang.SlangTypedHandler"/>
+        <annotator language="Slang" implementationClass="cn.ae.slang.SlangAnnotator"/>
+        <enterHandlerDelegate implementation="cn.ae.slang.SlangEnterHandler"/>
     </extensions>
     <actions>
         <action id="NewSlangFile" class="cn.ae.slang.CreateFileAction" text="Slang Source File">

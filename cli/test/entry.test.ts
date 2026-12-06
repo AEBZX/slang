@@ -1,8 +1,8 @@
 //cli 命令注册测试:验证每个子命令、选项、位置参数都已正确配置
 //commander 15 不支持空格命令名,多词命令拆为父命令+子命令(如 publish module)
-import { describe, expect, it } from 'vitest'
-import type { Command } from 'commander'
-import { build_command } from '../entry.ts'
+import {describe, expect, it} from 'vitest'
+import type {Command} from 'commander'
+import {build_command} from '../entry.ts'
 
 const c = build_command()
 

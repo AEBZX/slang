@@ -1,17 +1,20 @@
 import {
-    ast_data,
-    slang_ast_generate,
+    ArrayType,
     BooleanType,
-    ClassType, FixType, KeyMap,
+    ClassType,
+    GenericType,
+    KeyMap,
     LambdaType,
     NumberType,
-    StringType,
+    PointType,
+    ReferenceType,
+    slang_ast_generate,
     Type,
-    VoidType, GenericType, ArrayType, MapType, PointType
+    VoidType
 } from '../../utils'
 import {parseGeneric, to_ast_data, to_string, tree_ast} from "./tool";
+
 const G_NumberType:slang_ast_generate=(data,tree)=>new NumberType()
-const G_StringType:slang_ast_generate=(data,tree)=>new StringType()
 const G_BooleanType:slang_ast_generate=(data,tree)=>new BooleanType()
 const G_VoidType:slang_ast_generate=(data,tree)=>new VoidType()
 const G_LambdaType:slang_ast_generate=(data,tree)=>{
@@ -34,12 +37,13 @@ const G_ClassType:slang_ast_generate=(data,tree)=>{
     for(const v of rest.children.values())
         if(typeof v=='object')
             local.push(to_string(v,0))
-    let generic:Type[]=[]
-    if(data.children.has(2))
-        for(const v of to_ast_data(data,2).children.values())
+    const generic:Type[]=[]
+    const gen=to_ast_data(data,2)
+    if(gen!=null)
+        for(const v of gen.children.values())
             if(typeof v=='object')
-                generic.push(tree(v))
-    return new ClassType(local,generic)
+                generic.push(tree_ast<Type>(v,0,tree))
+    return new ClassType(local,[],generic)
 }
 const G_FixType:slang_ast_generate=(data,tree)=>{
     let basic=tree_ast<Type>(data,0,tree)
@@ -50,18 +54,17 @@ const G_FixType:slang_ast_generate=(data,tree)=>{
                 case 'ArrayPostfix':
                     basic=new ArrayType(basic)
                     break
-                case 'MapPostfix':
-                    basic=new MapType(basic)
-                    break
                 case 'PointPostfix':
                     basic=new PointType(basic)
+                    break
+                case 'ReferencePostfix':
+                    basic=new ReferenceType(basic)
                     break
             }
     return basic
 }
 export default new Map([
     ['NumberType',G_NumberType],
-    ['StringType',G_StringType],
     ['BooleanType',G_BooleanType],
     ['VoidType',G_VoidType],
     ['LambdaType',G_LambdaType],

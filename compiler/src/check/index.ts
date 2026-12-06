@@ -1,8 +1,9 @@
+import censor from './censor'
+import symbol from './symbol'
+import build from './build'
+import type from './type'
 import Check from '../utils/lib/check'
 import {Scope} from './tool'
-import {Round0} from './censor'
-import {Round1, Round2} from './symbol'
-import {Round3} from './type'
-export default new Check().use([0,Round0]).use([1,Round1]).use([2,Round2]).use([3,Round3]).use(()=>{
-    return new Scope(null,new Scope(null,null))
-})
+
+export default new Check().use((param:any)=>new Scope(null,new Scope(null,null)))
+.use([0,censor]).use([1,build]).use([2,symbol]).use([3,type])

@@ -1,4 +1,5 @@
 import {PeepholeTree} from '../lib/tool'
+
 export const Null=0
 export class IRTree extends PeepholeTree{}
 export class IRArgs{
@@ -20,8 +21,19 @@ export class MOV extends IRTree{
         super()
     }
 }
-export class LOAD extends IRTree{
-    constructor(public reg:IRArgs,public data:IRArgs) {
+export class REF extends IRTree{
+    constructor(public left:IRArgs,public right:IRArgs) {
+        super()
+    }
+}
+//将这个id注册为每个线程一份,自身没有在从父线程找
+export class THREAD_ONLY extends IRTree{
+    constructor(public ir:IRArgs) {
+        super()
+    }
+}
+export class ALLOC extends IRTree{
+    constructor(public target:IRArgs,public size:IRArgs) {
         super()
     }
 }
@@ -40,14 +52,8 @@ export class BIT_NOT extends IRTree{
         super()
     }
 }
-export class CMP extends IRTree{
-    //oper=0:==,oper=1:>,oper=2:>=,oper=3:!=,oper=4:<,oper=5:<=
-    constructor(public left:IRArgs,public right:IRArgs,public oper:IRArgs) {
-        super()
-    }
-}
 export class ControlStream extends IRTree{
-    //frame=0:块帧,frame=1:函数帧,frame=2:循环帧
+    //frame=0:块帧,frame=1:函数帧
     constructor(public target:IRArgs,public frame:IRArgs) {
         super()
     }
@@ -74,7 +80,7 @@ export class PUSH extends IRTree{
     }
 }
 export class POP extends IRTree{
-    constructor() {
+    constructor(public target:IRArgs) {
         super()
     }
 }
@@ -88,26 +94,6 @@ export class OFFSET_GET extends IRTree{
         super()
     }
 }
-export class OFFSET_ADDR extends OFFSET_GET{
-    constructor(target:IRArgs,data:IRArgs,offset:IRArgs) {
-        super(target,data,offset)
-    }
-}
-export class OFFSET_STR_GET extends OFFSET_GET{
-    constructor(target:IRArgs,data:IRArgs,offset:IRArgs) {
-        super(target,data,offset)
-    }
-}
-export class OFFSET_STR_SET extends OFFSET_SET{
-    constructor(target:IRArgs,data:IRArgs,offset:IRArgs) {
-        super(target,data,offset)
-    }
-}
-export class OFFSET_STR_ADDR extends OFFSET_ADDR{
-    constructor(target:IRArgs,data:IRArgs,offset:IRArgs) {
-        super(target,data,offset)
-    }
-}
 export class IN extends IRTree{
     constructor(public oper:IRArgs,public target:IRArgs) {
         super()
@@ -118,23 +104,24 @@ export class OUT extends IRTree{
         super()
     }
 }
-export class GC extends IRTree{
-    constructor() {
+export class DELETE extends IRTree{
+    //释放指针里的内存
+    constructor(public data:IRArgs,public offset:IRArgs) {
         super()
     }
 }
-export class DELETE extends IRTree{
+export class INT_REGISTER extends IRTree{
+    constructor(public block:IRArgs) {
+        super()
+    }
+}
+export class INT extends IRTree{
     constructor(public data:IRArgs) {
         super()
     }
 }
-export class PARAM_SET extends IRTree{
-    constructor(public param:IRArgs,public value:IRArgs) {
-        super()
-    }
-}
-export class PARAM_LOAD extends IRTree{
-    constructor(public data:IRArgs,public param:IRArgs) {
+export class INT_GET extends IRTree{
+    constructor(public left:IRArgs) {
         super()
     }
 }

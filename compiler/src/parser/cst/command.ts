@@ -1,5 +1,6 @@
 ﻿import {TokenType} from '../../utils'
 import {$} from '../../utils/lib/parser'
+
 const AAssign=$.s('AAssign',$.r('Expression'),$.d('='),$.r('Expression'),$.d(';'))
 const AddAssign=$.s('AddAssign',$.r('Expression'),$.d('+='),$.r('Expression'),$.d(';'))
 const SubAssign=$.s('SubAssign',$.r('Expression'),$.d('-='),$.r('Expression'),$.d(';'))
@@ -41,6 +42,9 @@ const VM=$.s('VM',$.d('vm')
     ,$.d('('),TokenType.String
     ,$.l('VMParam',$.s('VMParamData',$.d(','),$.r('Expression')))
     ,$.d(')'),$.d(';'))
+const Label=$.s('Label',$.r('Identifier'),$.d(':'))
+const Goto=$.s('Goto',$.d('goto'),$.r('Identifier'),$.d(';'))
+const Delete=$.s('Delete',$.d('delete'),$.r('Expression'),';')
 const BasicCommand=$.o('BasicCommand',
     $.r('VarDecl'),
     $.r('ExprCommand'),
@@ -50,7 +54,10 @@ const BasicCommand=$.o('BasicCommand',
     $.r('Continue'),
     $.r('Throw'),
     $.r('VM'),
-    $.r('Assign')
+    $.r('Assign'),
+    $.r('Label'),
+    $.r('Goto'),
+    $.r('Delete')
 )
 const Condition=$.s('Condition',$.t('(',$.r('Expression'),')'))
 const IfStatement=$.s('IfStatement',
@@ -124,9 +131,12 @@ export default [
     ExprCommand,
     Return,
     Break,
+    Delete,
     Continue,
     Throw,
     VM,
+    Label,
+    Goto,
     BasicCommand,
     ForeachStatement,
     IfStatement,

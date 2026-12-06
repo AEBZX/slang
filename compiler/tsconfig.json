@@ -2,8 +2,14 @@
   "compilerOptions": {
     "target": "es2017",
     "module": "esnext",
-    "lib": ["ES2016","DOM","ES2019"],
-    "types": ["node"],
+    "lib": [
+      "ES2016",
+      "DOM",
+      "ES2019"
+    ],
+    "types": [
+      "node"
+    ],
     "moduleResolution": "bundler",
     "noEmit": true,
     "allowImportingTsExtensions": false,
@@ -11,5 +17,10 @@
     "forceConsistentCasingInFileNames": true,
     "strict": false,
     "skipLibCheck": true
-  }
+  },
+  "exclude": [
+    "test",
+    "node_modules",
+    "dist"
+  ]
 }

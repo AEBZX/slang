@@ -1,6 +1,6 @@
 {
-  "name": "@aebzx/slang-tool",
-  "version": "1.0.1",
+  "name": "@aebzx/slang-cli-tool",
+  "version": "1.0.0",
   "description": "",
   "main": "index.js",
   "publishConfig": {
@@ -11,7 +11,7 @@
     "pub": "npm publish"
   },
   "bin": {
-    "slang": "dist/cli.js"
+    "slang": "./dist/cli.js"
   },
   "keywords": [],
   "author": "",

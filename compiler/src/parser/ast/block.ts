@@ -1,17 +1,25 @@
 import {
     ast_data,
-    slang_ast_generate, ASTTree,
-    Block, Cast,
-    Class, ClassType,
-    Enum, File,
+    Block,
+    Cast,
+    Class,
+    Enum,
+    Expression,
+    File,
     Function,
-    Interface, KeyMap, LambdaExpression,
-    Link, Modifier,
-    Module, Operation,
-    Type, Value,
+    Interface,
+    KeyMap,
+    Link,
+    Modifier,
+    Module,
+    Operation,
+    slang_ast_generate,
+    Type,
+    Value,
     Variable
 } from '../../utils'
 import {parseGeneric, parseImplement, to_ast_data, to_string, tree_ast} from "./tool";
+
 const G_Link:slang_ast_generate=(data,tree)=>{
     let local:string[]=[]
     let name=data.children.get(0) as ast_data
@@ -35,8 +43,8 @@ const G_Value:slang_ast_generate=(data,tree)=>{
             .map(i=>tree(i as ast_data)) as Block[])
 }
 const G_Class:slang_ast_generate=(data,tree)=>{
-    let generic=parseGeneric(data,tree)
-    let implement=generic.is?parseImplement(data,tree,1):parseImplement(data,tree,0)
+    const generic=parseGeneric(data,tree)
+    const implement=generic.is?parseImplement(data,tree,1):parseImplement(data,tree,0)
     let children=[]
     for(const v of to_ast_data(data,generic.is&&implement.is?2:generic.is||implement.is?1:0).children.values())
         if(typeof v=='object')children.push(tree(v))
@@ -57,7 +65,7 @@ const G_Enum:slang_ast_generate=(data,tree)=>{
     return new Enum(null,null,children)
 }
 const G_Function:slang_ast_generate=(data,tree)=>{
-    let params=new Map<string,Type>()
+    let params=new KeyMap<string,Type>()
     const generic=parseGeneric(data,tree)
     const off=generic.is?1:0
     const ParamIdentifier=to_ast_data(data,1+off)
@@ -71,7 +79,7 @@ const G_Function:slang_ast_generate=(data,tree)=>{
 }
 const G_Variable:slang_ast_generate=(data,tree)=>{
     const init=to_ast_data(data,1)
-    return new Variable(null,null,tree_ast(data,0,tree),typeof init=='object'?tree_ast(init,0,tree):null)
+    return new Variable(null,null,tree_ast(data,0,tree),typeof init =='object' ?tree(init) as Expression : null)
 }
 const G_Block:slang_ast_generate=(data,tree)=>{
     let modifier=data.children.get(0) as ast_data
@@ -85,7 +93,6 @@ const G_Block:slang_ast_generate=(data,tree)=>{
         _Modifier.includes('private')?true:(_Modifier.includes('public')||_Modifier.includes('unprivate'))?false:null
     )
     ret.name=to_string(data,1)
-    if((ret instanceof Class||ret instanceof Interface)&&ret.name=='ObjectInterface')ret.implement=null
     return ret
 }
 const G_File:slang_ast_generate=(data,tree)=>{
@@ -102,12 +109,18 @@ const G_File:slang_ast_generate=(data,tree)=>{
 const G_Operation:slang_ast_generate=(data,tree)=>{
     let sym=to_ast_data(data,0)
     let oper=typeof sym=='string'?sym:(sym.type=='BIDX'?'[]':'()')
-    return new Operation(oper,
+    //modifiers 必须非空:censor 强制 value 子项 static,desugar 的 D_Function 会读 modifiers.unstatic
+    const op=new Operation(oper,
         tree_ast(data,1,tree))
+    op.modifiers=new Modifier(false,false,false)
+    return op
 }
-const G_Cast:slang_ast_generate=(data,tree)=>
-    new Cast(tree_ast(data,0,tree),
+const G_Cast:slang_ast_generate=(data,tree)=>{
+    const cast=new Cast(tree_ast(data,0,tree),
         tree_ast(data,1,tree))
+    cast.modifiers=new Modifier(false,false,false)
+    return cast
+}
 export default new Map([
     ['link',G_Link],
     ['Link',G_Link],

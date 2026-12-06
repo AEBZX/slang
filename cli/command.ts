@@ -1,28 +1,30 @@
 import {ProjectConfig} from './model.ts'
 import {
-    verify,
+    compress,
+    decompress,
     global_config,
     net,
     project_config,
-    decompress,
-    compress,
-    write_project_config,
-    write_global_config
+    verify,
+    write_global_config,
+    write_project_config
 } from './utils'
 import {input, select} from '@inquirer/prompts'
-import {existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, write, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import {createHash} from 'node:crypto'
 import {spawnSync} from 'node:child_process'
-async function init(){
+
+async function init(yes:boolean=false){
     //默认为当前目录名
-    const name=await input({message:'项目名',default:process.cwd().split('/').pop()||'$'})
-    const version=await input({message:'版本号',default:'1.0.0'})
-    const author=await input({message:'作者',default:global_config().username})
-    const license=await input({message:'协议',default:'MIT'})
-    const lib=await input({message:'库目录',default:'lib'})
-    const optimize=await select({message:'优化级别',choices:[
+    const project_name=path.basename(process.cwd())
+    const name=yes?project_name:await input({message:'项目名',default:project_name||'project'})
+    const version=yes?'1.0.0':await input({message:'版本号',default:'1.0.0'})
+    const author=yes?global_config().username:await input({message:'作者',default:global_config().username})
+    const license=yes?'MIT':await input({message:'协议',default:'MIT'})
+    const lib=yes?'lib':await input({message:'库目录',default:'lib'})
+    const optimize=yes?0:await select({message:'优化级别',choices:[
             {
                 name:'不优化',
                 value:0
@@ -36,17 +38,19 @@ async function init(){
                 value:2
             }
         ],default:0})
-    const output=await input({message:'输出文件(.sbin)',default:name})+'.sbin'
-    const venv=await input({message:'虚拟环境目录',default:'venv'})
+    const output=(yes?name:await input({message:'输出文件(.sbin)',default:name}))+'.sbin'
+    const venv=yes?'venv':await input({message:'虚拟环境目录',default:'venv'})
     let compiler_menu=(await net.list.compiler()).filter(i=>i.child.length!=0)
+    if(compiler_menu.length==0)throw new Error('服务端没有可用的编译器版本')
     let compiler_large_version=compiler_menu.map((item)=>item.version)
-    const compiler=await select({message:'选择Slang版本',choices:compiler_large_version})
+    const compiler=yes?compiler_menu[compiler_menu.length-1].version:await select({message:'选择Slang版本',choices:compiler_large_version})
     //服务端 CompilerChild 无 date 字段,按列表顺序(服务端 push 顺序,新版本在后)
     let compiler_small_version=compiler_menu.find((item)=>item.version==compiler).child
         .map((item)=>item.version)
-    const small=await select({message:'选择Slang小版本',choices:compiler_small_version})
+    const small=yes?compiler_small_version[compiler_small_version.length-1]:await select({message:'选择Slang小版本',choices:compiler_small_version})
     let vm_menu=await net.list.vm()
-    const vm=await select({message:'选择虚拟机版本',choices:vm_menu.map((item)=>{
+    if(vm_menu.length==0)throw new Error('服务端没有可用的虚拟机版本')
+    const vm=yes?vm_menu[vm_menu.length-1].version:await select({message:'选择虚拟机版本',choices:vm_menu.map((item)=>{
         return {name:`${item.version}(基于${item.isa}指令集)`,value:item.version}
     })})
     let _compiler=await net.download.compiler(compiler,small)
@@ -58,7 +62,7 @@ async function init(){
     if(createHash('sha256').update(_vm).digest('hex')!=
         vm_menu.find(i=>i.version==vm).hex)
         throw new Error('文件校验失败')
-    mkdirSync(path.join(process.cwd(),venv))
+    mkdirSync(path.join(process.cwd(),venv),{recursive:true})
     writeFileSync(path.join(process.cwd(),venv,'compiler.js'),_compiler,'utf-8')
     //+ 优先级高于 ==,必须加括号;Windows 下补 .exe 后缀
     writeFileSync(path.join(process.cwd(),venv,'vm'+(os.type()=='Windows_NT'?'.exe':'')),_vm)
@@ -239,7 +243,8 @@ function run(cwd:string=process.cwd()){
     //output 可能不带 .sbin 后缀(手写 slang.json 时),兼容处理
     let sbin=config.output.endsWith('.sbin')?config.output:config.output+'.sbin'
     //VM 是 init 时下载到 venv/vm(.exe) 的二进制,版本号字段不是路径
-    spawnSync(path.join(cwd,venv,'vm'+(os.type()=='Windows_NT'?'.exe':'')),['run',path.join(cwd,sbin)],{
+    //vm 只接受一个参数:sbin 路径(没有 run 子命令)
+    spawnSync(path.join(cwd,venv,'vm'+(os.type()=='Windows_NT'?'.exe':'')),[path.join(cwd,sbin)],{
         stdio: 'inherit',
         shell: true
     })

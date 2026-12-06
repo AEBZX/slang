@@ -32,3 +32,8 @@ std/lib
 /script/
 /cli/dist/
 /cli/node_modules/
+/vm/cmake/
+/vm/cmake-dist/
+/kc_ys/
+/std/venv/
+/std/slang.json

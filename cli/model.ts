@@ -1,13 +1,11 @@
 export type GlobalConfig={
     server:string,
     username:string,
-    password:string,
     token:string
 }
 export const DefaultGlobalConfig={
     server:'',
     username:'',
-    password:'',
     token:''
 } as GlobalConfig
 export type ProjectConfig={

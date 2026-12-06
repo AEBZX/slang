@@ -1,13 +1,13 @@
-﻿import {ast_data, ast_generate, ast_rule, ast_rule_param, ASTTree, token, TokenType} from '../data'
+import {ast_data, ast_generate, ast_rule, ast_rule_param, ASTTree, token, TokenType} from '../data'
 import PeepholeTool, {PeepholeTree} from './tool'
-import ast from "../../parser/ast";
 
 class ParserStream{
     public pos:number
     public code:token[]
-    public record:number[]=[]
+    public expected:{value:string,line:string,pos:number}=null
     constructor(code:token[]) {
         this.pos = 0
+        //注释不参与语法
         this.code = code.filter(t => t.type !== TokenType.Comment)
     }
     public next():token{
@@ -19,15 +19,14 @@ class ParserStream{
     public peek():token{
         return this.code[this.pos+1]||null
     }
-    public backup(){
-        this.record.push(this.pos)
-    }
-    public restore(){
-        this.pos=this.record.pop()||0
-    }
-    public lost(){
-        this.record.pop()
-    }
+}
+function now_line(stream:ParserStream):string{
+    const now=stream.now()
+    return now?now.line:'EOF'
+}
+function prev_line(stream:ParserStream):string{
+    const prev=stream.code[stream.pos-1]
+    return prev?prev.line:now_line(stream)
 }
 function seg_rule(name:string,...data:ast_rule_param[]):ast_rule{
     return {
@@ -81,142 +80,169 @@ function loop_rule(name:string,data:ast_rule_param):ast_rule{
         data:[data]
     }
 }
+
+type rule_handler=(data:ast_rule,ref:Map<string,ast_rule>,stream:ParserStream)=>ast_data|string|null
+
 function parse_seg(data:ast_rule,ref:Map<string,ast_rule>,stream:ParserStream):ast_data{
-    let ret:ast_data={type:data.name,children:new Map(),line:[]}
-    let line:Set<string>=new Set()
-    stream.backup()
-    for(const [i,rule] of data.data.entries()){
-        const data=parse(stream,rule,ref)
-        if(data==null){
-            stream.restore()
-            throw new Error(`无法解析${typeof rule=='string'?rule: (<ast_rule>rule).name}在${stream.now().line}`)
+    const ret:ast_data={type:data.name,children:new Map(),line:[]}
+    const line:Set<string>=new Set()
+    const saved=stream.pos
+    let child_num=0
+    for(const rule of data.data){
+        const value=parse(stream,rule,ref)
+        if(value==null){
+            stream.pos=saved
+            return null
         }
-        if(typeof rule!='string'&& (<ast_rule>rule).type=='delete')
+        const is_delete=typeof rule=='object'&&rule!=null&&rule.type=='delete'
+        if(is_delete){
+            if(typeof value=='string')line.add(prev_line(stream))
+            else for(const l of value.line)line.add(l)
             continue
-        if(typeof data=='object')
-            for(const _line of data.line)
-                line.add(_line)
-        else line.add(stream.now().line)
-        ret.children.set(i,data)
+        }
+        if(typeof rule=='object'&&rule!=null&&rule.type=='choose'&&typeof value=='object'&&value.children.size==0&&value.type==null)continue
+        ret.children.set(child_num,value)
+        if(typeof value=='string')line.add(prev_line(stream))
+        else for(const l of value.line)line.add(l)
+        child_num++
     }
     ret.line=[...line]
     return ret
 }
 function parse_delete(data:ast_rule,ref:Map<string,ast_rule>,stream:ParserStream):ast_data|string{
-    return parse(stream,{...data,type:'seg'},ref) as ast_data
+    //delete 是一串必须按顺序匹配的字面量
+    return parse(stream,{...data,type:'seg'},ref)
 }
-function parse_child(data:ast_rule,child_num:number,ref:Map<string,ast_rule>,stream:ParserStream):ast_data{
+function parse_child(data:ast_rule,ref:Map<string,ast_rule>,stream:ParserStream):ast_data{
     let ret:ast_data={type:data.name,children:new Map(),line:[]}
-    //同上,传副本
     const parser=parse(stream,{...data,type:'seg'},ref)
-    for(const res of (parser as ast_data).children.values())
+    if(parser==null||typeof parser=='string')return null
+    for(const res of parser.children.values())
         if(res!=null&&typeof res=='object'){
             ret=res
             break
         }
     return ret
 }
-function parse_or(data:ast_rule,child_num:number,ref:Map<string,ast_rule>,stream:ParserStream):ast_data|string{
-    let ret:ast_data|string=null
-    let res:ast_data|string
+function parse_or(data:ast_rule,ref:Map<string,ast_rule>,stream:ParserStream):ast_data|string{
     for(const rule of data.data){
-        res=parse(stream,rule,ref) as ast_data
-        if(res!=null){
-            ret=res
-            break
-        }
+        const saved=stream.pos
+        const value=parse(stream,rule,ref)
+        if(value!=null)return value
+        stream.pos=saved
     }
-    return ret
-}
-function parse_choose(data:ast_rule,child_num:number,ref:Map<string,ast_rule>,stream:ParserStream):ast_data|string {
-    const parser=parse(stream,{...data,type:'seg'},ref)
-    if(parser!=null)return parser
     return null
 }
-function parse_call(data:ast_rule,child_num:number,ref:Map<string,ast_rule>,stream:ParserStream):ast_data{
-    return parse(stream,ref.get(data.name),ref) as ast_data
-}
-function parse_while(data:ast_rule,child_num:number,ref:Map<string,ast_rule>,stream:ParserStream):ast_data{
-    let ret:ast_data={type:data.name,children:new Map(),line:[]}
-    let line:Set<string>=new Set()
-    const parse_data=data.data[0]
-    const parse_split=data.data[1]
-    //try
-    const try_parse=parse(stream,parse_data,ref)
-    if(try_parse==null)return ret
-    ret.children.set(0,try_parse)
-    let index=1
-    let while_data,while_split:ast_data|string
-    while(true){
-        while_split=parse(stream,parse_split,ref)
-        if(while_split==null){
-            ret.line.push(...line)
-            return ret
+function parse_choose(data:ast_rule,ref:Map<string,ast_rule>,stream:ParserStream):ast_data{
+    let ret:ast_data|string=null
+    const saved=stream.pos
+    for(const rule of data.data){
+        const value=parse(stream,rule,ref)
+        if(value==null){
+            stream.pos=saved
+            return {type:data.name,children:new Map(),line:[]}
         }
-        if(typeof while_split=='object')
-            for(const _line of while_split.line)
-                line.add(_line)
-        else line.add(stream.now().line)
-        while_data=parse(stream,parse_data,ref)
-        if(while_data==null)return null
-        ret.children.set(index,while_data)
-        if(typeof while_data=='object')
-            for(const _line of while_data.line)
-                line.add(_line)
-        else line.add(stream.now().line)
-        index++
+        if(typeof rule=='object'&&rule!=null&&rule.type=='delete')continue
+        ret=value
     }
+    return ret as ast_data
 }
-function parse_loop(data:ast_rule,child_num:number,ref:Map<string,ast_rule>,stream:ParserStream):ast_data {
-    let ret:ast_data={type:data.name,children:new Map(),line:[]}
-    let line:Set<string>=new Set()
+function parse_call(data:ast_rule,ref:Map<string,ast_rule>,stream:ParserStream):ast_data|string{
+    const rule=ref.get(data.name)
+    if(rule==null)throw new Error('规则未定义:'+data.name)
+    return parse(stream,rule,ref)
+}
+function parse_while(data:ast_rule,ref:Map<string,ast_rule>,stream:ParserStream):ast_data{
+    const ret:ast_data={type:data.name,children:new Map(),line:[]}
+    const line:Set<string>=new Set()
+    const item=data.data[0]
+    const split=data.data[1]
     let param_num=0
-    const parse_data=data.data[0]
-    let loop_data:ast_data|string
-    while(true){
-        loop_data=parse(stream,parse_data,ref)
-        if(loop_data==null){
-            ret.line=[...line]
-            return ret
-        }
-        if(typeof loop_data=='object')
-            for(const _line of loop_data.line)
-                line.add(_line)
-        else line.add(stream.now().line)
+    //第一项可选:零次匹配视为循环 0 次
+    let saved=stream.pos
+    let child=parse(stream,item,ref)
+    if(child==null){
+        stream.pos=saved
+        ret.line=[...line]
+        return ret
     }
+    ret.children.set(param_num,child)
+    if(typeof child=='string')line.add(prev_line(stream))
+    else for(const l of child.line)line.add(l)
+    param_num++
+    while(true){
+        saved=stream.pos
+        const sep=parse(stream,split,ref)
+        if(sep==null){
+            stream.pos=saved
+            break
+        }
+        child=parse(stream,item,ref)
+        if(child==null){
+            stream.pos=saved
+            break
+        }
+        ret.children.set(param_num,child)
+        if(typeof child=='string')line.add(prev_line(stream))
+        else for(const l of child.line)line.add(l)
+        param_num++
+    }
+    ret.line=[...line]
+    return ret
 }
-const parse_table=new Map<string,any>([
-    ['seg',parse_seg],
-    ['delete',parse_delete],
-    ['child',parse_child],
-    ['or',parse_or],
-    ['choose',parse_choose],
-    ['call',parse_call],
-    ['while',parse_while],
-    ['loop',parse_loop]
-])
+function parse_loop(data:ast_rule,ref:Map<string,ast_rule>,stream:ParserStream):ast_data{
+    const ret:ast_data={type:data.name,children:new Map(),line:[]}
+    const line:Set<string>=new Set()
+    let param_num=0
+    while(true){
+        const saved=stream.pos
+        const child=parse(stream,data.data[0],ref)
+        if(child==null){
+            stream.pos=saved
+            break
+        }
+        ret.children.set(param_num,child)
+        if(typeof child=='string')line.add(prev_line(stream))
+        else for(const l of child.line)line.add(l)
+        param_num++
+    }
+    ret.line=[...line]
+    return ret
+}
+const parse_table:Record<string,rule_handler>={
+    seg:parse_seg,
+    delete:parse_delete,
+    child:parse_child,
+    or:parse_or,
+    choose:parse_choose,
+    call:parse_call,
+    while:parse_while,
+    loop:parse_loop
+}
 function parse(stream:ParserStream,data:ast_rule_param,ref:Map<string,ast_rule>):ast_data|string{
-    let child_num=0
     switch (typeof data){
         case 'string':{
             const now=stream.now()
             if(now&&now.value==data){
-                const ret=now.value
                 stream.next()
-                return ret
+                return now.value
             }
-            throw new Error(`无法找到${data}在${stream.now().line}`)
+            if(stream.expected==null||stream.pos>=stream.expected.pos)stream.expected={value:String(data),line:now_line(stream),pos:stream.pos}
+            return null
         }
-        case 'object':
-            return parse_table.get(data.type)(data,child_num,ref,stream)
+        case 'object':{
+            const handler=parse_table[data.type]
+            if(handler==null)throw new Error('未知规则类型:'+data.type)
+            return handler(data,ref,stream)
+        }
         default:{
             const now=stream.now()
             if(now&&now.type==data){
-                const ret=now.value
                 stream.next()
-                return ret
+                return now.value
             }
-            throw new Error(`无法找到${TokenType[data as TokenType]}在${stream.now().line}`)
+            if(stream.expected==null||stream.pos>=stream.expected.pos)stream.expected={value:TokenType[data],line:now_line(stream),pos:stream.pos}
+            return null
         }
     }
 }
@@ -229,10 +255,10 @@ export default class Parser extends PeepholeTool{
     }
     use(rule:Map<string,ast_generate>|ast_generate|ast_rule[]|ast_rule){
         if(rule instanceof Map)
-            for(let [k,v] of rule)
+            for(const [k,v] of rule)
                 this.ref.set(k,v)
         else if(Array.isArray(rule))
-                this.parse.push(...rule)
+            this.parse.push(...rule)
         else if('data' in rule){
             rule.name='entry'
             this.parse.push(rule)
@@ -240,26 +266,30 @@ export default class Parser extends PeepholeTool{
         return this
     }
     private call(name:string){
-        let fn=this.ref.has(name)?this.ref.get(name):this._default
+        const fn=this.ref.has(name)?this.ref.get(name):this._default
         if(fn==null)
             throw new Error('AST 生成器缺失:'+name)
         return fn
     }
     private generate=(data:ast_data):PeepholeTree=>{
-        let node=this.call(data.type)(data,this.generate)
+        const node=this.call(data.type)(data,this.generate)
         if(node instanceof ASTTree&&(node.line==null||node.line.length==0))
             node.line=data.line
         return node
     }
     _run(code:token[]){
-        let entry='entry'
-        let rule=this.parse.find(r=>r.name==entry)||this.parse.find(r=>r.name=='File')||this.parse[0]
+        const rule=this.parse.find(r=>r.name=='entry')||this.parse.find(r=>r.name=='File')||this.parse[0]
         if(!rule)
             throw new Error('入口规则不存在')
-        let stream=new ParserStream(code)
-        let cst=parse(stream,rule,
-            new Map(this.parse.map(r=>[r.name,r])))
-        if(typeof cst=='string')throw new Error('解析出的头为字符串而非AST对象,请检查您的编译器插件')
+        const stream=new ParserStream(code)
+        const cst=parse(stream,rule,new Map(this.parse.map(r=>[r.name,r])))
+        if(cst==null||typeof cst=='string'){
+            const want=stream.expected
+            throw new Error(want==null?'无法解析语法,在'+now_line(stream):`无法找到${want.value}在${want.line}`)
+        }
+        //parser 不做错误恢复:规则结束后还有 token 就是语法错误
+        if(stream.now()!=null)
+            throw new Error('未解析的 token: '+stream.now().value+'在'+now_line(stream))
         return this.generate(cst)
     }
     run(code:token[][]):PeepholeTree[]{

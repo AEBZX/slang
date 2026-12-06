@@ -1,10 +1,11 @@
 #ifndef SLANG_MAIN_H
 #define SLANG_MAIN_H
+#define SLANG_PAGE_SIZE 16
 #include <condition_variable>
 #include <string>
 #include <iostream>
-#include<fstream>
-#include<filesystem>
+#include <fstream>
+#include <filesystem>
 #include <functional>
 #include <unordered_set>
 #include <unordered_map>
@@ -18,35 +19,24 @@
 #include <deque>
 #include <condition_variable>
 #include <stack>
-#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
+#include <bitset>
 #include <windows.h>
 #include <winsock2.h>
 #include <ws2tcpip.h>
-#else
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <arpa/inet.h>
-#include <netdb.h>
-#include <unistd.h>
-#endif
-#ifdef _WIN32
+
+#include "main.h"
 using SocketHandle = SOCKET;
 inline constexpr SocketHandle kInvalidSocket = INVALID_SOCKET;
-#else
-using SocketHandle = int;
-inline constexpr SocketHandle kInvalidSocket = -1;
-#endif
 #if defined(_MSC_VER)
 #include <intrin.h>
 #define SLANG_SCHED_PAUSE() _mm_pause()
 #elif defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__))
 #include <immintrin.h>
 #define SLANG_SCHED_PAUSE() _mm_pause()
-#else
-#define SLANG_SCHED_PAUSE() ((void)0)
 #endif
-namespace util{
+namespace util
+{
     class Net
     {
         SocketHandle fd = kInvalidSocket;
@@ -54,14 +44,24 @@ namespace util{
     public:
         explicit Net(const std::string&);
         ~Net();
-        std::string send(const std::string&);
+        void send(const std::string&);
         std::string recv(const int&);
         void close();
         Net(const Net&) = delete;
         Net& operator=(const Net&) = delete;
-        [[nodiscard]] bool connected() const noexcept { return fd != kInvalidSocket;}
+        [[nodiscard]] bool connected() const noexcept { return fd != kInvalidSocket; }
         Net(Net&& o) noexcept : fd(o.fd) { o.fd = kInvalidSocket; }
-        Net& operator=(Net&& o) noexcept { if (this != &o) { close(); fd = o.fd; o.fd = kInvalidSocket; } return *this; }
+
+        Net& operator=(Net&& o) noexcept
+        {
+            if (this != &o)
+            {
+                close();
+                fd = o.fd;
+                o.fd = kInvalidSocket;
+            }
+            return *this;
+        }
     };
     class NetPool
     {
@@ -69,14 +69,16 @@ namespace util{
         NetPool();
         ~NetPool();
         int connect(const std::string&);
-        std::string send(const int&,const std::string&);
-        std::string recv(const int&,const int&);
+        void send(int, const std::string&);
+        std::string recv(int, int);
         void close(const int&);
+
     private:
-        //各连接互不干扰,但表本身增删要护住
-        std::mutex mtx;
-        std::unordered_map<int,Net> nets;
+        std::unordered_map<int, std::mutex> mutex;
+        std::mutex global_mutex;
+        std::unordered_map<int, Net> nets;
     };
+    //保留,渲染HTML到窗口
     class GUI
     {
         int handle = 0;
@@ -84,14 +86,15 @@ namespace util{
         explicit GUI(const std::string&);
         ~GUI();
         void load(const std::string&);
+        void close();
         GUI(const GUI&) = delete;
         GUI& operator=(const GUI&) = delete;
     };
     void print(const std::string&);
     std::string input();
     void init(const std::vector<std::string>&);
-    bool writeText(const std::string&,const std::string&);
-    bool writeBinary(const std::string&,const std::string&);
+    bool writeText(const std::string&, const std::string&);
+    bool writeBinary(const std::string&, const std::string&);
     std::string readText(const std::string&);
     std::string readBinary(const std::string&);
     bool create(const std::string&);
@@ -105,70 +108,46 @@ namespace util{
     std::vector<std::string> list(const std::string&);
     std::string cwd();
     std::string homedir();
+    void sleep(uint32_t);
     inline std::vector<std::string> args;
 }
+
 namespace data
 {
-    struct any
-    {
-        std::string str;
-        double num;
-        bool is_num;
-        any(const std::string& s)
-        {
-            str=s;
-            num=0;
-            is_num=false;
-        }
-        any(const double n)
-        {
-            str="";
-            num=n;
-            is_num=true;
-        }
-    };
-    template<typename K1,typename K2,typename K3>
-    struct three_key
-    {
-        K1 key1;
-        K2 key2;
-        K3 key3;
-        three_key(K1 k1, K2 k2, K3 k3)
-        : key1(std::move(k1)), key2(std::move(k2)), key3(std::move(k3)) {}
-    };
-    template<typename K,typename  V>
-    struct KV
-    {
-        K key;
-        V value;
-        KV(K k, V v) : key(std::move(k)), value(std::move(v)) {}
-    };
     using Task = std::coroutine_handle<>;
+
     class SpinLock
     {
         std::atomic_flag f = ATOMIC_FLAG_INIT;
+
     public:
         void lock() noexcept;
         void unlock() noexcept;
     };
+
     struct SpinGuard
     {
         SpinLock& l;
+
         explicit SpinGuard(SpinLock& x) : l(x)
         {
             l.lock();
         }
+
         ~SpinGuard()
         {
             l.unlock();
         }
+
         SpinGuard(const SpinGuard&) = delete;
         SpinGuard& operator=(const SpinGuard&) = delete;
     };
+
     class WorkQueue
     {
         alignas(64) SpinLock lk;
         std::deque<Task> d;
+
     public:
         void push_back(Task);
         bool pop_back(Task&);
@@ -176,18 +155,39 @@ namespace data
         size_t size();
         bool empty();
     };
+
     inline thread_local int g_current_worker = -1;
-    inline unsigned sched_rand() {
+
+    inline unsigned sched_rand()
+    {
         thread_local unsigned x = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(&x)) ^ 0x9E3779B9u;
-        x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        return x;
     }
+
     class Scheduler;
+
     struct YieldAwaiter
     {
         Scheduler* s;
-        bool await_ready() const noexcept { return false; }
-        void await_resume() const noexcept {}
+        bool await_ready() noexcept { return false; }
+
+        void await_resume() noexcept
+        {
+        }
+
         void await_suspend(std::coroutine_handle<> h) const noexcept;
+    };
+    struct WaitUntilAwaiter
+    {
+        Scheduler* s;
+        std::function<bool()> pred;
+
+        bool await_ready() { return pred(); }
+        void await_suspend(std::coroutine_handle<> h);
+        void await_resume() noexcept {}
     };
     struct Coro
     {
@@ -195,30 +195,42 @@ namespace data
         {
             Coro get_return_object()
             {
-                return Coro{ std::coroutine_handle<promise_type>::from_promise(*this) };
+                return Coro{std::coroutine_handle<promise_type>::from_promise(*this)};
             }
+
             std::suspend_always initial_suspend() noexcept
             {
                 return {};
             }
+
             std::suspend_always final_suspend() noexcept
             {
                 return {};
             }
-            void return_void() noexcept {}
-            void unhandled_exception() noexcept {}
+
+            void return_void() noexcept
+            {
+            }
+
+            void unhandled_exception() noexcept
+            {
+            }
         };
+
         std::coroutine_handle<promise_type> h;
+
         [[nodiscard]] Task handle() const noexcept
         {
             return Task(h);
         }
     };
-    template<class F>
-    Coro once(F f){
+    template <class F>
+    Coro once(F f)
+    {
         f();
         co_return;
     }
+
     class Scheduler
     {
         std::vector<std::unique_ptr<WorkQueue>> qs;
@@ -235,12 +247,19 @@ namespace data
         bool take_any(size_t, Task&) const;
         void wake();
         void run(Task);
-        //当前 worker 跑一个任务:yield 出去的协程要等 resume 返回后才入队,
-        //否则别的 worker 会在它还没挂起完成时把它偷走,导致同一协程被两个线程恢复
         void run_one(size_t, Task);
         void worker_loop(size_t);
+
+        struct Waiter
+        {
+            Task h;
+            std::function<bool()> pred;
+        };
+        SpinLock wait_lk;
+        std::vector<Waiter> waiters;
+
     public:
-        explicit Scheduler(size_t=0);
+        explicit Scheduler(size_t = 0);
         ~Scheduler();
         Scheduler(const Scheduler&) = delete;
         Scheduler& operator=(const Scheduler&) = delete;
@@ -249,178 +268,301 @@ namespace data
         YieldAwaiter yield() noexcept;
         void yield_self(Task);
         void shutdown();
-        template<class Fn>
+
+        void add_waiter(Task t, std::function<bool()> p)
+        {
+            bool post_now = false;
+            {
+                SpinGuard g(wait_lk);
+                if (p()) post_now = true;
+                else waiters.push_back({ t, std::move(p) });
+            }
+            if (post_now) post(t);
+        }
+
+        template <class Pred>
+        WaitUntilAwaiter wait_until(Pred p)
+        {
+            return WaitUntilAwaiter{ this, std::function<bool()>(std::move(p)) };
+        }
+
+        void notify_all()
+        {
+            std::vector<Task> ready;
+            {
+                SpinGuard g(wait_lk);
+                for (auto it = waiters.begin(); it != waiters.end(); )
+                {
+                    if (it->pred())
+                    {
+                        ready.push_back(it->h);
+                        it = waiters.erase(it);
+                    }
+                    else ++it;
+                }
+            }
+            for (auto t : ready) post(t);
+        }
+
+        template <class Fn>
         void spawn(Fn fn)
         {
-            submit(once(std::move(fn)));
+            submit(fn);
         }
     };
-    inline Scheduler& scheduler() {
+
+    inline Scheduler& scheduler()
+    {
         static Scheduler inst;
         return inst;
-    }
-    //号从 1 开始,0 留给空槽;直接用 fetch_add 的返回值,两个线程才不会领到同一个号
-    inline std::atomic<int> max_id;
-    inline int id()
-    {
-        return max_id.fetch_add(1)+1;
-    }
-    //预置的 id 占掉的号段要让计数器跳过去,不然新分的第一个 id 就会撞上它们
-    inline void reserve(const int used)
-    {
-        if (used>max_id.load())max_id.store(used);
     }
     inline void YieldAwaiter::await_suspend(std::coroutine_handle<> h) const noexcept
     {
         s->yield_self(h);
     }
-    struct instruction
+    inline void WaitUntilAwaiter::await_suspend(std::coroutine_handle<> h)
     {
-        int id;int arg1;int arg2;int arg3;
-        instruction(const int i, const int a1, const int a2, const int a3)
+        s->add_waiter(h, std::move(pred));
+    }
+    struct runtime_data
+    {
+        int block;
+        int frame;
+        int pc;
+    };
+
+    struct OffsetTable
+    {
+        using Map=std::unordered_map<uint32_t,uint32_t>;
+        std::shared_ptr<Map> table;
+        OffsetTable()=default;
+        OffsetTable(const OffsetTable&)=default;
+        OffsetTable& operator=(const OffsetTable&)=default;
+        Map& ensure(){ if(!table)table=std::make_shared<Map>(); return *table; }
+        bool shared()const{ return table&&table.use_count()>1; }
+        void detach(){ if(table&&table.use_count()>1)table=std::make_shared<Map>(*table); }
+        bool empty()const{ return !table||table->empty(); }
+        size_t size()const{ return table?table->size():0; }
+        bool contains(uint32_t k)const{ return table&&table->contains(k); }
+        Map::iterator find(uint32_t k){ return ensure().find(k); }
+        Map::const_iterator find(uint32_t k)const{ static const Map empty_map; return (table?*table:empty_map).find(k); }
+        uint32_t& operator[](uint32_t k){ return ensure()[k]; }
+        uint32_t at(uint32_t k)const{ return table->at(k); }
+        void clear(){ if(table)table->clear(); }
+        Map::iterator begin(){ return ensure().begin(); }
+        Map::iterator end(){ return ensure().end(); }
+        Map::const_iterator begin()const{ static const Map empty_map; return (table?*table:empty_map).begin(); }
+        Map::const_iterator end()const{ static const Map empty_map; return (table?*table:empty_map).end(); }
+    };
+    struct reg
+    {
+        bool null;
+        int value=0;
+        OffsetTable offset;
+        reg()
         {
-            id = i;
-            arg1 = a1;
-            arg2 = a2;
-            arg3 = a3;
+            null=true;
+        }
+    };
+
+    class Bitmap
+    {
+    private:
+        std::vector<uint64_t> bits_;
+        size_t size_;
+        static constexpr size_t BITS_PER_WORD = 64;
+        size_t wordIndex(size_t idx) const noexcept { return idx / BITS_PER_WORD; }
+        size_t bitOffset(size_t idx) const noexcept { return idx % BITS_PER_WORD; }
+        void ensureCapacity(size_t new_size)
+        {
+            if (new_size > size_)
+            {
+                size_t required_words = (new_size + BITS_PER_WORD - 1) / BITS_PER_WORD;
+                bits_.resize(required_words, 0ULL);
+                size_ = new_size;
+            }
+        }
+
+    public:
+        explicit Bitmap(size_t initial_size = 0)
+            : bits_((initial_size + BITS_PER_WORD - 1) / BITS_PER_WORD, 0ULL),
+              size_(initial_size)
+        {
+        }
+
+        void set(size_t idx, bool value = true)
+        {
+            if (idx >= size_)
+            {
+                ensureCapacity(idx + 1);
+            }
+            uint64_t mask = 1ULL << bitOffset(idx);
+            if (value)
+            {
+                bits_[wordIndex(idx)] |= mask;
+            }
+            else
+            {
+                bits_[wordIndex(idx)] &= ~mask;
+            }
+        }
+
+        bool test(size_t idx) const
+        {
+            if (idx >= size_)
+            {
+                throw std::out_of_range(
+                    "Bitmap::test index " + std::to_string(idx) +
+                    " out of range [0, " + std::to_string(size_) + ")");
+            }
+            return (bits_[wordIndex(idx)] >> bitOffset(idx)) & 1ULL;
+        }
+
+        bool testOrFalse(size_t idx) const noexcept
+        {
+            return idx < size_ && ((bits_[wordIndex(idx)] >> bitOffset(idx)) & 1ULL);
+        }
+
+        void reset(size_t idx) { set(idx, false); }
+        size_t size() const noexcept { return size_; }
+
+        void clear() noexcept
+        {
+            std::fill(bits_.begin(), bits_.end(), 0ULL);
         }
     };
 }
-namespace runtime{class Runtime;}
+
+namespace runtime
+{
+    class Runtime;
+    struct instruction_task;
+}
+
 namespace instruction
 {
     using instruction=std::function<void(runtime::Runtime*,int,int,int)>;
+    using lock_func=std::function<void(runtime::Runtime*,int,int,int)>;
+    using free_func=std::function<void(runtime::Runtime*,int,int,int)>;
+    using cond_func=std::function<bool(runtime::Runtime*,int,int,int)>;
     void init();
-    //得是 inline:static 是内部链接,init 填的和 Manage 读的会变成两张表
     inline std::unordered_map<int,instruction> run_table;
+    inline std::unordered_map<int,lock_func> lock_table;
+    inline std::unordered_map<int,free_func> free_table;
+    inline std::unordered_map<int,cond_func> cond_table;
 }
+
 namespace runtime
 {
-    class ConstPool;
-    class Manage;
-    using pool_task=data::three_key<std::vector<int>,std::function<void(ConstPool*,std::vector<int>)>,bool>;
-    using instruction_task=data::three_key<std::vector<int>,instruction::instruction,bool>;
-    class ConstPool
+    class VMemoryPage
     {
-        std::atomic<bool> _stop{false};
-        std::mutex mtx;
-        std::vector<pool_task> task;
-        std::condition_variable cv;
-        std::mutex wait_mtx;
-        bool _continue;
-        std::atomic<int> inflight{0};
-        std::thread worker;
-        void run();
+        bool page_use;
+        std::bitset<SLANG_PAGE_SIZE> _use;
+        std::bitset<SLANG_PAGE_SIZE> _lock;
+        data::reg data[SLANG_PAGE_SIZE];
     public:
-        void stop();
-        ConstPool(std::unordered_map<int,std::string>,std::unordered_map<int,double>);
-        ~ConstPool();
-        ConstPool(const ConstPool&) = delete;
-        ConstPool& operator=(const ConstPool&) = delete;
-        int ref_count(const int&);
-        bool pending_gc(const int&);
-        bool has(const int&);
-        //池里现有条目数(数字 + 字符串),自动 gc 的阈值判断用
-        size_t size();
-        //有没有待回收的条目:池大但没有可回收项时不用排 gc
-        bool pending();
-        data::any value(const int&);
-        double number(const int&);
-        std::string str(const int&);
-        char str_char(const int&,const int&);
-        void str_set_char(const int&,const int&,const char&);
-        std::unordered_map<int,double> number_pool;
-        std::unordered_map<int,std::string> string_pool;
-        //反表用来取id
-        std::unordered_map<double,int> number_pool_rev;
-        std::unordered_map<std::string_view,int> string_pool_rev;
-        //引用计数
-        std::unordered_map<int,std::atomic<int>> linked;
-        //需要gc的
-        std::unordered_set<int> gc_list;
-        void link(const int&);
-        int id_number(const double&);
-        int id_string(const std::string&);
-        void unlink(const int&);
-        void gc();
+        VMemoryPage();
+        VMemoryPage(int);
+        ~VMemoryPage();
+        void free(uint8_t);
+        void free();
+        void malloc(uint8_t);
+        bool all_use();
+        bool use();
+        bool use(uint8_t);
+        bool lock(uint8_t);
+        bool is_lock(uint8_t);
+        void unlock(uint8_t);
+        data::reg& operator[](uint8_t);
     };
-    struct frame
+
+    class VMemory
     {
-        int type=0;
-        int pc=0;
-        std::vector<instruction_task>* instruction=nullptr;
+        data::Bitmap _use;
+        data::Bitmap _lock;
+        unsigned int page_size = SLANG_PAGE_SIZE;
+        std::vector<VMemoryPage> pages;
+        std::mutex malloc_mtx;
+        bool slot_use(uint32_t);
+        void ensure(uint32_t);
+    public:
+        VMemory();
+        ~VMemory();
+        VMemory(const VMemory&) = delete;
+        VMemory& operator=(const VMemory&) = delete;
+        uint32_t base=1;
+        data::reg& operator[](uint32_t);
+        uint32_t malloc(uint32_t);
+        void lock(uint32_t);
+        void unlock(uint32_t);
+        bool is_lock(uint32_t);
+        void free(uint32_t);
+        void free(uint32_t, uint32_t);
     };
-    struct Reg
+    class Manage;
+    struct INT
     {
-        int bind=0;
-        std::unordered_map<int,int> offset_bind;
-        std::unordered_map<std::string,int> name_bind;
+        std::stack<data::runtime_data> frame_stack;
+        int block;
+        data::runtime_data frame;
     };
     class Runtime
     {
     public:
-        int id=0;
-        Manage* father;
-        //同一运行时同一时刻只允许一条步任务在飞:后一条指令不会抢到前一条前面
-        bool step_pending=false;
-        frame now;
-        std::unordered_map<std::string,std::unordered_map<int,Reg>> out;
-        std::stack<frame> frames;
-        std::stack<data::KV<int,Reg>> _stack;
-        std::unordered_map<int,Reg> param;
-        Runtime();
+        uint32_t id;
+        Runtime* parent;
+        Runtime(uint32_t,uint32_t,uint32_t,Runtime*,Manage*);
+        Runtime()=default;
         ~Runtime();
-        Runtime(const Runtime&) = delete;
-        Runtime& operator=(const Runtime&) = delete;
-        //执行 now 里 pc 处的一条指令;块尾自动返回上一层,由 schedule 继续排下一步
-        void step();
+        std::unordered_map<uint32_t,uint32_t> thread_only;
+        uint32_t real_index(uint32_t);
+        Manage* father;
+        std::stack<data::reg> out;
+        data::runtime_data frame;
+        std::stack<data::reg> stack;
+        std::stack<data::runtime_data> frame_stack;
+        INT halt;
+        bool int_register=false;
+        data::reg throw_data;
+        bool _stop;
+        void stop();
+        void start();
+    };
+    struct instruction_task
+    {
+        int param1;
+        int param2;
+        int param3;
+        instruction::lock_func lock;
+        instruction::instruction ins;
+        instruction::free_func free;
+        instruction::cond_func cond;
     };
     class Manage
     {
-        bool _start=false;
-        std::atomic<int> id=0;
-        //操作数占用表:指令执行期间占住自己的操作数槽,
-        std::unordered_map<int,bool> lock;
-        std::unordered_map<int,Runtime> runtime;
-        std::mutex runtime_mtx;
-        std::condition_variable cv;
-        std::mutex wait_mtx;
-        bool _continue=false;
-        std::atomic<bool> _stop{false};
-        std::atomic<int> inflight{0};
-        //start() 的扫描游标:只往后看新追加的步任务,已完成项的删除交给 gc
-        size_t scan=0;
-        //已经排了清理任务就不再重复排(自动 gc 每轮都会检查阈值)
-        bool gc_pending=false;
     public:
-        std::mutex mtx;
-        std::vector<data::KV<int,instruction_task>> task;
-        util::NetPool net;
-        Reg null_reg;
-        std::mutex reg_mtx;
-        std::unordered_map<int,Reg> reg;
-        std::unordered_map<int,std::vector<instruction_task>> command;
-        ConstPool pool;
-        Manage(const std::unordered_map<int,std::string>&, const std::unordered_map<int,double>&,
-            std::unordered_map<int,std::vector<data::KV<int,data::three_key<int,int,int>>>>, const int&);
+        std::atomic<uint32_t> runtime_max = 0;
+        Manage(const std::unordered_map<uint32_t, std::vector<instruction_task>>&,uint32_t base=0);
         ~Manage();
         Manage(const Manage&) = delete;
         Manage& operator=(const Manage&) = delete;
-        std::vector<instruction_task>* get(const int&);
-        void write_slot(const int&,const Reg&);
-        void malloc(const int&,const int&,const Runtime*);
-        void schedule(const int&);
-        bool claim(const int&,const int&,const int&);
-        void release(const int&,const int&,const int&);
+        VMemory memory;
+        std::unordered_map<uint32_t, std::vector<instruction_task>> code;
+        std::unordered_map<uint32_t, Runtime> runtime;
+        std::atomic<int> live{0};
+        std::mutex done_mtx;
+        std::condition_variable done_cv;
         void start();
+        void finish();
+        void malloc(uint32_t, uint32_t,Runtime*);
+        std::vector<instruction_task>* get(uint32_t);
         void stop();
-        void gc();
-        void delete_reg(const int&);
+        util::NetPool net;
     };
 }
+
 namespace sbin
 {
-    using commands=std::unordered_map<int,std::vector<data::KV<int,data::three_key<int,int,int>>>>;
-    bool decode(const std::string&,std::unordered_map<int,std::string>&,std::unordered_map<int,double>&,commands&,int&);
+    std::unordered_map<uint32_t,std::vector<runtime::instruction_task>> decode(std::string src,uint32_t* id_max=nullptr);
 }
 #endif

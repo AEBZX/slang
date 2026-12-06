@@ -1,10 +1,11 @@
 import {ASTTree} from '../../data'
+import {Block} from './block'
+
 export class Type extends ASTTree{}
 export class BasicType extends Type{}
 export class LiteralType extends BasicType{}
 export class NumberType extends LiteralType{}
 export class BooleanType extends LiteralType{}
-export class StringType extends LiteralType{}
 export class VoidType extends BasicType{}
 export class GenericType extends BasicType{
     constructor(public generic:string){
@@ -18,12 +19,12 @@ export class LambdaType extends BasicType{
     }
 }
 export class ClassType extends BasicType{
-    constructor(public local:string[],public generic:Type[]=[],public _this:boolean=false){
+    constructor(public local:string[],public field:Block[]=[],public generic:Type[]=[]){
         super()
     }
 }
 export class BlockType extends BasicType{
-    constructor(public local:string[],public _this:boolean=false){
+    constructor(public local:string[],public field:Block[]=[]){
         super()
     }
 }
@@ -38,5 +39,11 @@ export class FixType extends Type{
     }
 }
 export class ArrayType extends FixType{}
-export class MapType extends FixType{}
 export class PointType extends FixType{}
+export class ReferenceType extends FixType{
+    //literal:是不是identifier,call,identifier就是无需特殊处理的左值,call就是需要特殊处理的左值(比如返回引用的函数)
+    constructor(t:Type,public literal:'identifier'|'call'='call') {
+        super(t)
+    }
+
+}

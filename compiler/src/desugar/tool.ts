@@ -1,72 +1,98 @@
-﻿import {
-    NotPrefix,
-    LogicAndExpression,
-    GreaterEqualExpression,
-    GreaterExpression,
-    EqualExpression,
-    AddressPrefix,
+import {
     ArgumentsPostfix,
-    LambdaExpression, ASTTree, BooleanType, ClassType, Command,
-    Expression, IdentifierExpr, InequalExpression, ListCommand, LiteralType, MemberPostfix, NullLiteral,
+    Assign,
+    ASTTree,
+    BooleanType,
+    Expression,
+    IdentifierExpr,
+    InequalExpression,
+    LiteralType,
+    MemberPostfix,
+    NullLiteral,
     NumberType,
-    PostfixExpression,
-    PrefixExpression,
-    StringType, Throw, Type,
-    LessExpression, LessEqualExpression, LogicOrExpression, BooleanLiteral
+    ReferencePrefix,
+    ReferenceType,
+    Type,
+    VarDecl
 } from '../utils'
 
 export type slang_desugar_visitor=(node:ASTTree,call:(node:ASTTree)=>ASTTree)=>ASTTree
-export const LiteralToConst=new Map<any,string>([
-    [NumberType,'number'],
-    [StringType,'string'],
-    [BooleanType,'boolean']
-])
-export function desugar_cast(cast:string,data:Expression){
-    let expr=null
-    for(const i of cast.split('.'))
-        expr=expr==null?new IdentifierExpr(i):new MemberPostfix(expr,i)
-    return new ArgumentsPostfix(expr,[],[data])
-}
-export function desugar_oper(oper:string,...param:Expression[]){
-    let expr=null
-    for(const i of oper.split('.'))
-        expr=expr==null?new IdentifierExpr(i):new MemberPostfix(expr,i)
-    return new ArgumentsPostfix(expr,[],param.map(address))
-}
-export function expr_desugar(node:Expression,...param:Expression[]){
-    if(node.oper!=null&&node.oper!='')
-        return desugar_oper(node.oper,...param)||node
-    if(node.cast!=null&&node.cast!='')
-        return desugar_cast(node.cast,node)||node
-    //普通节点:无 oper/cast 也要回落原节点,返回 undefined 会毁掉整棵树
-    return node
-}
-export function address(expr:Expression){
-    return new AddressPrefix(expr)
-}
-function is_bool_shape(expr:Expression){
-    return expr instanceof EqualExpression||expr instanceof InequalExpression
-        ||expr instanceof GreaterExpression||expr instanceof LessExpression
-        ||expr instanceof GreaterEqualExpression||expr instanceof LessEqualExpression
-        ||expr instanceof LogicAndExpression||expr instanceof LogicOrExpression
-        ||expr instanceof NotPrefix||expr instanceof BooleanLiteral
-}
-//这条语句里(递归,但不进 lambda 体)会不会抛:if/while/for 里的 throw 也算
-export function contains_throw(node:ASTTree,depth=0):boolean{
-    if(node==null||typeof node!='object'||depth>20)return false
-    if(node instanceof LambdaExpression)return false
-    if(node instanceof Throw)return true
-    if(Array.isArray(node))return node.some(i=>contains_throw(<any>i,depth+1))
-    if(node instanceof Map)return [...(<any>node).values()].some(i=>contains_throw(<any>i,depth+1))
-    //AST 节点的子节点在构造参数里,不在 children 上,所以按字段走
-    for(const k of Object.keys(node)){
-        if(k=='line'||k=='type'||k=='children')continue
-        if(contains_throw((<any>node)[k],depth+1))return true
+export function de_operation(ast:VarDecl|Assign|Expression,expr:Expression,oper:string,...param:Expression[]){
+    param=param.map(de_ref)
+    if(oper==null)return ast
+    const type=type_view(expr.type)
+    ast.oper=null
+    let ret:ArgumentsPostfix
+    if(type instanceof LiteralType)
+        //number等就是调用value里的静态函数
+        ret=new ArgumentsPostfix(new MemberPostfix(new IdentifierExpr(
+            type instanceof NumberType?'number':'boolean'
+        ),oper),[],[expr,...param])
+    else{
+        //class就是调用内部函数
+        ret=new ArgumentsPostfix(new MemberPostfix(expr,oper),[],param)
+        ret.receiver_first=true
     }
-    return false
+    //决议产物上的类型与 cast 标记转移到包装节点,供后续 de_cast 消费
+    ret.type=ast.type
+    ret.cast=ast.cast
+    ast.cast=null
+    return ret
 }
-export function no_bool_cond(expr:Expression){
-    if(expr.type instanceof BooleanType||is_bool_shape(expr))
-        return expr
-    return new InequalExpression(expr,new NullLiteral(''))
+export function de_cast(cast:string,data:Expression){
+    if(cast==null)return data
+    data.cast=null
+    const parts=cast.split('.')
+    const name=parts[parts.length-1]
+    if(parts.length==1)
+        return new ArgumentsPostfix(new MemberPostfix(data,name),[],[data])
+    let ret:Expression=null
+    for(const i of parts.slice(0,-1)){
+        ret=ret==null?new IdentifierExpr(i):new MemberPostfix(ret,i)
+    }
+    return new ArgumentsPostfix(new MemberPostfix(ret,name),[],[data])
+}
+export function de_cond(data:Expression){
+    if(data.type instanceof BooleanType)return data
+    return new InequalExpression(data,new NullLiteral(''))
+}
+export function char_to_number(data:string){
+    const bytes = new TextEncoder().encode(data)
+    let n = 0
+    for (const b of bytes) n = n * 256 + b
+    return n
+}
+export function type_view(type:Type){
+    if(type instanceof ReferenceType)return type_view(type.t)
+    return type
+}
+//引用本质就是取地址,除了identifier,index,member,其他都是指针实现
+//非'identifier'引用返回的都是地址,需要解引用,如果是引用值初始化,return就不需要操作
+export function de_ref(expr:Expression){
+    if(!(expr.type instanceof ReferenceType))return expr
+    if(expr.type.literal=='identifier')return expr
+    let ret=new ReferencePrefix(expr)
+    ret.type=expr.type
+    return ret
+}
+let loop_counter=0
+const loop_stack:number[]=[]
+export function reset_loops(){
+    loop_counter=0
+    loop_stack.length=0
+}
+export function push_loop():number{
+    const id=loop_counter++
+    loop_stack.push(id)
+    return id
+}
+export function pop_loop(){
+    loop_stack.pop()
+}
+export function current_loop():number|undefined{
+    if(loop_stack.length==0)return undefined
+    return loop_stack[loop_stack.length-1]
+}
+export function loop_name(base:string,id:number):string{
+    return id==0?base:base+'#'+id
 }

@@ -1,16 +1,16 @@
-import command from './command.ts'
+import command from './command'
 import {Command} from 'commander'
-import {fileURLToPath, pathToFileURL} from 'node:url'
+import {pathToFileURL} from 'node:url'
 
 export function build_command(){
     let c=new Command()
-    //版本标志避开 --version:commander 15 顶层 --version 会拦截所有子命令的同名 option
     c.version('1.0.0', '-V, --ver')
     c.name('slang')
     c.description('slang工具链')
     c.command('init')
         .description('初始化slang项目')
-        .action(command.init)
+        .option('--yes', '使用默认配置,不询问')
+        .action((options:{yes:boolean})=>command.init(options.yes))
     c.command('compiler')
         .description('编译slang项目')
         .action(()=>command.compiler())

@@ -1,4 +1,4 @@
-import {Request,Response} from 'express'
+import {Request, Response} from 'express'
 
 export type EmailData={
     host:string,
@@ -23,6 +23,7 @@ export type UserConfig={
 export type Data={
     description:string,
     author:string,
+    license?:string,
     lists:Map<string,{
         local:string
         license:string
@@ -33,9 +34,12 @@ export type Data={
 export type DataConfig=Map<string,Data>
 export type Config={
     host:string
-    port:string
-    user:string
+    port:string|number
+    username:string
     password:string
-    email:EmailData
+    email:string
+    token:string
+    smtp:string
+    smtp_port?:string|number
 }
-export type route=(res:Response,req:Request)=>void
+export type route=(req:Request,res:Response)=>void

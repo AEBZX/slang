@@ -1,0 +1,64 @@
+#include "instruction.h"
+INSTRUCTION_TWO_PARAM(not,{
+    set_scalar(rt,reg_data(_slot_i(p1)),!p2);
+})
+INSTRUCTION_TWO_PARAM(bit_not,{
+    set_scalar(rt,reg_data(_slot_i(p1)),~p2);
+})
+INSTRUCTION_THREE_PARAM(add,{
+    set_scalar(rt,reg_data(_slot_i(p1)),p2+p3);
+})
+INSTRUCTION_THREE_PARAM(sub,{
+    set_scalar(rt,reg_data(_slot_i(p1)),p2-p3);
+})
+INSTRUCTION_THREE_PARAM(mul,{
+    set_scalar(rt,reg_data(_slot_i(p1)),p2*p3);
+})
+INSTRUCTION_THREE_PARAM(div,{
+    set_scalar(rt,reg_data(_slot_i(p1)),p2/p3);
+})
+INSTRUCTION_THREE_PARAM(mod,{
+    set_scalar(rt,reg_data(_slot_i(p1)),p2%p3);
+})
+INSTRUCTION_THREE_PARAM(and,{
+    set_scalar(rt,reg_data(_slot_i(p1)),p2&p3);
+})
+INSTRUCTION_THREE_PARAM(or,{
+    set_scalar(rt,reg_data(_slot_i(p1)),p2|p3);
+})
+INSTRUCTION_THREE_PARAM(xor,{
+    set_scalar(rt,reg_data(_slot_i(p1)),p2^p3);
+})
+INSTRUCTION_THREE_PARAM(shl,{
+    set_scalar(rt,reg_data(_slot_i(p1)),p2<<p3);
+})
+INSTRUCTION_THREE_PARAM(shr,{
+    set_scalar(rt,reg_data(_slot_i(p1)),p2>>p3);
+})
+INSTRUCTION_THREE_PARAM(eq,{
+    set_scalar(rt,reg_data(_slot_i(p1)),deep_cmp(rt,reg_data(p2_at),reg_data(p3_at)));
+})
+INSTRUCTION_THREE_PARAM(grt,{
+    set_scalar(rt,reg_data(_slot_i(p1)),p2>p3);
+})
+INSTRUCTION_THREE_PARAM(smr,{
+    set_scalar(rt,reg_data(_slot_i(p1)),p2<p3);
+})
+void init_calculate()
+{
+    register_two_param(not,COMMAND_ID_OFFSET(21))
+    register_two_param(bit_not,COMMAND_ID_OFFSET(22))
+    register_three_param(add,COMMAND_ID_OFFSET(23))
+    register_three_param(sub,COMMAND_ID_OFFSET(24))
+    register_three_param(mul,COMMAND_ID_OFFSET(25))
+    register_three_param(div,COMMAND_ID_OFFSET(26))
+    register_three_param(mod,COMMAND_ID_OFFSET(27))
+    register_three_param(shl,COMMAND_ID_OFFSET(28))
+    register_three_param(shr,COMMAND_ID_OFFSET(29))
+    register_three_param(and,COMMAND_ID_OFFSET(30))
+    register_three_param(or,COMMAND_ID_OFFSET(31))
+    register_three_param(xor,COMMAND_ID_OFFSET(32))
+    register_three_param(eq,COMMAND_ID_OFFSET(33))
+    register_three_param(grt,COMMAND_ID_OFFSET(34))
+    register_three_param(smr,COMMAND_ID_OFFSET(35))
+}

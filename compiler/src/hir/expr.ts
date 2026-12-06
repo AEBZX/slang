@@ -1,187 +1,192 @@
-﻿import {slang_hir_visitor} from './tool'
+﻿import {member_visit, register_label, slang_hir_visitor} from './tool'
 import {
-    TypePrefix,
     AddressPrefix,
     ArgumentsPostfix,
-    ArrayExpression, ASTTree, BinaryExpression,
+    ArrayExpression,
+    BinaryExpression,
     BitNotPrefix,
-    BlockType,
-    BooleanLiteral,
+    BooleanType,
     ClassType,
     DecrementPostfix,
     DecrementPrefix,
     HAddressExpr,
     HArgumentsExpr,
+    HArrayExpr,
     HBinaryExpr,
     HBitNotExpr,
-    HBooleanLiteral,
+    HExpr,
     HIdentifierExpr,
     HIndexExpr,
     HLambdaExpr,
-    HMapExpr,
-    HMemberExpr,
     HNotExpr,
-    HNullLiteral,
     HNumberLiteral,
     HPostDecrementExpr,
     HPostIncrementExpr,
     HPreDecrementExpr,
     HPreIncrementExpr,
     HReferenceExpr,
-    HStringLiteral, HTernaryExpr,
+    HTernaryExpr,
     IdentifierExpr,
     IncrementPostfix,
     IncrementPrefix,
-    HExpr, IndexPostfix,
+    IndexPostfix,
     LambdaExpression,
-    MapExpression,
     MemberPostfix,
     NotPrefix,
-    NullLiteral,
     NumberLiteral,
+    NumberType,
     ReferencePrefix,
-    StringLiteral, TernaryExpression, HArrayExpr
+    ReferenceType,
+    TernaryExpression,
+    Variable,
+    VoidType
 } from '../utils'
-const H_NumberLiteral:slang_hir_visitor=(node:NumberLiteral, scope, call)=>{
-    //进制字面量:0x/0b/0o 按各自的进制转,其余十进制
-    const v=node.value
-    const num=v.startsWith('0x')||v.startsWith('0X')?parseInt(v.slice(2),16):
-        v.startsWith('0b')||v.startsWith('0B')?parseInt(v.slice(2),2):
-            v.startsWith('0o')||v.startsWith('0O')?parseInt(v.slice(2),8):
-                parseFloat(v)
-    return new HNumberLiteral(num)
+
+const H_Number:slang_hir_visitor=(node:NumberLiteral,scope,call)=>{
+    return new HNumberLiteral(parseInt(node.value))
 }
-const H_StringLiteral:slang_hir_visitor=(node:StringLiteral,scope,call)=>
-    //词法器已经去掉引号,这里不能再 slice 一遍
-    new HStringLiteral(node.value)
-const H_BooleanLiteral:slang_hir_visitor=(node:BooleanLiteral,scope,call)=>
-    new HBooleanLiteral(node.value=='true')
-const H_NullLiteral:slang_hir_visitor=(node:NullLiteral,scope,call)=>
-    new HNullLiteral()
-const H_IdentifierExpr:slang_hir_visitor=(node:IdentifierExpr,scope,call)=>{
-    let id=scope.get(node.name)
-    if(scope.link_target.get(node.name))
-        id=scope.get(scope.link_target.get(node.name))
-    return new HIdentifierExpr(id)
+const H_Array:slang_hir_visitor=(node:ArrayExpression,scope,call)=>{
+    return new HArrayExpr(node.elements.map(i=>call(i)))
 }
-const H_ArrayExpr:slang_hir_visitor=(node:ArrayExpression,scope,call)=>
-    new HArrayExpr(node.elements.map(call))
-const H_MapExpr:slang_hir_visitor=(node:MapExpression,scope,call)=>{
-    let ret=new Map()
-    for(const [key, value] of node.elements)
-        ret.set(key, call(value))
-    return new HMapExpr(ret)
-}
-const H_LambdaExpr:slang_hir_visitor=(node:LambdaExpression,scope,call)=>{
-    //参数注册进扁平注册表;同名遮蔽用快照恢复,内层 lambda 不能污染外层
-    const old=new Map<string,number|undefined>()
-    for(const [k,v] of node.params)old.set(k,scope.symbol.get(k))
-    let params:number[]=[]
-    for(const param of node.params.keys()){
-        const id=scope.id()
-        scope.set(param,id)
-        //HLambdaExpr.params 是槽号数组,IR 直接拿它当操作数
-        params.push(id)
+const H_Identifier:slang_hir_visitor=(node:IdentifierExpr,scope,call)=>{
+    let ret=new HIdentifierExpr(scope.symbol_get(node.name),scope.symbol_func_get(node.name)!=null,node.catch_,0)
+    if(ret.catch_){
+        ret.alloc_offset=scope.alloc_get(node.name)
+        scope.catch_list.add(scope.alloc_get(node.name))
     }
-    const body=call(node.body)
-    for(const [k,v] of old)v==null?scope.symbol.delete(k):scope.symbol.set(k,v)
-    return new HLambdaExpr(params,body)
+    return ret
 }
-//字符串取下标要单独的偏移指令,靠 check 标注出来的类型判断
-const is_string_type=(node:any)=>{
-    const t=node?.type
-    return t!=null&&t.constructor?.name=='StringType'
+const H_Lambda:slang_hir_visitor=(node:LambdaExpression,scope,call)=>{
+    scope=scope.enter(true)
+    const id=scope.global_id()
+    scope.alloc_offset=id
+    //把label都注册进来
+    register_label(scope,node.body)
+    const params=Array.from(node.params.keys()).map(i=>scope.id())
+    let index=0
+    for(const i of node.params.keys())
+        scope.symbol_set(i,params[index++])
+    const body=call(node.body,scope)
+    const max_offset=scope.id()
+    const list=[...scope.catch_list]
+    scope=scope.leave()
+    return new HLambdaExpr(params,body,id,max_offset,list)
 }
-const H_IndexExpr:slang_hir_visitor=(node:IndexPostfix,scope,call)=>
-    new HIndexExpr(call(node.expr), call(node.index), is_string_type(node.expr))
-const ast_path=(node:ASTTree):string=>{
-    if(node instanceof IdentifierExpr)return node.name
-    if(node instanceof MemberPostfix)return ast_path(node.expr)+'.'+node.name
-    return null
+const H_PostInc:slang_hir_visitor=(node:IncrementPostfix,scope,call)=>{
+    return new HPostIncrementExpr(call(node.expr,scope))
 }
-const H_MemberExpr:slang_hir_visitor=(node:MemberPostfix,scope,call)=>{
-    const is_link=(n:MemberPostfix)=>{
-        if(n.expr instanceof IdentifierExpr)return true
-        if(n.expr instanceof MemberPostfix)return is_link(n.expr)
-        return false
-    }
-    let name:string[]=[]
-    const set_name=(n:MemberPostfix)=>{
-        name.push(n.name)
-        if(n.expr instanceof MemberPostfix)set_name(n.expr)
-        if(n.expr instanceof IdentifierExpr)name.push(n.expr.name)
-    }
-    if(is_link(node)){
-        set_name(node)
-        name=name.reverse()
-        //找第一个命中 link 别名的前缀;别名之后的段接在目标模块的点路径后面继续查
-        let lnk_index=-1
-        for(let index=0;index<name.length;index++)
-            if(scope.link_target.get(name.slice(0,index+1).join('.'))){
-                lnk_index=index
-                break
-            }
-        if(lnk_index>=0){
-            let path=scope.link_target.get(name.slice(0,lnk_index+1).join('.'))
-            let ret:HExpr=new HIdentifierExpr(scope.get(path))
-            for(const i of name.slice(lnk_index+1)){
-                path=path+'.'+i
-                ret=new HMemberExpr(ret,scope.get(path))
-            }
-            return ret
+const H_PostDec:slang_hir_visitor=(node:DecrementPostfix,scope,call)=>{
+    return new HPostDecrementExpr(call(node.expr,scope))
+}
+const H_Index:slang_hir_visitor=(node:IndexPostfix,scope,call)=>{
+    return new HIndexExpr(call(node.expr,scope),call(node.index,scope))
+}
+const H_Member:slang_hir_visitor=(node:MemberPostfix,scope,call)=>{
+    let host=node.expr.type
+    while(host instanceof ReferenceType)host=host.t
+    if(host instanceof ClassType){
+        const member=host.field.find(i=>i.name==node.name)
+        if(member instanceof Variable){
+            const key=host.field.filter(i=>i instanceof Variable).indexOf(member)
+            return new HIndexExpr(call(node.expr,scope),new HNumberLiteral(key))
         }
     }
-    if(node.expr.type instanceof ClassType||node.expr.type instanceof BlockType)
-        return new HMemberExpr(call(node.expr),scope.get(node.expr.type.local.join('.')+'.'+node.name))
-    //没有 type 的 callee 要自己拼出全名再查,按裸名查只会新分配一个不相干的符号
-    const path=ast_path(node)
-    return new HMemberExpr(call(node.expr), scope.get(path!=null?path:node.name))
+    if(host instanceof ClassType&&node.name.includes('@')){
+        const id=scope.symbol_get(host.local.join('.')+'.'+node.name)
+        if(id!=null)return new HIdentifierExpr(id,false,false,0)
+    }
+    const chain=member_visit(node,call,scope)
+    const index=(expr:HExpr,id:number)=>{
+        return new HIndexExpr(expr,new HNumberLiteral(id))
+    }
+    const chain_index=(start:HIdentifierExpr,name:string,chain:string[])=>{
+        let ret:HExpr=start
+        for(const i of chain){
+            name=name+'.'+i
+            ret=index(ret,scope.symbol_get(name))
+        }
+        return ret
+    }
+    if(chain==null){
+        const t=node.expr.type instanceof ReferenceType?node.expr.type.t:node.expr.type
+        if(t instanceof ClassType){
+            const member=t.field.find(i=>i.name==node.name)
+            if(member instanceof Variable){
+                const key=t.field.filter(i=>i instanceof Variable).indexOf(member)
+                return index(call(node.expr),key)
+            }
+        }
+        let base:string[]=null
+        if(t instanceof ClassType)base=t.local
+        else if(t instanceof NumberType)base=['number']
+        else if(t instanceof BooleanType)base=['boolean']
+        const id=base==null?scope.symbol_get(node.name):scope.symbol_get(base.join('.')+'.'+node.name)
+        return index(call(node.expr),id)
+    }
+    //这种情况得研究一下,就是成员链,先把最前面的看一下是不是link
+    if(scope.link_get(chain[0])!=null)chain[0]=scope.link_get(chain[0])
+    //第一个如果是block就继续,否则处理成index链
+    if(scope.get_mark(scope.symbol_get(chain[0])))
+        return chain_index(new HIdentifierExpr(
+                scope.symbol_get(chain[0]),chain.offset,chain.catch_,chain.alloc_offset),chain[0],chain.chain.slice(1))
+    //不是block,那么收集尽量长的block,处理成index链
+    let end_index=0
+    let global_name:string=''
+    for(const i of chain.chain){
+        const name=global_name==''?i:global_name+'.'+i
+        if(!scope.get_mark(scope.symbol_get(name)))
+            global_name=name
+        else break
+        end_index++
+    }
+    return chain_index(new HIdentifierExpr(
+        scope.symbol_get(global_name),chain.offset,chain.catch_,chain.alloc_offset),global_name,chain.chain.slice(end_index))
 }
-//类型前缀只是标注类型:值本身在脱糖阶段已经套上了 cast 调用,这里直接穿过去
-const H_TypePrefix:slang_hir_visitor=(node:TypePrefix,scope,call)=>call(node.expr)
-const H_ArgumentsExpr:slang_hir_visitor=(node:ArgumentsPostfix,scope,call)=>
-    new HArgumentsExpr(call(node.expr),node.args.map(call))
-const H_PreIncrementExpr:slang_hir_visitor=(node:IncrementPrefix,scope,call)=>
-    new HPreIncrementExpr(call(node.expr))
-const H_PreDecrementExpr:slang_hir_visitor=(node:DecrementPrefix,scope,call)=>
-    new HPreDecrementExpr(call(node.expr))
-const H_PostIncrementExpr:slang_hir_visitor=(node:IncrementPostfix,scope,call)=>
-    new HPostIncrementExpr(call(node.expr))
-const H_PostDecrementExpr:slang_hir_visitor=(node:DecrementPostfix,scope,call)=>
-    new HPostDecrementExpr(call(node.expr))
-const H_NotExpr:slang_hir_visitor=(node:NotPrefix,scope,call)=>
-    new HNotExpr(call(node.expr))
-const H_BitNotExpr:slang_hir_visitor=(node:BitNotPrefix,scope,call)=>
-    new HBitNotExpr(call(node.expr))
-const H_AddressExpr:slang_hir_visitor=(node:AddressPrefix,scope,call)=>
-    new HAddressExpr(call(node.expr))
-const H_ReferenceExpr:slang_hir_visitor=(node:ReferencePrefix,scope,call)=>
-    new HReferenceExpr(call(node.expr))
-const H_BinaryExpr:slang_hir_visitor=(node:BinaryExpression,scope,call)=>
-    new HBinaryExpr(call(node.left),node.op,call(node.right))
-const H_TernaryExpr:slang_hir_visitor=(node:TernaryExpression,scope,call)=>
-    new HTernaryExpr(call(node.condition),call(node.trueExpr),call(node.falseExpr))
+const H_Arguments:slang_hir_visitor=(node:ArgumentsPostfix,scope,call)=>{
+    const void_ret=(node.type instanceof ReferenceType?node.type.t:node.type) instanceof VoidType
+    const args=node.args.map(arg=>call(arg,scope))
+    return new HArgumentsExpr(call(node.expr,scope),args,void_ret)
+}
+const H_PreInc:slang_hir_visitor=(node:IncrementPrefix,scope,call)=>{
+    return new HPreIncrementExpr(call(node.expr,scope))
+}
+const H_PreDec:slang_hir_visitor=(node:DecrementPrefix,scope,call)=>{
+    return new HPreDecrementExpr(call(node.expr,scope))
+}
+const H_Not:slang_hir_visitor=(node:NotPrefix,scope,call)=>{
+    return new HNotExpr(call(node.expr,scope))
+}
+const H_BitNot:slang_hir_visitor=(node:BitNotPrefix,scope,call)=>{
+    return new HBitNotExpr(call(node.expr,scope))
+}
+const H_Address:slang_hir_visitor=(node:AddressPrefix,scope,call)=>{
+    return new HAddressExpr(call(node.expr,scope))
+}
+const H_Reference:slang_hir_visitor=(node:ReferencePrefix,scope,call)=>{
+    return new HReferenceExpr(call(node.expr,scope))
+}
+const H_Binary:slang_hir_visitor=(node:BinaryExpression,scope,call)=>{
+    return new HBinaryExpr(call(node.left,scope),node.op,call(node.right,scope))
+}
+const H_Ternary:slang_hir_visitor=(node:TernaryExpression,scope,call)=>{
+    return new HTernaryExpr(call(node.condition,scope),call(node.trueExpr,scope),call(node.falseExpr,scope))
+}
 export default new Map<any,slang_hir_visitor>([
-    [NumberLiteral,H_NumberLiteral],
-    [StringLiteral,H_StringLiteral],
-    [BooleanLiteral,H_BooleanLiteral],
-    [NullLiteral,H_NullLiteral],
-    [IdentifierExpr,H_IdentifierExpr],
-    [ArrayExpression,H_ArrayExpr],
-    [MapExpression,H_MapExpr],
-    [LambdaExpression,H_LambdaExpr],
-    [IndexPostfix,H_IndexExpr],
-    [MemberPostfix,H_MemberExpr],
-    [TypePrefix,H_TypePrefix],
-    [ArgumentsPostfix,H_ArgumentsExpr],
-    [IncrementPrefix,H_PreIncrementExpr],
-    [DecrementPrefix,H_PreDecrementExpr],
-    [IncrementPostfix,H_PostIncrementExpr],
-    [DecrementPostfix,H_PostDecrementExpr],
-    [NotPrefix,H_NotExpr],
-    [BitNotPrefix,H_BitNotExpr],
-    [AddressPrefix,H_AddressExpr],
-    [ReferencePrefix,H_ReferenceExpr],
-    [BinaryExpression,H_BinaryExpr],
-    [TernaryExpression,H_TernaryExpr]
+    [IdentifierExpr,H_Identifier],
+    [NumberLiteral,H_Number],
+    [ArrayExpression,H_Array],
+    [LambdaExpression,H_Lambda],
+    [IncrementPostfix,H_PostInc],
+    [DecrementPostfix,H_PostDec],
+    [IndexPostfix,H_Index],
+    [MemberPostfix,H_Member],
+    [ArgumentsPostfix,H_Arguments],
+    [IncrementPrefix,H_PreInc],
+    [DecrementPrefix,H_PreDec],
+    [NotPrefix,H_Not],
+    [BitNotPrefix,H_BitNot],
+    [AddressPrefix,H_Address],
+    [ReferencePrefix,H_Reference],
+    [BinaryExpression,H_Binary],
+    [TernaryExpression,H_Ternary]
 ])

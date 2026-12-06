@@ -1,6 +1,6 @@
 import block from './block'
 import command from './command'
 import expr from './expr'
-export const Round0=new Map([
-    ...block,...command,...expr
-])
+import identifier from './identifier'
+
+export default new Map([...block,...command,...expr,...identifier])

@@ -1,4 +1,5 @@
 import PeepholeTool, {init_peephole, PeepholeScope, PeepholeTree} from './tool'
+
 export type ir_factory=(data:PeepholeTree,tool:PeepholeScope,call:(data:PeepholeTree)=>void)=>void
 export default class IR extends PeepholeTool {
     ref:Map<any,ir_factory>=new Map()

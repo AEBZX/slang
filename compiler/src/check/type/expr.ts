@@ -1,389 +1,489 @@
 import {
+    class_generic_type,
+    fast_cast,
+    fast_operation,
+    generic_field_get,
+    param_best,
+    param_cast,
+    param_check,
+    Scope,
+    slang_check_visitor,
+    to_right,
+    type_is,
+    type_view
+} from '../tool'
+import {
     AddressPrefix,
-    ArgumentsPostfix, ArrayExpression,
+    ArgumentsPostfix,
+    ArrayExpression,
     ArrayType,
-    BinaryExpression, BitNotPrefix, Block, BlockType, BooleanLiteral,
-    BooleanType, Class, ClassType, DecrementPostfix, DecrementPrefix, Enum, EnumType, IdentifierExpr,
-    IncrementPostfix, IncrementPrefix, IndexPostfix, Interface, LambdaExpression,
-    LambdaType, Literal, MapExpression, MapType, MemberPostfix, MinusPrefix, Module, NewPrefix, NotPrefix, NullLiteral,
+    BinaryExpression,
+    BitNotPrefix,
+    Block,
+    BlockType,
+    BooleanLiteral,
+    BooleanType,
+    Class,
+    ClassType,
+    convert,
+    DecrementPostfix,
+    DecrementPrefix,
+    Function,
+    IdentifierExpr,
+    IncrementPostfix,
+    IncrementPrefix,
+    IndexPostfix,
+    Interface,
+    LambdaExpression,
+    LambdaType,
+    MemberPostfix,
+    MinusPrefix,
+    Module,
+    NewPrefix,
+    NotPrefix,
+    NullLiteral,
     NumberLiteral,
-    NumberType, PointType, PostfixExpression, PrefixExpression, ReferencePrefix, StringLiteral, StringType,
-    TernaryExpression, Type, TypePrefix, VarDecl, Variable,
+    NumberType,
+    PointType,
+    ReferencePrefix,
+    ReferenceType,
+    StringLiteral,
+    TernaryExpression,
+    Type,
+    TypePrefix,
+    Variable,
     VoidType
 } from '../../utils'
-import {
-    bindGenerics,
-    cast, cast_best, cast_get, generic_is, localToName,
-    operation,
-    Operation_Binary, param_is, pick_best,
-    real_type,
-    slang_check_visitor,
-    to_point, type_,
-    type_merge,
-    type_same
-} from '../tool'
-const Label_TernaryExpression:slang_check_visitor=(ast:TernaryExpression,scope,call)=>{
-    call(ast.condition,3)
-    call(ast.trueExpr,3)
-    call(ast.falseExpr,3)
-    const merge=type_merge(real_type(ast.trueExpr.type,scope),real_type(ast.falseExpr.type,scope),scope)
-    if(merge instanceof VoidType){
-        //falseExpr能不能期望到trueExpr
-        if(!cast(ast.falseExpr,scope,ast.trueExpr.type)){
-            scope.thr(`三元运算符的true/false表达式不是同一类型,在行${(ast.line??[]).join('\n')}`)
-            return
-        }
-        ast.type=ast.trueExpr.type
+
+const Type_Number:slang_check_visitor=(ast:NumberLiteral,scope,call)=>{
+    const data=convert(ast.value)
+    if(typeof data=='string'){
+        ast.type=new NumberType()
         return
     }
-    ast.type=merge
+    ast.type=new ArrayType(new ArrayType(new NumberType()))
 }
-const Label_BinaryExpression:slang_check_visitor=(ast:BinaryExpression,scope,call)=>{
-    call(ast.left,3)
-    call(ast.right,3)
-    let oper:string=''
-    for(const [k,v] of Operation_Binary)
-        if(ast instanceof k)oper=v
-    if(operation(oper,ast,scope,new VoidType(),to_point(ast.left.type),to_point(ast.right.type)))return
-    //operation>正常>cast:没匹配到用户定义就走内建,两侧同型直接过
-    const number_oper=['+','-','*','/','%','&','|','^','>>','<<']
-    ast.type=number_oper.includes(oper)?new NumberType():new BooleanType()
-    if(type_same(real_type(ast.left.type,scope),real_type(ast.right.type,scope)))return
-    if(cast(ast.left,scope,ast.right.type))return
-    if(cast(ast.right,scope,ast.left.type))return
-    scope.thr(`二元运算符${oper}的类型错误在行${(ast.line??[]).join('\n')}`)
-}
-const Label_IncrementOrDecrementPostfixOrPrefix:slang_check_visitor=(ast:IncrementPostfix|DecrementPostfix|IncrementPrefix|DecrementPrefix,scope,call)=>{
-    call(ast.expr,3)
-    ast.type=new NumberType()
-    if(ast instanceof PostfixExpression){
-        if(ast instanceof IncrementPostfix&&operation('++',ast,scope,new NumberType(),to_point(ast.expr.type),new NumberType()))return
-        if(ast instanceof DecrementPostfix&&operation('--',ast,scope,new NumberType(),to_point(ast.expr.type),new NumberType()))return
-    }
-    if(ast instanceof PrefixExpression){
-        if(ast instanceof IncrementPrefix&&operation('++',ast,scope,new NumberType(),to_point(ast.expr.type)))return
-        if(ast instanceof DecrementPrefix&&operation('--',ast,scope,new NumberType(),to_point(ast.expr.type)))return
-    }
-    if(real_type(ast.expr.type,scope) instanceof NumberType)return
-    if(cast(ast.expr,scope,new NumberType()))return
-    scope.thr(`++/--只能用于number类型在行${(ast.line??[]).join('\n')}`)
-}
-const Label_MemberPostfix:slang_check_visitor=(ast:MemberPostfix,scope,call)=>{
-    call(ast.expr,3)
-    const type=real_type(ast.expr.type,scope)
-    //类实例:成员是实例成员(静态成员要写成 C.m)
-    if(type instanceof ClassType){
-        const block=scope.get(localToName(type.local)) as Class
-        if(block instanceof Class){
-            const member=block.children.find(i=>i.name==ast.name&&i.modifiers.unstatic&&!i.modifiers._private)
-            if(member instanceof Function){ast.type=member.type;return}
-            if(member instanceof Variable){ast.type=real_type(member.t,scope);return}
-            if(member!=null){ast.type=new BlockType([...type.local,ast.name]);return}
-            scope.thr(`${type.local.join('.')}没有成员${ast.name}在行${(ast.line??[]).join('`n')}`)
-            return
-        }
-    }
-    if(type instanceof BlockType){
-        const block=scope.get(localToName(type.local)) as Block
-        if(block==null){
-            scope.thr(`未定义的块${type.local.join('.')}在行${(ast.line??[]).join('\n')}`)
-            return
-        }
-        if(block instanceof Enum&&block.children.includes(ast.name)){
-            ast.type=new EnumType(type.local)
-            return
-        }
-        if(block instanceof Module||block instanceof Class||block instanceof Interface){
-            const member=block.children.find(i=>i.name==ast.name&&(type._this||!i.modifiers._private)
-                &&(block instanceof Module||!i.modifiers.unstatic))
-            if(member instanceof Function){ast.type=member.type;return}
-            if(member instanceof Variable){ast.type=real_type(member.t,scope);return}
-            if(member!=null){ast.type=new BlockType([...type.local,ast.name]);return}
-        }
-    }
-    if(type instanceof ClassType){
-        const block=scope.get(localToName(type.local)) as Class|Interface
-        const field=block.children.find(i=>i.name==ast.name&&i.modifiers.unstatic&&
-            (type._this||!i.modifiers._private))
-        if(field!=null){ast.type=field.type;return}
-    }
-    scope.thr(`${ast.name}不存在,在行${(ast.line??[]).join('\n')}`)
-}
-const Label_IndexPostfix:slang_check_visitor=(ast:IndexPostfix,scope,call)=>{
-    call(ast.expr,3)
-    call(ast.index,3)
-    const expr_type=real_type(ast.expr.type,scope)
-    const index_type=real_type(ast.index.type,scope)
-    if(operation('[]',ast,scope,new VoidType(),to_point(expr_type),to_point(index_type)))return
-    const expr_cast_map=cast(ast.expr,scope,new MapType(new VoidType()))
-    const expr_cast_string=cast(ast.expr,scope,new StringType())
-    const expr_cast_array=cast(ast.expr,scope,new ArrayType(new VoidType()))
-    const index_cast_string=cast(ast.index,scope,new StringType())
-    const index_cast_number=cast(ast.index,scope,new NumberType())
-    if(expr_type instanceof StringType){
-        if(index_type instanceof NumberType||index_cast_number){
-            ast.type=new StringType()
-            return
-        }
-        scope.thr(`string的索引只能是number在行${(ast.line??[]).join('\n')}`)
-        return
-    }
-    if(expr_type instanceof ArrayType){
-        if(index_type instanceof NumberType||index_cast_number){
-            ast.type=expr_type.t
-            return
-        }
-        scope.thr(`array的索引只能是number在行${(ast.line??[]).join('\n')}`)
-        return
-    }
-    if(expr_type instanceof MapType){
-        if(index_type instanceof StringType||index_cast_string){
-            ast.type=expr_type.t
-            return
-        }
-        scope.thr(`map的索引只能是string在行${(ast.line??[]).join('\n')}`)
-        return
-    }
-    if(index_type instanceof NumberType&&(expr_cast_array||expr_cast_string))return
-    if(index_type instanceof StringType&&expr_cast_map)return
-    //两个不知名奇葩类型,需要尝试组合
-    if(expr_cast_map&&index_cast_string)return
-    if(expr_cast_array&&index_cast_number)return
-    if(expr_cast_string&&index_cast_number)return
-    scope.thr(`不支持的索引类型组合在行${(ast.line??[]).join('\n')}`)
-}
-const Label_ArgumentsPostfix:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
-    call(ast.expr,3)
-    for(const i of ast.generic)
-        call(i,3)
-    for(const i of ast.args)
-        call(i,3)
-    if(operation('()',ast,scope,new VoidType(),to_point(ast.expr.type),...ast.args.map(i=>i.type)))return
-    //裸类名/点路径的 callee 类型是 BlockType:解析回块,函数取函数类型,类按构造处理
-    if(ast.expr.type instanceof BlockType){
-        const block=scope.get(localToName(ast.expr.type.local))
-        if(block instanceof Function)ast.expr.type=block.type
-        else if(block instanceof Class){
-            ast.expr.type=new ClassType(ast.expr.type.local,Array.from(block.generic.values()))
-            bindGenerics(scope,block.generic,ast.generic)
-            ast.generic=[]
-        }
-    }
-    //裸类名 callee 的类型是 BlockType:解析回块,是类就转成 ClassType 走构造
-    if(ast.expr.type instanceof BlockType){
-        const block=scope.get(localToName(ast.expr.type.local))
-        if(block instanceof Class)ast.expr.type=new ClassType(ast.expr.type.local,Array.from(block.generic.values()))
-    }
-    if(ast.expr.type instanceof ClassType){
-        const local=ast.expr.type.local
-        const block=scope.get(localToName(local)) as Class
-        const ctor=block==null||block.children==null?null:block.children.find(i=>i.name=='constructor')
-        //类里写了 constructor 成员就按普通函数调用处理,没写则构造的结果就是该类的实例。
-        //原来这里会把 callee 重写成合成的 MemberPostfix(...,'constructor') 再递归一次,
-        //但类里根本没有这个成员,于是递归里报错时读 ast.line 直接崩掉。
-        if(ctor instanceof Function)ast.expr.type=ctor.type
-        else{
-            ast.cons=true
-            ast.local=local
-            ast.type=ast.expr.type
-            //类里没有构造函数:new 只能不带实参
-            if(ast.args.length>0)
-                scope.thr(`类${local.join('.')}没有构造函数,不能带实参在行${(ast.line??[]).join('\n')}`)
-            return
-        }
-    }
-    if(ast.expr.type instanceof LambdaType){
-        if(!ast.expr.type.overload){
-            if(!generic_is(ast.generic,ast.expr.type.generic,scope))
-                scope.thr(`generic参数类型错误,在行${(ast.line??[]).join('\n')}`)
-            if(!param_is(ast.args.map(i=>i.type),ast.expr.type.params,scope))
-                scope.thr(`参数类型错误,在行${(ast.line??[]).join('\n')}`)
-            ast.type=ast.expr.type.returnType
-            return
-        }
-        const raw_generic:any=ast.generic
-        const generic_list:any[]=raw_generic instanceof Map?Array.from(raw_generic.values())
-            :(Array.isArray(raw_generic)?raw_generic:[])
-        const explicit:Type[]=generic_list
-            .map(g=>g instanceof Type?g:(g==null?null:g.type))
-            .filter(g=>g instanceof Type)
-        const func=scope.get_overload(ast.expr.type.name)
-            .filter(i=>param_is(ast.args.map(i=>i.type),i.params,scope))
-            //显式泛型为空时不该滤掉候选(隐式推断),写了才要求匹配
-            .filter(i=>explicit.length==0||generic_is(explicit,i.generic,scope))
-        if(func.length==0){
-            scope.thr(`名称为${ast.expr.type.name}的函数没有符合generic和param的重载在行${(ast.line??[]).join('\n')}`)
-            return
-        }
-        if(func.length>1){
-            const best=pick_best(scope,func.map(i=>Array.from(i.params.values())),ast.args.map(i=>i.type))
-            if(best==null||best==-1){
-                scope.thr(`名称为${ast.expr.type.name}的函数有多个符合generic和param的重载在行${(ast.line??[]).join('\n')}`)
-                return
-            }
-            func[0]=func[best]
-        }
-        ast.type=func[0].return_type
-        ast.call_target=ast.expr.type.name+'@'+func[0].index
-        return
-    }
-    const cast_=cast_get(ast.expr.type,scope)
-        .filter(i=>i.type instanceof LambdaType&&
-            param_is(ast.args.map(i=>i.type),i.type.params,scope)&&
-            generic_is(ast.generic,i.type.generic,scope))
-    if(cast_.length==0){
-        scope.thr(`没有符合generic和param的Lambda类型转换在行${(ast.line??[]).join('\n')}`)
-        return
-    }
-    if(cast_.length>1){
-        const best=pick_best(scope,cast_.map(i=>Array.from((<LambdaType>i.type).params.values())),ast.args.map(i=>i.type))
-        if(best==null||best==-1){
-            scope.thr(`有多个符合generic和param的Lambda类型转换在行${(ast.line??[]).join('\n')}`)
-            return
-        }
-        cast_[0]=cast_[best]
-    }
-    ast.expr.cast=cast_[0].id
-    ast.type=(<LambdaType>cast_[0].type).returnType
-}
-const Label_MinusPrefix:slang_check_visitor=(ast:MinusPrefix,scope,call)=>{
-    call(ast.expr,3)
-    ast.type=new NumberType()
-    if(operation('-',ast,scope,new VoidType(),to_point(ast.expr.type)))return
-    if(real_type(ast.expr.type,scope) instanceof NumberType)return
-    if(cast(ast.expr,scope,new NumberType()))return
-    scope.thr(`负号只能用于number类型在行${(ast.line??[]).join('\n')}`)
-}
-const Label_ReferencePrefix:slang_check_visitor=(ast:ReferencePrefix,scope,call)=>{
-    call(ast.expr,3)
-    if(operation('*',ast,scope,new VoidType(),to_point(ast.expr.type)))return
-    const pt=real_type(ast.expr.type,scope)
-    //解引用:*T 的类型就是 T
-    if(pt instanceof PointType){
-        ast.type=pt.t
-        return
-    }
-    //不是指针:有能转到指针的 cast 就借用 cast 目标的目标类型
-    const c=cast_best(new PointType(new VoidType()),pt,scope)
-    if(c!=null){
-        ast.expr.cast=c.id
-        ast.type=c.type instanceof PointType?c.type.t:new VoidType()
-        return
-    }
-    scope.thr(`引用操作符只能用于指针类型在行${(ast.line??[]).join('\n')}`)
-}
-const Label_AddressPrefix:slang_check_visitor=(ast:AddressPrefix,scope,call)=>{
-    call(ast.expr,3)
-    if(operation('&',ast,scope,new VoidType(),to_point(ast.expr.type)))return
-    let is_left=false
-    if(ast.expr instanceof ReferencePrefix||ast.expr instanceof IdentifierExpr||ast.expr instanceof IndexPostfix||
-        ast.expr instanceof MemberPostfix)
-        is_left=true
-    if(!is_left)scope.thr(`取地址操作符只能用于左值在行${(ast.line??[]).join('\n')}`)
-    ast.type=new PointType(ast.expr.type)
-}
-const Label_BitNotPrefix:slang_check_visitor=(ast:BitNotPrefix,scope,call)=>{
-    call(ast.expr,3)
-    ast.type=new NumberType()
-    if(operation('~',ast,scope,new VoidType(),to_point(ast.expr.type)))return
-    if(real_type(ast.expr.type,scope) instanceof NumberType)return
-    if(cast(ast.expr,scope,new NumberType()))return
-    scope.thr(`位非操作符只能用于number类型在行${(ast.line??[]).join('\n')}`)
-}
-const Label_NotPrefix:slang_check_visitor=(ast:NotPrefix,scope,call)=>{
-    call(ast.expr,3)
+const Type_Boolean:slang_check_visitor=(ast:BooleanLiteral,scope,call)=>{
     ast.type=new BooleanType()
-    if(operation('!',ast,scope,new VoidType(),to_point(ast.expr.type)))return
-    if(real_type(ast.expr.type,scope) instanceof BooleanType)return
-    if(cast(ast.expr,scope,new BooleanType()))return
-    scope.thr(`非操作符只能用于boolean类型在行${(ast.line??[]).join('\n')}`)
 }
-const Label_TypePrefix:slang_check_visitor=(ast:TypePrefix,scope,call)=>{
-    ast.type=ast.t
-    call(ast.t,3)
-    call(ast.expr,3)
-    if(cast(ast.expr,scope,ast.t))return
-    scope.thr(`类型转换失败,在行${(ast.line??[]).join('\n')}`)
-}
-const Label_NewPrefix:slang_check_visitor=(ast:NewPrefix,scope,call)=>{
-    call(ast.expr,3)
-    if(operation('new',ast,scope,new VoidType(),to_point(ast.expr.type)))return
-    if(ast.expr instanceof ArgumentsPostfix&&ast.expr.cons){
-        ast.type=new ClassType(ast.expr.local,ast.expr.generic)
+const Type_String:slang_check_visitor=(ast:StringLiteral,scope,call)=>{
+    //如果只有一个元素当成char也就是一个number
+    if(ast.value.length<=1){
+        ast.type=new NumberType()
         return
     }
-    scope.thr(`new只能用于类,在行${(ast.line??[]).join('\n')}`)
+    ast.type=new ArrayType(new NumberType())
 }
-const Label_IdentifierExpression:slang_check_visitor=(ast:IdentifierExpr,scope,call)=>{
-    const data=scope.get(ast.name)
-    if(data==null){
-        scope.thr(`未定义的变量${ast.name}在行${(ast.line??[]).join('\n')}`)
-        ast.type=new VoidType()
-        return
+const Type_Null:slang_check_visitor=(ast:NullLiteral,scope,call)=>{
+    ast.type=new VoidType()
+}
+const Type_Identifier:slang_check_visitor=(ast:IdentifierExpr,scope,call)=>{
+    let s:Scope|null=scope
+    let crossed=false
+    let found=false
+    while(s){
+        if(s.symbol.get(ast.name)){found=!crossed||s.block;break}
+        if(s.func)crossed=true
+        s=s.parent
     }
-    ast.type=data instanceof Type?data:(data.type!=null?data.type:new VoidType())
+    if(!found)ast.catch_=true
+    const sym:Type|Block=scope.get(ast.name)
+    let sym_type:Type=sym
+    if(sym instanceof Module)
+        sym_type=new BlockType(sym.global_local??[ast.name],sym.children)
+    else if(sym instanceof Class||sym instanceof Interface){
+        if(sym.type==null)sym.type=new BlockType(sym.global_local??[ast.name],sym.children)
+        sym_type=sym.type
+    }else if(sym instanceof Block&&sym.type!=null&&(sym.type instanceof ClassType||sym.type instanceof BlockType)&&sym.type.local!=null)
+        sym_type=sym.type
+    let right_type:any=sym_type
+    while(right_type instanceof ReferenceType)right_type=right_type.t
+    if(right_type instanceof ClassType&&right_type.generic!=null&&right_type.generic.length>0){
+        const block=scope.get(right_type.local.join('.'))
+        if(block instanceof Class||block instanceof Interface)
+            sym_type=class_generic_type(block,right_type.generic,scope)
+    }
+    ast.type=new ReferenceType(sym_type,'identifier')
 }
-const Label_ArrayExpression:slang_check_visitor=(ast:ArrayExpression,scope,call)=>{
-    for(const i of ast.elements)
-        call(i,3)
+const Type_Array:slang_check_visitor=(ast:ArrayExpression,scope,call)=>{
+    for(const item of ast.elements)
+        call(item,3,scope)
     let type:Type=new VoidType()
-    for(const i of ast.elements)
-        type=type_merge(type,i.type,scope)
+    //求最小超类型作为数组的类型
+    for(const item of ast.elements)
+        type=type_is(type,item.type,scope)
     ast.type=new ArrayType(type)
-    if(ast.elements.length>0){
-        const first=ast.elements[0]
-        for(const i of ast.elements)
-            if(!type_(i.type,first.type,scope)&&!type_(first.type,i.type,scope))
-                scope.thr(`数组元素的类型不一致在行${(ast.line??[]).join('\n')}`)
-    }
 }
-const Label_MapExpression:slang_check_visitor=(ast:MapExpression,scope,call)=>{
-    for(const i of ast.elements.values())
-        call(i,3)
-    let type:Type=new VoidType()
-    for(const [,i] of ast.elements)
-        type=type_merge(type,i.type,scope)
-    ast.type=new MapType(type)
-}
-const Label_LambdaExpression:slang_check_visitor=(ast:LambdaExpression,scope,call)=>{
-    scope=scope.enter()
-    for(const [k,v] of ast.generic)
-        scope.set_generic(k,v)
-    scope.set('return',ast.ret)
-    for(const v of ast.generic.values())call(v,3,scope)
-    for(const [k,v] of ast.params){
-        call(v,3,scope)
-        const param=new VarDecl(k,v,null)
-        param.type=real_type(v,scope)
-        scope.set(k,param)
-    }
+const Type_Lambda:slang_check_visitor=(ast:LambdaExpression,scope,call)=>{
+    for(const generic of ast.generic.values())
+        call(generic,3,scope)
+    for(const param of ast.params.values())
+        call(param,3,scope)
+    //func=true:lambda 是函数边界,捕获判定以它为界
+    scope=scope.enter(true)
+    for(const [name,type] of ast.generic)
+        scope.set_generic(name,type)
+    for(const [name,type] of ast.params)
+        scope.set(name,type)
+    scope.ret=ast.ret
     call(ast.body,3,scope)
     call(ast.ret,3,scope)
-    ast.type=new LambdaType(ast.generic,ast.params,ast.ret)
     scope=scope.leave()
+    ast.type=new LambdaType(ast.generic,ast.params,ast.ret)
 }
-const Label_Literal:slang_check_visitor=(ast:Literal,scope,call)=>{
-    if(ast instanceof NumberLiteral)ast.type=new NumberType()
-    if(ast instanceof StringLiteral)ast.type=new StringType()
-    if(ast instanceof BooleanLiteral)ast.type=new BooleanType()
-    if(ast instanceof NullLiteral)ast.type=new VoidType()
+const Type_Inc_Dec:slang_check_visitor=(ast:IncrementPostfix|DecrementPostfix,scope,call)=>{
+    call(ast.expr,3,scope)
+    ast.type=new VoidType()
+    //先看重载,++/-- 的 operation 签名为 (操作数)
+    if(fast_operation(scope,ast,ast instanceof IncrementPostfix?'++':'--',ast.expr.type))
+        return
+    ast.type=new NumberType()
+    //内置路径:操作数必须是 number 左值(引用)——剥全部引用层后判断
+    if(ast.expr.type instanceof ReferenceType&&to_right(ast.expr.type) instanceof NumberType)
+        return
+    scope.thr('++/--只能应用于左值number类型,或者应用到重载',ast)
+}
+const Type_Member:slang_check_visitor=(ast:MemberPostfix,scope,call)=>{
+    call(ast.expr,3,scope)
+    ast.type=new VoidType()
+    const block_type=type_view(ast.expr.type)
+    if(!(block_type instanceof ClassType||block_type instanceof BlockType)){
+        scope.thr('不是类或者模块,不可进行.运算',ast)
+        return
+    }
+    const member=block_type.field.find(i=>i.name==ast.name)
+    if(member==null){
+        scope.thr('找不到字段'+ast.name,ast)
+        return
+    }
+    if(member instanceof Function)
+        ast.type=member.type
+    else if(member instanceof Variable){
+        //实例字段访问产生左值引用;静态变量仍是值
+        ast.type=block_type instanceof ClassType?new ReferenceType(member.t,"identifier"):member.t
+    }
+    else if(member instanceof Module){
+        if(member.type==null)member.type=new BlockType(member.global_local??[member.name],member.children)
+        ast.type=member.type
+    }
+    else if(member instanceof Class||member instanceof Interface){
+        if(member.type==null)member.type=new BlockType(member.global_local??[member.name],member.children)
+        ast.type=member.type
+    }
+    else
+        scope.thr('字段'+ast.name+'不可通过.访问',ast)
+    if(ast.expr.type instanceof ReferenceType&&member instanceof Function)
+        ast.type=new ReferenceType(ast.type)
+}
+const Type_Index:slang_check_visitor=(ast:IndexPostfix,scope,call)=> {
+    call(ast.expr, 3)
+    call(ast.index, 3)
+    ast.type=new VoidType()
+    if (fast_operation(scope,ast,'[]',ast.expr.type,ast.index)){
+        const host=type_view(ast.expr.type)
+        if(host instanceof ClassType)ast.call_target=host.local.join('.')+'.'+ast['oper']
+        return
+    }
+    if (to_right(ast.expr.type) instanceof ArrayType && to_right(ast.index.type) instanceof NumberType) {
+        ast.type = new ReferenceType((to_right(ast.expr.type) as ArrayType).t, 'identifier')
+        return
+    }
+    const cast_expr=fast_cast(scope,ast,ast.expr.type,new ArrayType(new VoidType()))
+    const cast_index=fast_cast(scope,ast,ast.index.type,new NumberType())
+    if(cast_expr&&cast_index)
+        return
+    scope.thr('不能当作array[number],[]重载不存在,而且类型转换失败',ast)
+}
+const Type_Arguments:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
+    call(ast.expr,3,scope)
+    for(const item of ast.generic)
+        call(item,3,scope)
+    for(const item of ast.args)
+        call(item,3,scope)
+    //是不是lambda_type
+    const expr_type=type_view(ast.expr.type)
+    //new A()这种容易炸
+    if(fast_operation(scope,ast,'()',ast.expr.type,...ast.args)&&!scope.in_new)
+        return
+    if(expr_type instanceof LambdaType){
+        //是否是overload(是不是函数,不是函数当lambda变量)
+        //成员方法调用需要绑定函数符号,否则构造函数内调用会落到 CALL 0
+        if(ast.expr instanceof MemberPostfix){
+            const mhost=type_view(ast.expr.expr.type)
+            if(mhost instanceof ClassType){
+                const member=mhost.field.find(i=>i instanceof Function&&i.name==(<MemberPostfix>ast.expr).name)
+                if(member instanceof Function)
+                    ast.call_target=mhost.local.join('.')+'.'+member.name+'@'+member.index
+            }
+        }
+        if(!expr_type.overload){
+            if(param_check(ast,expr_type.params,ast.args.map(i=>i.type),expr_type.generic,ast.generic,scope)||
+                param_cast(scope,expr_type.params,ast.args,expr_type.generic,ast.generic,true)){
+                ast.type=expr_type.returnType
+                return
+            }
+            scope.thr('参数或者泛型不相容',ast)
+            return
+        }
+        //函数调用:成员调用取宿主 field,普通调用取符号表
+        let candidates:Function[]
+        if(ast.expr instanceof MemberPostfix){
+            const host=type_view(ast.expr.expr.type)
+            candidates=(host instanceof BlockType||host instanceof ClassType)
+                ?host.field.filter((i):i is Function=>i instanceof Function&&i.name== (<MemberPostfix>ast.expr).name)
+                :[]
+            if(host instanceof ClassType&&host.generic!=null&&host.generic.length>0){
+                const block=scope.get(host.local.join('.'))
+                if(block instanceof Class){
+                    const map=new Map<string,Type>()
+                    let gi=0
+                    for(const key of block.generic.keys())map.set(key,host.generic[gi++])
+                    candidates=candidates.map(f=>generic_field_get(f,map) as Function)
+                }
+            }
+        }else{
+            const name=(ast.expr as IdentifierExpr).name
+            const sym=scope.get(name)
+            candidates=sym instanceof Function?(sym.overloads??[sym]):[]
+        }
+        const exact=candidates.filter(i=>param_check(ast,i.params,ast.args.map(i=>i.type),i.generic,ast.generic,scope))
+        candidates=exact.length>0?exact:candidates.filter(i=>param_cast(scope,i.params,ast.args,i.generic,ast.generic,false))
+        //具体性决策
+        const survivors=candidates.filter(i=>{
+            for(const other of candidates){
+                if(other==i)continue
+                if(param_best(Array.from(other.params.values()),Array.from(i.params.values()),scope))
+                    return false
+            }
+            return true
+        })
+        if(survivors.length!=1)
+            scope.thr('匹配的函数不存在或无法具体性决议',ast)
+        if(survivors.length!=1)return
+        param_cast(scope,survivors[0].params,ast.args,survivors[0].generic,ast.generic,true)
+        ast.type=survivors[0].return_type
+        if(ast.expr instanceof MemberPostfix){
+            const host=type_view(ast.expr.expr.type) as BlockType|ClassType
+            ast.call_target=host.local.join('.')+'.'+survivors[0].name+'@'+survivors[0].index
+        }else{
+            ast.call_target=survivors[0].global_local.join('.')+'@'+survivors[0].index
+        }
+        return
+    }
+    //是BlockType同时也是类或者接口,等价于调用构造
+    if(expr_type instanceof BlockType&&scope.in_new){
+        const block=scope.get(expr_type.local.join('.'))
+        if(block instanceof Class){
+            //泛型匹配
+            const ok=param_check(ast,block.generic,ast.generic,block.generic,ast.generic,scope)
+            if(!ok)
+                scope.thr('泛型不相容',ast)
+            //参数匹配
+            const all=expr_type.field.filter(i=>i instanceof Function)
+                .filter(i=>i.name=='constructor')
+            const ctor_generic=new Map<string,Type>()
+            {
+                let gi=0
+                for(const key of block.generic.keys())
+                    ctor_generic.set(key,ast.generic[gi++]??new VoidType())
+            }
+            const exact=all.filter(i=>param_check(ast,i.params,ast.args.map(i=>i.type),ctor_generic,ast.generic,scope))
+            const candidates=exact.length>0?exact:all.filter(i=>param_cast(scope,i.params,ast.args,ctor_generic,ast.generic,false))
+            //具体性决策
+            const constructor=candidates.filter(i=>{
+                for(const other of candidates){
+                    if(other==i)continue
+                    if(param_best(Array.from(other.params.values()),Array.from(i.params.values()),scope))
+                        return false
+                }
+                return true
+            })
+            if(constructor.length==0&&ast.args.length>0)
+                scope.thr('构造函数不存在',ast)
+            if(constructor.length>0){
+                param_cast(scope,constructor[0].params,ast.args,ctor_generic,ast.generic,true)
+                ast.call_target=block.global_local.join('.')+'.constructor@'+constructor[0].index
+            }
+            ast.type=class_generic_type(block,ast.generic,scope)
+            return
+        }
+        scope.thr('不是类',ast)
+    }
+}
+const Type_PreInc_Dec:slang_check_visitor=(ast:IncrementPrefix|DecrementPrefix,scope,call)=>{
+    call(ast.expr,3,scope)
+    ast.type=new VoidType()
+    //先看重载,prefix++直接填
+    if(fast_operation(scope,ast,ast instanceof IncrementPrefix?'++':'--',ast.expr.type))
+        return
+    //内置路径:操作数必须是 number 左值(引用)——剥全部引用层后判断
+    if(ast.expr.type instanceof ReferenceType&&to_right(ast.expr.type) instanceof NumberType){
+        ast.type=new NumberType()
+        return
+    }
+    scope.thr('++/--只能应用于左值number类型,或者应用到重载',ast)
+}
+const Type_Not:slang_check_visitor=(ast:NotPrefix,scope,call)=>{
+    call(ast.expr,3,scope)
+    ast.type=new VoidType()
+    if(type_view(ast.expr.type) instanceof BooleanType){
+        ast.type=new BooleanType()
+        return
+    }
+    if(fast_operation(scope,ast,'!',ast.expr.type))
+        return
+    if(ast.expr.type instanceof BooleanType){
+        ast.type=new BooleanType()
+        return
+    }
+    //转换
+    if(fast_cast(scope,ast,ast.expr.type,new BooleanType()))
+        return
+    scope.thr('不是boolean,也没!重载,还没转换',ast)
+}
+const Type_BitNot:slang_check_visitor=(ast:BitNotPrefix,scope,call)=>{
+    call(ast.expr,3,scope)
+    ast.type=new VoidType()
+    if(fast_operation(scope,ast,'~',ast.expr.type))
+        return
+    if(ast.expr.type instanceof NumberType){
+        ast.type=new NumberType()
+        return
+    }
+    //转换
+    if(fast_cast(scope,ast,ast.expr.type,new NumberType()))
+        return
+    scope.thr('不是number,也没~重载,还没转换',ast)
+}
+const Type_Minus:slang_check_visitor=(ast:MinusPrefix,scope,call)=>{
+    call(ast.expr,3,scope)
+    ast.type=new VoidType()
+    if(fast_operation(scope,ast,'-',ast.expr.type))
+        return
+    if(ast.expr.type instanceof NumberType){
+        ast.type=new NumberType()
+        return
+    }
+    //转换
+    if(fast_cast(scope,ast,ast.expr.type,new NumberType()))
+        return
+    scope.thr('不是number,也没-重载,还没转换',ast)
+}
+const Type_Reference:slang_check_visitor=(ast:ReferencePrefix,scope,call)=>{
+    call(ast.expr,3,scope)
+    ast.type=new VoidType()
+    if(fast_operation(scope,ast,'*',ast.expr.type))
+        return
+    if(type_view(ast.expr.type) instanceof PointType){
+        ast.type=new ReferenceType((type_view(ast.expr.type) as PointType).t)
+        return
+    }
+    //转换
+    if(fast_cast(scope,ast,ast.expr.type,new PointType(new VoidType())))
+        return
+    scope.thr('不是指针不能重载,而且类型转换失败',ast)
+}
+const Type_Point:slang_check_visitor=(ast:AddressPrefix,scope,call)=>{
+    call(ast.expr,3,scope)
+    ast.type=new VoidType()
+    if(fast_operation(scope,ast,'&',ast.expr.type))
+        return
+    if(ast.expr.type instanceof ReferenceType){
+        ast.type=new PointType(ast.expr.type.t)
+        return
+    }
+    //转换
+    if(fast_cast(scope,ast,ast.expr.type,new ReferenceType(new VoidType())))
+        return
+    scope.thr('不是引用不能重载,而且类型转换失败',ast)
+}
+const Type_Type:slang_check_visitor=(ast:TypePrefix,scope,call)=>{
+    call(ast.expr,3,scope)
+    ast.type=ast.t
+    if(fast_cast(scope,ast,ast.expr.type,ast.t))return
+    scope.thr('你没有定义强转的类型的cast',ast)
+}
+const Type_New:slang_check_visitor=(ast:NewPrefix,scope,call)=>{
+    if(fast_operation(scope,ast,'new',new VoidType(),ast.expr))return
+    const in_new=scope.in_new
+    scope.in_new=true
+    call(ast.expr,3,scope)
+    scope.in_new=in_new
+    if(!(ast.expr instanceof ArgumentsPostfix))
+        scope.thr('不是函数',ast)
+    ast.type=ast.expr.type
+}
+const Type_Binary:slang_check_visitor=(ast:BinaryExpression,scope,call)=>{
+    call(ast.left,3,scope)
+    call(ast.right,3,scope)
+    const fo = fast_operation(scope,ast,ast.op,ast.left.type,ast.right)
+    if(['==','!='].includes(ast.op)){
+        const lv=type_view(ast.left.type)
+        const rv=type_view(ast.right.type)
+        if(lv instanceof VoidType||rv instanceof VoidType){
+            ast.type=new BooleanType()
+            return
+        }
+    }
+    if(fo)return
+    if(['|','&','==','<','>','&&','||','^'].includes(ast.op)&&ast.left.type instanceof BooleanType&&ast.right.type instanceof BooleanType){
+        ast.type=new BooleanType()
+        return
+    }
+    const left_type=to_right(ast.left.type)
+    const right_type=to_right(ast.right.type)
+    if(['==','!=','<','>','<=','>='].includes(ast.op)&&left_type instanceof NumberType&&right_type instanceof NumberType){
+        ast.type=new BooleanType()
+        return
+    }
+    if(left_type instanceof NumberType&&right_type instanceof NumberType){
+        ast.type=new NumberType()
+        return
+    }
+    if(['|','&','==','<','>','&&','||','^'].includes(ast.op))
+        if(fast_cast(scope,ast,ast.left.type,new BooleanType())&&fast_cast(scope,ast,ast.right.type,new BooleanType())){
+            ast.type=new BooleanType()
+            return
+        }
+    if(fast_cast(scope,ast,ast.left.type,new NumberType())&&fast_cast(scope,ast,ast.right.type,new NumberType())){
+        ast.type=new NumberType()
+        return
+    }
+    scope.thr('没有重载,而且类型转换失败',ast)
+}
+const Type_Ternary:slang_check_visitor=(ast:TernaryExpression,scope,call)=>{
+    call(ast.condition,3,scope)
+    call(ast.trueExpr,3,scope)
+    call(ast.falseExpr,3,scope)
+    if(!(type_is(ast.trueExpr,ast.falseExpr,scope) instanceof VoidType)){
+        ast.type=type_is(ast.trueExpr,ast.falseExpr,scope)
+        return
+    }
+    //Ternary不做强转
+    scope.thr('类型不匹配',ast)
 }
 export default new Map<any,slang_check_visitor>([
-    [Literal,Label_Literal],
-    [IdentifierExpr,Label_IdentifierExpression],
-    [ArrayExpression,Label_ArrayExpression],
-    [MapExpression,Label_MapExpression],
-    [LambdaExpression,Label_LambdaExpression],
-    [MinusPrefix,Label_MinusPrefix],
-    [ReferencePrefix,Label_ReferencePrefix],
-    [AddressPrefix,Label_AddressPrefix],
-    [BitNotPrefix,Label_BitNotPrefix],
-    [NotPrefix,Label_NotPrefix],
-    [TypePrefix,Label_TypePrefix],
-    [NewPrefix,Label_NewPrefix],
-    [ArgumentsPostfix,Label_ArgumentsPostfix],
-    [IndexPostfix,Label_IndexPostfix],
-    [MemberPostfix,Label_MemberPostfix],
-    [TernaryExpression,Label_TernaryExpression],
-    [BinaryExpression,Label_BinaryExpression]
+    [ArrayExpression,Type_Array],
+    [LambdaExpression,Type_Lambda],
+    [NumberLiteral,Type_Number],
+    [StringLiteral,Type_String],
+    [BooleanLiteral,Type_Boolean],
+    [NullLiteral,Type_Null],
+    [IdentifierExpr,Type_Identifier],
+    [IncrementPostfix,Type_Inc_Dec],
+    [DecrementPostfix,Type_Inc_Dec],
+    [MemberPostfix,Type_Member],
+    [IndexPostfix,Type_Index],
+    [ArgumentsPostfix,Type_Arguments],
+    [IncrementPrefix,Type_PreInc_Dec],
+    [DecrementPrefix,Type_PreInc_Dec],
+    [NotPrefix,Type_Not],
+    [BitNotPrefix,Type_BitNot],
+    [MinusPrefix,Type_Minus],
+    [ReferencePrefix,Type_Reference],
+    [AddressPrefix,Type_Point],
+    [TypePrefix,Type_Type],
+    [NewPrefix,Type_New],
+    [BinaryExpression,Type_Binary],
+    [TernaryExpression,Type_Ternary],
 ])

@@ -1,6 +1,7 @@
 import {ASTTree} from '../../data'
 import {Type} from './identifier'
 import {Command} from './command'
+
 export class Expression extends ASTTree{
     public oper:string=null
     public cast:string=null
@@ -16,7 +17,7 @@ export class StringLiteral extends Literal{}
 export class BooleanLiteral extends Literal{}
 export class NullLiteral extends Literal{}
 export class IdentifierExpr extends PrimaryExpression{
-    constructor(public name:string) {
+    constructor(public name:string,public catch_:boolean=false) {
         super()
     }
 }
@@ -25,12 +26,8 @@ export class ArrayExpression extends PrimaryExpression{
         super()
     }
 }
-export class MapExpression extends PrimaryExpression{
-    constructor(public elements:Map<string,Expression>) {
-        super()
-    }
-}
 export class LambdaExpression extends PrimaryExpression{
+    _catch:boolean=false
     constructor(public generic:Map<string,Type>,public params:Map<string,Type>,public ret:Type,public body:Command) {
         super()
     }
@@ -48,14 +45,14 @@ export class MemberPostfix extends PostfixExpression{
     }
 }
 export class IndexPostfix extends PostfixExpression{
+    public call_target:string=null
     constructor(expr:Expression,public index:Expression) {
         super(expr)
     }
 }
 export class ArgumentsPostfix extends PostfixExpression{
+    public receiver_first:boolean=false
     public call_target:string=null
-    public cons:boolean=false
-    public local:string[]=null
     constructor(expr:Expression,public generic:Type[],public args:Expression[]) {
         super(expr)
     }

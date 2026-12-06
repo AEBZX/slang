@@ -1,9 +1,11 @@
-import {Config, Data, DataConfig, EmailData, Result, UserConfig} from './model'
-import nodemailer, {Mail, Transporter} from 'nodemailer'
+import {Config, DataConfig, Result} from './model'
+import nodemailer, {Transporter} from 'nodemailer'
 import SMTPTransport from 'nodemailer/lib/smtp-transport'
-import crypto, {createHash} from 'crypto'
-import {writeFileSync,readFileSync} from 'fs'
+import crypto from 'crypto'
+import {readFileSync, writeFileSync} from 'fs'
+import {isAbsolute, resolve} from 'path'
 import {v6} from 'uuid'
+
 export function email_send(EMailTool: Transporter<SMTPTransport.SentMessageInfo>,
                     from: string, to: string, subject: string, content: string,
                     fallback: (success: boolean) => void) {
@@ -12,7 +14,10 @@ export function email_send(EMailTool: Transporter<SMTPTransport.SentMessageInfo>
         to: to,
         subject: subject,
         text: content
-    }).then(r => fallback(true)).catch(e => fallback(false))
+    }).then(r => fallback(true)).catch(e => {
+        console.error('邮件发送失败:', e?.message ?? e)
+        fallback(false)
+    })
 }
 export function result<T>(code:200|400|401|404|500|403|409,message:string='',data:T=null):Result<T>{
     if(code==200)return {
@@ -69,28 +74,34 @@ export function random(){
     return x % max+''
 }
 export const cfg_dir=()=>process.env.SPM_CONFIG_DIR||'.'
-export function readConfig<T>(path:string){
+const data_dir=()=>cfg_dir()+'/data'
+export function readConfig<T>(name:string){
+    const path=isAbsolute(name)?name:data_dir()+'/'+name
     return JSON.parse(readFileSync(path,'utf-8')) as T
 }
-export function writeConfig<T>(data:T,path:string){
-    writeFileSync(path,JSON.stringify(data))
+export function writeConfig<T>(data:T,name:string){
+    writeFileSync(data_dir()+'/'+name,JSON.stringify(data,null,4))
 }
-export const configPath=cfg_dir()+'/data/'+'config.json'
-export const configVMPath=cfg_dir()+'/data/'+'vm.json'
-export const configModulePath=cfg_dir()+'/data/'+'module.json'
-export const configPluginPath=cfg_dir()+'/data/'+'plugin.json'
-export const configUserPath=cfg_dir()+'/data/'+'user.json'
-export const configCompilerPath=cfg_dir()+'/data/'+'compiler.json'
+export const configPath=resolve(cfg_dir(),'data','config.json')
+export const configVMPath=resolve(cfg_dir(),'data','vm.json')
+export const configModulePath=resolve(cfg_dir(),'data','module.json')
+export const configPluginPath=resolve(cfg_dir(),'data','plugin.json')
+export const configUserPath=resolve(cfg_dir(),'data','user.json')
+export const configCompilerPath=resolve(cfg_dir(),'data','compiler.json')
 export function EmailBody():Transporter<SMTPTransport.SentMessageInfo>{
     const config=readConfig<Config>(configPath)
+    const port=Number(config.smtp_port??465)
     return nodemailer.createTransport({
-        host: config.email.host,
-        port: config.email.port,
-        secure: true,
+        host: config.smtp,
+        port: port,
+        secure: port==465,
         auth: {
-            user: config.email.username,
-            pass: config.email.password
-        }
+            user: config.email,
+            pass: config.token
+        },
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000
     })
 }
 export function hashVerify(uuid:string,hash:string){
@@ -108,9 +119,47 @@ export function register(name:string,author:string,description:string,data:DataC
     data.set(name,{author:author,description:description,lists:new Map()})
     return data
 }
-export function verify(name:string,token:string,data:UserConfig){
-    if(!data.users.has(name))return 401
-    if(data.users.get(name).password!=sha256(token))return 401
+export type StoredList={local:string,license:string,hash:string,buffer:boolean}
+export type StoredUser={username:string,email:string,token:string}
+export function readUsers(){
+    const raw=readConfig<any>('user.json')
+    const map=new Map<string,StoredUser>()
+    if(Array.isArray(raw))
+        for(const item of raw)
+            if(item?.username)map.set(item.username,{username:item.username,email:item.email,token:item.token})
+    else
+        for(const [key,item] of Object.entries(raw['users']??{}))
+            map.set(key,{username:key,email:(item as any).email,token:(item as any).token??(item as any).password})
+    return map
+}
+export function writeUsers(users:Map<string,StoredUser>){
+    writeConfig([...users.values()],'user.json')
+}
+export function readData(name:string):DataConfig{
+    const raw=readConfig<any>(name)
+    const map:DataConfig=new Map()
+    const items:any[]=Array.isArray(raw)?raw:Object.entries(raw??{}).map(([key,item])=>({name:key,...(item as any)}))
+    for(const item of items){
+        const lists=new Map<string,StoredList>()
+        for(const [version,list] of Object.entries(item.lists??{}))
+            lists.set(version,list as StoredList)
+        map.set(item.name,{description:item.description,author:item.author,license:item.license,lists})
+    }
+    return map
+}
+export function writeData(name:string,data:DataConfig){
+    const out:Record<string,any>={}
+    for(const [key,value] of data){
+        const lists:Record<string,StoredList>={}
+        for(const [version,list] of value.lists)lists[version]=list
+        out[key]={description:value.description,author:value.author,license:value.license,lists}
+    }
+    writeConfig(out,name)
+}
+export function verify(name:string,token:string,users:Map<string,StoredUser>){
+    const user=users.get(name)
+    if(user==null)return 401
+    if(user.token!=sha256(token))return 401
     return 200
 }
 export function exists(name:string,data:DataConfig,version:string=null){

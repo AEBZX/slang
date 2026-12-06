@@ -1,4 +1,5 @@
 import {PeepholeTree} from './lib/tool'
+import type {Type} from './model/ast'
 
 export enum TokenType {
     Identifier,
@@ -17,7 +18,7 @@ export type ast_data={
     line:string[],
     children:Map<number,ast_data|string>
 }
-import type {Type} from './model/ast'
+
 export class ASTTree extends PeepholeTree{
     type:Type
     line:string[]
@@ -56,16 +57,16 @@ export let keywords=[
     '=>',
     //运算符
     '+=','-=', '*=', '/=', '%=', '<<=', '>>=', '&&=', '||=','&=','|=','^=',
-    '++','--','===','!==','+=','-=','*=','/=','%=','<<=','>>=','&&=','||=','&=','|=','^=',
+    '++','--','+=','-=','*=','/=','%=','<<=','>>=','&&=','||=','&=','|=','^=',
     '<<','>>','&&','||','==','!=','>=','<=','+','-','*','/','%','&','|','^','>','<','!','=',
     //new 也必须是关键字:否则它会被词法成标识符,前缀表达式里会先被当成变量名吃掉
     'new',
     //外层关键字
     'link','module','class','enum','interface','of','implements','function','var','as','operation','cast','value',
     //类型关键字
-    'void','boolean','number','string','[',']','{','}',
+    'void','boolean','number','[',']','{','}',
     //命令关键字
-    'vm','break','continue','return','throw','await','try','catch','finally','foreach',
+    'vm','break','continue','return','throw','await','try','catch','finally','foreach','delete',
     //选择块关键字
     'if','else','switch','case','default','for','while','do',
     //其他
@@ -73,6 +74,6 @@ export let keywords=[
 ]
 export let operations=[
     '+','-','*','/','%','&','|','&&','||','^','>>','<<','!','>','<','>=','<=','!=','==','=','~',':','new','++','--',
-    '[]','()','+=','-=','*=','/=','%=','<<=','>>=','&&=','||=','&=','|=','^='
+    '+=','-=','*=','/=','%=','<<=','>>=','&&=','||=','&=','|=','^='
 ]
 export let tokens=[TokenParam.Number,TokenParam.String,...keywords,TokenParam.Identifier]

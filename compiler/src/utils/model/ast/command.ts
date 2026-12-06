@@ -1,6 +1,7 @@
 ﻿import {ASTTree} from '../../data'
 import {Expression} from './expr'
 import {Type} from './identifier'
+
 export class Command extends ASTTree{}
 export class BasicCommand extends Command{}
 export class Assign extends BasicCommand{
@@ -15,7 +16,6 @@ export class AAssign extends Assign{
         super(data,value,'=')
     }
 }
-//&&= / ||=:按 a = a && b 处理(短路语义在脱糖里展开成三目)
 export class LogicAndAssign extends Assign{
     constructor(data:Expression,value:Expression) {
         super(data,value,'&&=')
@@ -100,6 +100,16 @@ export class Return extends BasicCommand{
 }
 export class Break extends BasicCommand{}
 export class Continue extends BasicCommand{}
+export class LabelCommand extends Command{
+    constructor(public name:string) {
+        super()
+    }
+}
+export class GotoCommand extends Command{
+    constructor(public name:string) {
+        super()
+    }
+}
 export class Throw extends BasicCommand{
     constructor(public data:Expression) {
         super()
@@ -107,6 +117,11 @@ export class Throw extends BasicCommand{
 }
 export class VM extends BasicCommand{
     constructor(public data:string,public param:Expression[]) {
+        super()
+    }
+}
+export class Delete extends BasicCommand{
+    constructor(public expr:Expression) {
         super()
     }
 }
@@ -147,8 +162,6 @@ export class SwitchStatement extends BlockCommand{
     }
 }
 export class TryStatement extends BlockCommand{
-    //没写 catch 时由文法补一个空的,这个标记用来区分"作者真的写了"和"补的"
-    public no_catch:boolean=false
     constructor(public commands:Command,public catch_:{iden:string,type:Type,command:Command},public finally_:Command) {
         super()
     }

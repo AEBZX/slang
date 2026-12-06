@@ -1,16 +1,12 @@
-﻿import {TokenType} from '../../utils'
+import {TokenType} from '../../utils'
 import {$} from '../../utils/lib/parser'
+
 const NumberLiteral=$.s('NumberLiteral',TokenType.Number)
 const StringLiteral=$.s('StringLiteral',TokenType.String)
 const BooleanLiteral=$.s('BooleanLiteral',$.o('Boolean','true','false'))
 const NullLiteral=$.s('NullLiteral',$.d('null'))
 const Identifier=$.s('Identifier',TokenType.Identifier)
 const ArrayExpression=$.o('ArrayExpression',$.t('[',$.w('ArrayExpression',$.r('Expression'),','),']'))
-const MapExpression=$.o('MapExpression',$.t('[',
-    $.w('MapExpression',
-        $.s('MapData',TokenType.Identifier,$.d(':'),$.r('Expression'))
-        ,',')
-    ,']'))
 const LambdaExpression=$.s('LambdaExpression',
     $.c($.r('GenericList')),
     $.t('(',
@@ -27,8 +23,7 @@ const PrimaryExpression=$.o('PrimaryExpression',
     $.r('Identifier'),
     $.r('LambdaExpression'),
     $.t('(',$.r('Expression'),')'),
-    $.r('ArrayExpression'),
-    $.r('MapExpression')
+    $.r('ArrayExpression')
 )
 const PostfixExpression=$.s('PostfixExpression',
     $.r('PrimaryExpression'),
@@ -46,20 +41,32 @@ const PostfixExpression=$.s('PostfixExpression',
         )
     )
 )
-const PrefixExpression=$.s('PrefixExpression',
-    $.l('PrefixList',
-        $.o('PrefixData',
-            $.s('IncrementPrefix',$.d('++')),
-            $.s('DecrementPrefix',$.d('--')),
-            $.s('NotPrefix',$.d('!')),
-            $.s('MinusPrefix',$.d('-')),
-            $.s('ReferencePrefix',$.d('*')),
-            $.s('AddressPrefix',$.d('&')),
-            $.s('NewPrefix',$.d('new')),
-            $.s('TypePrefix',$.d('('),$.r('Type'),$.d(')'))
-        )
-    ),
-    $.r('PrefixExpression')
+const PrefixData=$.o('PrefixData',
+    $.s('IncrementPrefix',$.d('++')),
+    $.s('DecrementPrefix',$.d('--')),
+    $.s('NotPrefix',$.d('!')),
+    $.s('BitNotPrefix',$.d('~')),
+    $.s('MinusPrefix',$.d('-')),
+    $.s('ReferencePrefix',$.d('*')),
+    $.s('AddressPrefix',$.d('&')),
+    $.s('NewPrefix',$.d('new'))
+)
+const PrefixDataWithCast=$.o('PrefixData',
+    $.s('TypePrefix',$.d('('),$.r('Type'),$.d(')')),
+    $.s('IncrementPrefix',$.d('++')),
+    $.s('DecrementPrefix',$.d('--')),
+    $.s('NotPrefix',$.d('!')),
+    $.s('BitNotPrefix',$.d('~')),
+    $.s('MinusPrefix',$.d('-')),
+    $.s('ReferencePrefix',$.d('*')),
+    $.s('AddressPrefix',$.d('&')),
+    $.s('NewPrefix',$.d('new'))
+)
+//括号在 (类型)表达式 和普通括号里有歧义,只能分三条备选
+const PrefixExpression=$.o('PrefixExpression',
+    $.s('PrefixExpression',$.l('PrefixList',$.s('TypePrefix',$.d('('),$.r('Type'),$.d(')'))),$.r('PostfixExpression')),
+    $.s('PrefixExpression',$.l('PrefixList',PrefixData),$.r('PostfixExpression')),
+    $.s('PrefixExpression',$.l('PrefixList',PrefixDataWithCast),$.r('PostfixExpression'))
 )
 const MulExpression=$.s('MulExpression',
     $.r('PrefixExpression'),$.l('OperList',
@@ -157,7 +164,6 @@ export default [
     NullLiteral,
     Identifier,
     ArrayExpression,
-    MapExpression,
     LambdaExpression,
     PrimaryExpression,
     PostfixExpression,

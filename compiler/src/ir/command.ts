@@ -1,125 +1,150 @@
-﻿import {
-    HArrayExpr, HMapExpr,
-    CALL, CZ,
-    HAssign, HAwait,
-    HBreak, HContinue,
-    HExprCommand,
-    HIdentifierExpr, HIfStatement,
-    HIndexExpr, HListCommand,
-    HMemberExpr,
-    HReferenceExpr, HReturn, HVM, HWhileStatement,
-    IRArgs, JMP, JZ, ListCommand,
-    MOV, NOT,
+import {expr_set, left_addr, slang_ir_factory, to_v, VMMap} from './tool'
+import {
+    CALL,
+    CZ,
+    DELETE,
+    HAssign,
+    HAwait,
+    HDelete,
+    HGoto,
+    HIfStatement,
+    HIndexExpr,
+    HLabel,
+    HListCommand,
+    HReturn,
+    HThrow,
+    HTryStatement,
+    HVM,
+    INT,
+    INT_GET,
+    INT_REGISTER,
+    IRArgs,
+    JMP,
+    MOV,
+    NOT,
     OFFSET_SET,
-    OFFSET_STR_SET, PARAM_SET, RET, THREAD, TZ, VM
+    PUSH,
+    RET,
+    THREAD
 } from '../utils'
-import {container_of, fast_call, read, slang_ir_factory, VMMap} from './tool'
+
 const I_Assign:slang_ir_factory=(data:HAssign,tool,call)=>{
-    if(data.data instanceof HIdentifierExpr&&(data.value instanceof HArrayExpr||data.value instanceof HMapExpr)){
-        tool.ls_arg=IRArgs.reg(data.data.name)
-        call(data.value)
+    if(data.data instanceof HIndexExpr){
+        const addr=IRArgs.reg(tool.temp_alloc())
+        const index=IRArgs.reg(tool.temp_alloc())
+        const value=IRArgs.reg(tool.temp_alloc())
+        left_addr(addr,data.data.target,tool,call)
+        expr_set(index,data.data.index,tool,call)
+        expr_set(value,data.value,tool,call)
+        const target=data.data.target instanceof HIndexExpr?addr:to_v(addr)
+        tool.push(new OFFSET_SET(target,to_v(index),value))
         return
     }
-    const value_arg=fast_call(IRArgs.reg(tool.id()),data.value,tool,call)
-    if(data.data instanceof HIdentifierExpr)
-        tool.push(new MOV(IRArgs.reg(data.data.name),value_arg))
-    if(data.data instanceof HMemberExpr||data.data instanceof HIndexExpr){
-        //对象取槽里的值;成员键是静态的,直接用池 id;下标要取值
-        //容器用槽号本身(和 offset_set 的 a 同一身份)
-        const data_arg=container_of(data.data.target,tool,call)
-        let offset_arg=IRArgs.reg(tool.id())
-        if(data.data instanceof HMemberExpr)
-            offset_arg=tool._pool(data.data.member)
-        if(data.data instanceof HIndexExpr)
-            offset_arg=fast_call(offset_arg,data.data.index,tool,call)
-        if(data.data instanceof HMemberExpr||!data.data.is_string)
-            tool.push(new OFFSET_SET(data_arg,offset_arg,value_arg))
-        else tool.push(new OFFSET_STR_SET(data_arg,offset_arg,value_arg))
-    }
-    if(data.data instanceof HReferenceExpr){
-        //解引用写:目标本身是槽里的地址,所以用值形式
-        const data_arg=fast_call(IRArgs.reg(tool.id()),data.data.target,tool,call)
-        tool.push(new MOV(data_arg,value_arg))
-    }
+    const left=tool.temp_alloc()
+    const right=tool.temp_alloc()
+    left_addr(IRArgs.reg(left),data.data,tool,call)
+    expr_set(IRArgs.reg(right),data.value,tool,call)
+    tool.push(new MOV(IRArgs.value(left),IRArgs.value(right)))
 }
-const I_Await:slang_ir_factory=(data:HAwait,tool,call)=>{
-    const block_id=tool.block_id
-    const id=tool.create()
-    tool.block_id=id
-    call(data.command)
-    tool.block_id=block_id
-    tool.push(new THREAD(IRArgs.reg(id),IRArgs.reg(0)))
+const I_Label:slang_ir_factory=(data:HLabel,tool,call)=>{
+    tool.offset.set(data.name,tool.offset.get(tool.block_id))
+    tool.push(new JMP(IRArgs.reg(data.name),IRArgs.reg(0)))
+    tool.create(data.name)
+    tool.block_id=data.name
 }
-const I_ListCommand:slang_ir_factory=(data:HListCommand,tool,call)=>{
-    data.commands.forEach(call)
+const I_Goto:slang_ir_factory=(data:HGoto,tool,call)=>{
+    tool.push(new JMP(IRArgs.reg(data.label),IRArgs.reg(0)))
 }
-//表达式语句:把表达式自己的指令发出来就行(结果没人用)
-const I_ExprCommand:slang_ir_factory=(data:HExprCommand,tool,call)=>{
-    call(data.data)
+const I_VM:slang_ir_factory=(data:HVM,tool,call)=>{
+    const param1=tool.temp_alloc()
+    const param2=tool.temp_alloc()
+    const param3=tool.temp_alloc()
+    expr_set(IRArgs.reg(param1),data.param[0],tool,call)
+    expr_set(IRArgs.reg(param2),data.param[1],tool,call)
+    expr_set(IRArgs.reg(param3),data.param[2],tool,call)
+    tool.push(VMMap.get(data.data)(IRArgs.reg(param1),IRArgs.reg(param2),IRArgs.reg(param3)))
 }
 const I_Return:slang_ir_factory=(data:HReturn,tool,call)=>{
-    const ret=fast_call(IRArgs.reg(tool.id()),data.data,tool,call)
-    tool.push(new PARAM_SET(IRArgs.reg(0),ret))
+    const temp=tool.temp_alloc()
+    expr_set(IRArgs.reg(temp),data.data,tool,call)
+    tool.push(new PUSH(IRArgs.value(temp)))
     tool.push(new RET(IRArgs.reg(1)))
 }
 const I_If:slang_ir_factory=(data:HIfStatement,tool,call)=>{
-    const id=tool.block_id
-    //条件要留在槽里:一次判真跳,一次就地取反再判
-    const condition=IRArgs.reg(tool.id())
-    const condition_value=fast_call(condition,data.condition,tool,call)
-    const true_id=tool.create()
-    const false_id=tool.create()
-    tool.block_id=true_id
+    const block_id=tool.block_id
+    const cond=tool.temp_alloc()
+    const true_block=tool.create()
+    const false_block=tool.create()
+    const after_block=tool.create()
+    tool.offset.set(true_block,tool.offset.get(tool.block_id))
+    tool.offset.set(false_block,tool.offset.get(tool.block_id))
+    tool.offset.set(after_block,tool.offset.get(tool.block_id))
+    expr_set(IRArgs.reg(cond),data.condition,tool,call)
+    tool.push(new CZ(IRArgs.reg(true_block),IRArgs.reg(0),IRArgs.reg(cond)))
+    tool.push(new NOT(IRArgs.reg(cond),IRArgs.value(cond)))
+    tool.push(new CZ(IRArgs.reg(false_block),IRArgs.reg(0),IRArgs.reg(cond)))
+    tool.block_id=true_block
     call(data.commands)
-    tool.block_id=false_id
+    tool.push(new JMP(IRArgs.reg(after_block),IRArgs.reg(0)))
+    tool.block_id=false_block
     call(data.else_)
-    tool.block_id=id
-    tool.push(new CZ(IRArgs.reg(true_id),IRArgs.reg(0),condition_value))
-    tool.push(new NOT(condition,read(condition)))
-    tool.push(new CZ(IRArgs.reg(false_id),IRArgs.reg(0),read(condition)))
+    tool.push(new JMP(IRArgs.reg(after_block),IRArgs.reg(0)))
+    tool.block_id=after_block
 }
-const I_While:slang_ir_factory=(data:HWhileStatement,tool,call)=>{
-    const id=tool.block_id
-    const loop_id=tool.create()
-    const body_id=tool.create()
-    //条件放块首,每轮回到这里重新求值,循环体不会在条件为假后再跑一次
-    tool.block_id=loop_id
-    tool.loop_id.push(loop_id)
-    const condition_arg=fast_call(IRArgs.reg(tool.id()),data.condition,tool,call)
-    tool.push(new CZ(IRArgs.reg(body_id),IRArgs.reg(0),condition_arg))
-    tool.block_id=body_id
-    call(data.commands)
-    tool.push(new JMP(IRArgs.reg(loop_id),IRArgs.reg(0)))
-    tool.loop_id.pop()
-    tool.block_id=id
-    tool.push(new CALL(IRArgs.reg(loop_id),IRArgs.reg(2)))
+const I_Await:slang_ir_factory=(data:HAwait,tool,call)=>{
+    const block_id=tool.block_id
+    const block=tool.create()
+    tool.offset.set(block,tool.offset.get(tool.block_id))
+    tool.push(new THREAD(IRArgs.reg(block),IRArgs.reg(0)))
+    tool.block_id=block
+    call(data.command)
+    tool.block_id=block_id
 }
-const I_Break:slang_ir_factory=(data:HBreak,tool,call)=>{
-    tool.push(new RET(IRArgs.reg(2)))
+const I_Try:slang_ir_factory=(data:HTryStatement,tool,call)=>{
+    const block=tool.block_id
+    const try_block=tool.create()
+    const catch_block=tool.create()
+    const finally_block=tool.create()
+    tool.offset.set(try_block,tool.offset.get(tool.block_id))
+    tool.offset.set(catch_block,tool.offset.get(tool.block_id))
+    tool.offset.set(finally_block,tool.offset.get(tool.block_id))
+    tool.push(new INT_REGISTER(IRArgs.reg(catch_block)))
+    tool.push(new CALL(IRArgs.reg(try_block),IRArgs.reg(0)))
+    tool.block_id=try_block
+    call(data.try_)
+    tool.push(new CALL(IRArgs.reg(finally_block),IRArgs.reg(0)))
+    tool.block_id=catch_block
+    tool.push(new INT_GET(IRArgs.reg(data.iden)))
+    call(data.catch_)
+    tool.push(new CALL(IRArgs.reg(finally_block),IRArgs.reg(0)))
+    tool.block_id=finally_block
+    call(data.finally_)
+    tool.block_id=block
 }
-const I_Continue:slang_ir_factory=(data:HContinue,tool,call)=>{
-    tool.push(new JMP(IRArgs.reg(tool.loop()),IRArgs.reg(0)))
+const I_Throw:slang_ir_factory=(data:HThrow,tool,call)=>{
+    const temp=tool.temp_alloc()
+    expr_set(IRArgs.reg(temp),data.data,tool,call)
+    tool.push(new INT(IRArgs.reg(temp)))
 }
-const I_VM:slang_ir_factory=(data:HVM,tool,call)=>{
-    //内联指令的操作数先各自求值到一个槽,VMMap 再按该指令的语义决定哪个操作数取值、哪个取槽
-    let param_list:IRArgs[]=[]
-    for(const [index,param] of data.param.entries()){
-        const arg=IRArgs.reg(tool.id())
-        tool.ls_arg=arg
-        call(param)
-        param_list[index]=arg
-    }
-    tool.push(VMMap.get(data.data)(...param_list))
+const I_Delete:slang_ir_factory=(data:HDelete,tool,call)=>{
+    const temp=tool.temp_alloc()
+    left_addr(IRArgs.reg(temp),data.expr,tool,call)
+    tool.push(new DELETE(IRArgs.value(temp),IRArgs.value(0)))
+}
+const I_ListCommand:slang_ir_factory=(data:HListCommand,tool,call)=>{
+    for(const command of data.commands)
+        call(command)
 }
 export default new Map<any,slang_ir_factory>([
     [HAssign,I_Assign],
-    [HAwait,I_Await],
-    [HListCommand,I_ListCommand],
-    [HExprCommand,I_ExprCommand],
+    [HLabel,I_Label],
+    [HGoto,I_Goto],
+    [HVM,I_VM],
     [HReturn,I_Return],
     [HIfStatement,I_If],
-    [HWhileStatement,I_While],
-    [HBreak,I_Break],
-    [HContinue,I_Continue],
-    [HVM,I_VM],
+    [HAwait,I_Await],
+    [HTryStatement,I_Try],
+    [HThrow,I_Throw],
+    [HDelete,I_Delete],
+    [HListCommand,I_ListCommand],
 ])

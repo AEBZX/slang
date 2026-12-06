@@ -1,5 +1,5 @@
-import {ast_data, ASTTree} from '../data'
 import PeepholeTool, {PeepholeTree} from './tool'
+
 export type desugar_visitor=(node:PeepholeTree,call:(node:PeepholeTree)=>PeepholeTree)=>PeepholeTree
 export default class Desugar extends PeepholeTool{
     ref:Map<any,desugar_visitor>=new Map()
@@ -16,7 +16,7 @@ export default class Desugar extends PeepholeTool{
         return this
     }
     run(node:PeepholeTree[]):PeepholeTree[]{
-        let generate=(node:PeepholeTree):PeepholeTree=>{
+        const generate=(node:PeepholeTree):PeepholeTree=>{
             for(let [k,v] of this.ref)
                 if(node instanceof k)
                     return v(node,generate)
