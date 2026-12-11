@@ -71,27 +71,7 @@ const D_Value:slang_desugar_visitor=(node:Value,call)=>{
     return call(new Module(node.modifiers,node instanceof BooleanType?'boolean':'number',node.children))
 }
 const D_Operation:slang_desugar_visitor=(node:Operation,call)=>{
-    const first=Array.from(node.command.params.keys())[0]
-    let commands=node.command.body
-    if(first!=null){
-        const param_type=node.command.params.get(first)
-        const self=new IdentifierExpr(first)
-        self.type=new ReferenceType(param_type,'identifier')
-        if(param_type instanceof ReferenceType){
-            commands=new ListCommand([
-                new VarDecl('this',param_type,new AddressPrefix(self)),
-                node.command.body
-            ])
-        }else{
-            const target=new IdentifierExpr('this')
-            target.type=new ReferenceType(param_type,'identifier')
-            commands=new ListCommand([
-                new VarDecl('this',param_type,self),
-                node.command.body
-            ])
-        }
-    }
-    const fn=new Function(node.modifiers,node.oper,new Map(),node.command.params,node.command.ret,commands)
+    const fn=new Function(node.modifiers,node.oper,new Map(),node.command.params,node.command.ret,node.command.body)
     fn.operation=true
     fn.index=node.index
     return call(fn)

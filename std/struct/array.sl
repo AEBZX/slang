@@ -1,4 +1,4 @@
-std:module{
+﻿std:module{
     public static sync array:class<T>{
         public unstatic sync data:@T[];
         public unstatic sync index:number;
@@ -22,54 +22,54 @@ std:module{
                 this.index=this.index+1;
             }
         }
-        public unstatic sync assign: operation '=' (self:array<@T>&, data:@T[])=>array<@T>&{
+        public unstatic sync assign: operation '=' (data:@T[])=>array<@T>&{
             var tmp:@T[]=[];
             var k:number=0;
             foreach(x:data){
                 tmp[k]=x;
                 k=k+1;
             }
-            self.data=tmp;
-            self.index=k;
-            return self;
+            this.data=tmp;
+            this.index=k;
+            return this;
         }
-        assign: operation '=' (self:array<@T>&, data:@T[],air:number)=>array<@T>&{
+        assign: operation '=' (data:@T[],air:number)=>array<@T>&{
             var tmp:@T[]=[];
             var k:number=0;
             foreach(x:data){
                 tmp[k]=x;
                 k=k+1;
             }
-            self.data=tmp;
-            self.index=k;
-            return self;
+            this.data=tmp;
+            this.index=k;
+            return this;
         }
-        assign: operation '=' (self:array<@T>&, data:array<@T>)=>array<@T>&{
+        assign: operation '=' (data:array<@T>)=>array<@T>&{
             var tmp:@T[]=[];
             var k:number=0;
             foreach(x:data.data){
                 tmp[k]=x;
                 k=k+1;
             }
-            self.data=tmp;
-            self.index=k;
-            return self;
+            this.data=tmp;
+            this.index=k;
+            return this;
         }
-        assign: operation '=' (self:array<@T>&, data:array<@T>,air:number)=>array<@T>&{
+        assign: operation '=' (data:array<@T>,air:number)=>array<@T>&{
             var tmp:@T[]=[];
             var k:number=0;
             foreach(x:data.data){
                 tmp[k]=x;
                 k=k+1;
             }
-            self.data=tmp;
-            self.index=k;
-            return self;
+            this.data=tmp;
+            this.index=k;
+            return this;
         }
         public unstatic sync size:number(){
             return this.index;
         }
-        at: operation [] (self:array<@T>&, index:number)=>@T{
+        at: operation [] (index:number)=>@T{
             if(index<0)throw "index out of range";
             if(!(index<this.index))throw "index out of range";
             return this.data[index];

@@ -1,11 +1,11 @@
-import {describe, expect, it} from 'vitest'
+﻿import {describe, expect, it} from 'vitest'
 import {run_to_check, run_to_desugar} from '../helpers'
 
 //operation 重载决议语义:决议输入为接收者类型,形参约定=[接收者,...实参];
 //引用串为相对名 <运算符>@<序号>,脱糖落地为 a.<运算符>@<序号>(实参) 成员调用
 const OP_CLASS = `app: module {
     c: class {
-        add: operation '+' (x: c, y: c) => c { return x; }
+        add: operation '+' (y: c) => c { return this; }
     }
     main: void() {
         var a: c = new c();
@@ -38,7 +38,7 @@ app: module {
     it('() 调用重载', () => {
         const {files, scope} = run_to_check(`app: module {
     c: class {
-        call: operation () (x: c) => number { return 1; }
+        call: operation () () => number { return 1; }
     }
     main: void() {
         var a: c = new c();
@@ -53,7 +53,7 @@ app: module {
     it('[] 索引重载', () => {
         const {files, scope} = run_to_check(`app: module {
     c: class {
-        get: operation [] (x: c, i: number) => number { return 1; }
+        get: operation [] (i: number) => number { return 1; }
     }
     main: void() {
         var a: c = new c();
@@ -70,7 +70,7 @@ describe('check overload: ++/-- 重载', () => {
     it('postfix++ 命中 (操作数) 单参重载', () => {
         const {files, scope} = run_to_check(`app: module {
     c: class {
-        inc: operation '++' (x: c) => c { return x; }
+        inc: operation '++' () => c { return this; }
     }
     main: void() {
         var a: c = new c();
@@ -85,7 +85,7 @@ describe('check overload: ++/-- 重载', () => {
     it('prefix++ 命中同一个 (操作数) 单参重载', () => {
         const {files, scope} = run_to_check(`app: module {
     c: class {
-        inc: operation '++' (x: c) => c { return x; }
+        inc: operation '++' () => c { return this; }
     }
     main: void() {
         var a: c = new c();
@@ -102,7 +102,7 @@ describe('check overload: 初始化与赋值重载', () => {
     it('var 声明的 = 重载命中(第三形参为滚木 number)', () => {
         const {files, scope} = run_to_check(`app: module {
     c: class {
-        mk: operation '=' (x: c, y: c, air: number) => c { return x; }
+        mk: operation '=' (y: c, air: number) => c { return this; }
     }
     main: void() {
         var a: c = new c();
@@ -119,8 +119,8 @@ describe('check overload: 决议失败', () => {
     it('两个相同签名 operation 无法具体性决议', () => {
         const {scope} = run_to_check(`app: module {
     c: class {
-        p: operation '+' (x: c, y: c) => c { return x; }
-        q: operation '+' (x: c, y: c) => c { return y; }
+        p: operation '+' (y: c) => c { return this; }
+        q: operation '+' (y: c) => c { return y; }
     }
     main: void() {
         var a: c = new c();
@@ -133,7 +133,7 @@ describe('check overload: 决议失败', () => {
     it('参数不匹配且无内建时报错', () => {
         const {scope} = run_to_check(`app: module {
     c: class {
-        add: operation '+' (x: c, y: c) => c { return x; }
+        add: operation '+' (y: c) => c { return this; }
     }
     main: void() {
         var a: c = new c();

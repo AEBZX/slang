@@ -1,4 +1,4 @@
-import {
+﻿import {
     class_generic_type,
     fast_cast,
     fast_operation,
@@ -208,7 +208,6 @@ const Type_Arguments:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
         return
     if(expr_type instanceof LambdaType){
         //是否是overload(是不是函数,不是函数当lambda变量)
-        //成员方法调用需要绑定函数符号,否则构造函数内调用会落到 CALL 0
         if(ast.expr instanceof MemberPostfix){
             const mhost=type_view(ast.expr.expr.type)
             if(mhost instanceof ClassType){
@@ -227,7 +226,7 @@ const Type_Arguments:slang_check_visitor=(ast:ArgumentsPostfix,scope,call)=>{
             scope.thr('参数或者泛型不相容',ast)
             return
         }
-        //函数调用:成员调用取宿主 field,普通调用取符号表
+        //函数调用
         let candidates:Function[]
         if(ast.expr instanceof MemberPostfix){
             const host=type_view(ast.expr.expr.type)

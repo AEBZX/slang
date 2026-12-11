@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest'
+﻿import {describe, expect, it} from 'vitest'
 import {run_to_check, run_to_desugar} from '../helpers'
 
 const flatten=(node:any,out:any[]=[],seen=new Set<any>())=>{
@@ -77,7 +77,7 @@ describe('check cast: 调用实参', () => {
         to: cast number (x: d) => number { return 1; }
     }
     c: class {
-        add: operation '+' (x: c, y: number) => c { return x; }
+        add: operation '+' (y: number) => c { return this; }
     }
     main: void() {
         var a: c = new c();

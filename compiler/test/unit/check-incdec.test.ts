@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest'
+﻿import {describe, expect, it} from 'vitest'
 import {run_to_check} from '../helpers'
 
 //++/-- 的左值约束([static.type]/2):内置路径要求操作数为 number 左值(引用);
@@ -37,7 +37,7 @@ describe('check incdec: 重载路径', () => {
     it('类实例命中 ++ 重载时不要求左值', () => {
         expect(ok(`app: module {
     c: class {
-        inc: operation '++' (x: c) => c { return x; }
+        inc: operation '++' () => c { return this; }
     }
     main: void() {
         var a: c = new c();

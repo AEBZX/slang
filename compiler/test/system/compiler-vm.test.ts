@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest'
+﻿import {describe, expect, it} from 'vitest'
 import {execFileSync} from 'node:child_process'
 import {existsSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -30,7 +30,7 @@ const cases: [string, string, string][] = [
     ['ref-write', 'app: module { f: void(d: number&) { d = 7; } main: void() { var x: number = 0; f(&x); if (x == 7) { vm("in", 0, "ref", 0); } } }', 'ref'],
     ['temp-receiver', 'app: module { C: class { public unstatic sync x: number; public unstatic sync constructor: void(v: number) { this.x = v; } public unstatic sync get: number() { return this.x; } } main: void() { if (new C(5).get() == 5) { vm("in", 0, "temp", 0); } } }', 'temp'],
     ['this-ref', 'app: module { C: class { public unstatic sync x: number; public unstatic sync constructor: void(v: number) { this.x = v; } public unstatic sync bump: void() { this.x = this.x + 1; } public unstatic sync reset: void(v: number) { this = new C(v); } public unstatic sync get: number() { return this.x; } } main: void() { var a: C = new C(1); a.bump(); a.reset(9); if (a.get() == 9) { vm("in", 0, "thisref", 0); } } }', 'thisref'],
-    ['op-this', `app: module { C: class { public unstatic sync x: number; public unstatic sync constructor: void(v: number) { this.x = v; } plus: operation '+' (self: C&, o: C) => number { this.x = this.x + o.x; return this.x; } } main: void() { var a: C = new C(1); var b: C = new C(2); var r: number = a + b; if (r == 3) { if (a.x == 3) { vm('in', 0, 'opthis', 0); } } } }`, 'opthis'],
+    ['op-this', `app: module { C: class { public unstatic sync x: number; public unstatic sync constructor: void(v: number) { this.x = v; } plus: operation '+' (o: C) => number { this.x = this.x + o.x; return this.x; } } main: void() { var a: C = new C(1); var b: C = new C(2); var r: number = a + b; if (r == 3) { if (a.x == 3) { vm('in', 0, 'opthis', 0); } } } }`, 'opthis'],
 ]
 
 const run_vm = (dir: string, name: string, src: string, input?: string, extra_env?: NodeJS.ProcessEnv) => {

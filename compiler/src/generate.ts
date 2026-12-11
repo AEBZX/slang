@@ -158,7 +158,7 @@ export default new Generate().use(new Map<any,slang_generate_visitor>([
     head.push(id_space)
     let code:Buffer[]=[]
     code.push(Buffer.from('CODE_START','utf-8'))
-    for(const [number,data] of scope.code){
+    for(const [number,data] of [...scope.code.entries()].sort((a,b)=>a[0]-b[0])){
         let code_data:Buffer[]=[]
         code_data.push(Buffer.from('BLOCK_START','utf-8'))
         let id=Buffer.alloc(4)

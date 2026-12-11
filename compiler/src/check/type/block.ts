@@ -11,7 +11,8 @@ import {
     Operation,
     ReferenceType,
     Value,
-    Variable
+    Variable,
+    VoidType
 } from '../../utils'
 import {instance_field, slang_check_visitor, symbol_iden, type_view} from '../tool'
 
@@ -77,15 +78,14 @@ const Type_Variable:slang_check_visitor=(ast:Variable,scope,call)=>{
     call(ast.value,3,scope)
 }
 const Type_Operation:slang_check_visitor=(ast:Operation,scope,call)=>{
-    const first=ast.command.params.values().next().value
-    if(first instanceof ReferenceType){
-        scope=scope.enter()
-        scope.set('this',first)
-        call(ast.command,3,scope)
-        scope=scope.leave()
-        return
-    }
+    const host=scope.get('this')
+    const host_type=host instanceof ReferenceType?host.t:host
+    if(host_type instanceof ClassType&&!ast.command.params.has('this'))
+        ast.command.params=new Map([['this',new ReferenceType(host_type,'identifier')],...ast.command.params])
+    scope=scope.enter()
+    scope.set('this',host_type!=null?new ReferenceType(host_type,'identifier'):new VoidType())
     call(ast.command,3,scope)
+    scope=scope.leave()
 }
 const Type_Cast:slang_check_visitor=(ast:Cast,scope,call)=>{
     call(ast.t,3,scope)

@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest'
+﻿import {describe, expect, it} from 'vitest'
 import {run_to_check, run_to_ir} from '../helpers'
 import {BINARY, MOV} from '../../src/utils'
 
@@ -53,7 +53,7 @@ describe('ir minus: 重载负号', () => {
         //check 层:MinusPrefix 的 oper 绑定到 -@0([static.overload]/6)
         const {files} = run_to_check(`app: module {
     c: class {
-        neg: operation '-' (x: c) => c { return x; }
+        neg: operation '-' () => c { return this; }
     }
     main: void() {
         var a: c = new c();
@@ -67,7 +67,7 @@ describe('ir minus: 重载负号', () => {
         //IR 层:重载负号不是内置 sub
         const blocks = ir_blocks(`app: module {
     c: class {
-        neg: operation '-' (x: c) => c { return x; }
+        neg: operation '-' () => c { return this; }
     }
     main: void() {
         var a: c = new c();

@@ -1,4 +1,4 @@
-std:module{
+﻿std:module{
     public static sync bigint:class{
         public unstatic sync flag:boolean=true;
         public unstatic sync _data:number[];
@@ -129,13 +129,13 @@ std:module{
             r.flag=o.flag;
             return r;
         }
-        public unstatic sync add: operation '+' (self:bigint&, o:bigint)=>bigint{
-            return self._addSigned(o);
+        public unstatic sync add: operation '+' (o:bigint)=>bigint{
+            return this._addSigned(o);
         }
-        public unstatic sync sub: operation '-' (self:bigint&, o:bigint)=>bigint{
+        public unstatic sync sub: operation '-' (o:bigint)=>bigint{
             return this._addSigned(o._neg());
         }
-        public unstatic sync mul: operation '*' (self:bigint&, o:bigint)=>bigint{
+        public unstatic sync mul: operation '*' (o:bigint)=>bigint{
             var r:bigint=new bigint();
             if(this._len==0)return r;
             if(o._len==0)return r;
@@ -264,14 +264,14 @@ std:module{
             ret[1]=r;
             return ret;
         }
-        public unstatic sync div: operation '/' (self:bigint&, o:bigint)=>bigint{
+        public unstatic sync div: operation '/' (o:bigint)=>bigint{
             var dm:bigint[]=this.abs()._divMod(o.abs());
             var q:bigint=dm[0];
             q.flag=this.flag==o.flag;
             if(q._len==0)q.flag=true;
             return q;
         }
-        public unstatic sync mod: operation '%' (self:bigint&, o:bigint)=>bigint{
+        public unstatic sync mod: operation '%' (o:bigint)=>bigint{
             var dm:bigint[]=this.abs()._divMod(o.abs());
             var r:bigint=dm[1];
             r.flag=this.flag;
@@ -288,15 +288,15 @@ std:module{
             var c:number=this._cmpAbs(o);
             return c>0;
         }
-        public unstatic sync lt: operation '<' (self:bigint&, o:bigint)=>boolean{
+        public unstatic sync lt: operation '<' (o:bigint)=>boolean{
             return this._lt(o);
         }
-        public unstatic sync eq: operation '==' (self:bigint&, o:bigint)=>boolean{
+        public unstatic sync eq: operation '==' (o:bigint)=>boolean{
             if(!(this.flag==o.flag))return false;
             var c:number=this._cmpAbs(o);
             return c==0;
         }
-        public unstatic sync gt: operation '>' (self:bigint&, o:bigint)=>boolean{
+        public unstatic sync gt: operation '>' (o:bigint)=>boolean{
             return o._lt(this);
         }
         public unstatic sync toNumber:number(){
@@ -462,13 +462,13 @@ std:module{
             r._split(s,!s.flag);
             return r;
         }
-        public unstatic sync add: operation '+' (self:bignum&, o:bignum)=>bignum{
+        public unstatic sync add: operation '+' (o:bignum)=>bignum{
             return this._add(o);
         }
-        public unstatic sync sub: operation '-' (self:bignum&, o:bignum)=>bignum{
+        public unstatic sync sub: operation '-' (o:bignum)=>bignum{
             return this._add(o._neg());
         }
-        public unstatic sync mul: operation '*' (self:bignum&, o:bignum)=>bignum{
+        public unstatic sync mul: operation '*' (o:bignum)=>bignum{
             var a:bigint=this._scaled();
             var b:bigint=o._scaled();
             var factor:bigint=new bigint([0,0,0,1]);
@@ -479,7 +479,7 @@ std:module{
             r._split(p,!neg);
             return r;
         }
-        public unstatic sync div: operation '/' (self:bignum&, o:bignum)=>bignum{
+        public unstatic sync div: operation '/' (o:bignum)=>bignum{
             var a:bigint=this._scaled();
             var b:bigint=o._scaled();
             var factor:bigint=new bigint([0,0,0,1]);
@@ -495,15 +495,15 @@ std:module{
             var b:bigint=o._signedScaled();
             return a<b;
         }
-        public unstatic sync lt: operation '<' (self:bignum&, o:bignum)=>boolean{
+        public unstatic sync lt: operation '<' (o:bignum)=>boolean{
             return this._lt(o);
         }
-        public unstatic sync eq: operation '==' (self:bignum&, o:bignum)=>boolean{
+        public unstatic sync eq: operation '==' (o:bignum)=>boolean{
             var a:bigint=this._signedScaled();
             var b:bigint=o._signedScaled();
             return a==b;
         }
-        public unstatic sync gt: operation '>' (self:bignum&, o:bignum)=>boolean{
+        public unstatic sync gt: operation '>' (o:bignum)=>boolean{
             return o._lt(this);
         }
         public unstatic sync toNumber:number(){

@@ -1,4 +1,4 @@
-import {BlockType, Cast, Class, Enum, File, Function, Interface, Module, NumberType, Operation, Value, Variable} from '../utils'
+import {BlockType, Cast, Class, ClassType, Enum, File, Function, Interface, Module, NumberType, Operation, ReferenceType, Value, Variable} from '../utils'
 import {join_path, slang_check_visitor} from './tool'
 
 const Build_File:slang_check_visitor=(ast:File,scope,call)=>{
@@ -57,6 +57,11 @@ const Build_Class_Interface:slang_check_visitor=(ast:Class|Interface,scope,call)
     ast.global_local=scope.path.split('.')
     scope.global.set(scope.path,ast)
     ast.type=new BlockType(ast.global_local,ast.children.filter(i=>!i.modifiers._private))
+    const host=new ClassType(ast.global_local,ast.children.filter(i=>
+        i instanceof Operation||i instanceof Cast||i.modifiers.unstatic!==false))
+    for(const item of ast.children)
+        if(item instanceof Operation&&!item.command.params.has('this'))
+            item.command.params=new Map([['this',new ReferenceType(host,'identifier')],...item.command.params])
     const path=scope.path
     for(const item of ast.children) {
         if(item instanceof Operation||item instanceof Cast){

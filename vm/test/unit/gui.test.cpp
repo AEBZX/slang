@@ -72,8 +72,6 @@ TEST_CASE("gui: headless window ids and html routing", "[gui]")
 
 TEST_CASE("gui: real webview renders html", "[gui]")
 {
-    if (!gui_test_enabled())
-        SKIP("GUI 真实窗口测试默认跳过,设 SLANG_GUI_TEST=1 运行");
     gui::set_headless(false);
     if (!gui::available())
         SKIP("WebView2 运行时不可用,跳过真实窗口测试");

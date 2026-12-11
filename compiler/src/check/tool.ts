@@ -1,4 +1,4 @@
-import {
+﻿import {
     ArrayType,
     ASTTree,
     Block,
@@ -525,6 +525,11 @@ export function instance_field(children:Block[],with_private:boolean){
 }
 function operation_candidates(scope:Scope,oper:string,left:Type){
     left=to_right(left)
+    if(left instanceof ClassType&&!left.field.some(i=>i instanceof Operation)){
+        const block=scope.get(left.local.join('.'))
+        if(block instanceof Class)
+            left=new ClassType(left.local,instance_field(block.children,true))
+    }
     let candidates:Operation[]
     if(left instanceof LiteralType)
         candidates=scope.operation_get(left)
@@ -532,7 +537,9 @@ function operation_candidates(scope:Scope,oper:string,left:Type){
         candidates=left.field.filter(i=>i instanceof Operation)
     else
         return null
-    return candidates.filter(i=>i.oper==oper)
+    return candidates.filter(i=>{
+        return i.oper==oper
+    })
 }
 //具体性决议:被参数更具体的其他存活候选覆盖则淘汰
 function operation_survivors(scope:Scope,ast:ASTTree,oper:string,candidates:Operation[]){
@@ -552,11 +559,25 @@ function operation_survivors(scope:Scope,ast:ASTTree,oper:string,candidates:Oper
     }
     return survivors[0]
 }
+//接收者比较:类只要 local 相同就算同一个接收者
+//(方法形参里的 this 带实例字段表,调用点的左操作数类型不带,直接 type_sub 会误判)
+function receiver_is(scope:Scope,decl:Type,left:Type){
+    const l=to_right(left)
+    const d=decl instanceof ReferenceType?decl.t:decl
+    if(d instanceof ClassType&&l instanceof ClassType)
+        return d.local.join('.')==l.local.join('.')
+    return type_sub(decl,l,scope)
+}
 export function operation_get(scope:Scope,ast:ASTTree,oper:string,left:Type,...param:Type[]){
     const candidates=operation_candidates(scope,oper,left)
     if(candidates==null)return null
     return operation_survivors(scope,ast,oper,
-        candidates.filter(i=>param_check(ast,i.command.params,[to_right(left),...param],new Map(),[],scope)))
+        candidates.filter(i=>{
+            const iden=[...i.command.params.entries()]
+            if(iden.length==0)return false
+            if(!receiver_is(scope,iden[0][1],left))return false
+            return param_check(ast,new Map(iden.slice(1)),param,new Map(),[],scope)
+        }))
 }
 function operation_get_cast(scope:Scope,ast:ASTTree,oper:string,left:Type,param:Type[],exprs:(Expression|null)[]){
     const candidates=operation_candidates(scope,oper,left)
@@ -564,7 +585,7 @@ function operation_get_cast(scope:Scope,ast:ASTTree,oper:string,left:Type,param:
     return operation_survivors(scope,ast,oper,candidates.filter(i=>{
         const iden=Array.from(i.command.params.values())
         if(iden.length!=param.length+1)return false
-        if(!type_sub(iden[0],to_right(left),scope))return false
+        if(!receiver_is(scope,iden[0],left))return false
         for(let j=0;j<param.length;j++){
             if(type_sub(iden[j+1],param[j],scope))continue
             const expr=exprs[j]

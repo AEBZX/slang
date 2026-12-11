@@ -29,7 +29,7 @@ export function de_operation(ast:VarDecl|Assign|Expression,expr:Expression,oper:
             type instanceof NumberType?'number':'boolean'
         ),oper),[],[expr,...param])
     else{
-        //class就是调用内部函数
+        //class就是调用内部function
         ret=new ArgumentsPostfix(new MemberPostfix(expr,oper),[],param)
         ret.receiver_first=true
     }

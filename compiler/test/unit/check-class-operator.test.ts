@@ -1,10 +1,10 @@
-import {describe, expect, it} from 'vitest'
+﻿import {describe, expect, it} from 'vitest'
 import {run_to_check, run_to_desugar} from '../helpers'
 import {NumberType, Operation, Variable} from '../../src/utils'
 
 const CLASS_WITH_ADD = `app: module {
     c: class {
-        add: operation '+' (x: c, y: c) => c { return x; }
+        add: operation '+' (y: c) => c { return this; }
     }
     main: void() {
         var a: c = new c();

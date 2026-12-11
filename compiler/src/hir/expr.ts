@@ -1,4 +1,4 @@
-﻿import {member_visit, register_label, slang_hir_visitor} from './tool'
+import {member_visit, register_label, slang_hir_visitor} from './tool'
 import {
     AddressPrefix,
     ArgumentsPostfix,
@@ -125,6 +125,24 @@ const H_Member:slang_hir_visitor=(node:MemberPostfix,scope,call)=>{
     }
     //这种情况得研究一下,就是成员链,先把最前面的看一下是不是link
     if(scope.link_get(chain[0])!=null)chain[0]=scope.link_get(chain[0])
+    //整条链就是一个block
+    {
+        const raw=[...chain.chain]
+        if(scope.link_get(raw[0])!=null)raw[0]=scope.link_get(raw[0])
+        let full=raw.join('.')
+        let direct=scope.symbol_get(full)
+        if(direct==null&&raw.length>1){
+            //别名没查到时的兜底
+            const tail=raw.slice(1).join('.')
+            const hit=scope.symbol_get(tail)
+            if(hit!=null){
+                full=tail
+                direct=hit
+            }
+        }
+        if(direct!=null)
+            return new HIdentifierExpr(direct,scope.symbol_func_get(full)!=null,chain.catch_,chain.alloc_offset,(node.type as any)??undefined)
+    }
     //第一个如果是block就继续,否则处理成index链
     if(scope.get_mark(scope.symbol_get(chain[0])))
         return chain_index(new HIdentifierExpr(

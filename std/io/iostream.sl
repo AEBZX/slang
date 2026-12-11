@@ -1,4 +1,4 @@
-std:module{
+﻿std:module{
     public static sync out:class{
         public size:number;
         public count:number;
@@ -13,13 +13,13 @@ std:module{
             this.data=[];
             this.count=0;
         }
-        put: operation '<<' (self:out&, data:number[])=>out&{
+        put: operation '<<' (data:number[])=>out&{
             foreach(c:data){
-                self.data[self.count]=c;
-                self.count=self.count+1;
+                this.data[this.count]=c;
+                this.count=this.count+1;
             }
-            if(!(self.count<self.size))self.flush();
-            return self;
+            if(!(this.count<this.size))this.flush();
+            return this;
         }
     }
     public static sync in:class{
@@ -27,10 +27,10 @@ std:module{
         public unstatic sync constructor:void(sync_in:boolean){
             this.sync_in=sync_in;
         }
-        get: operation '>>' (self:in&, data:number[]&)=>in&{
+        get: operation '>>' (data:number[]&)=>in&{
             vm('in',1,0,0);
             vm('out',0,data,0);
-            return self;
+            return this;
         }
     }
     public static stdout:out=new out(1);

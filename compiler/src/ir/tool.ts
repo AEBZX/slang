@@ -3,6 +3,7 @@ import {
     BINARY,
     BIT_NOT,
     CALL,
+    ClassType,
     CZ,
     DELETE,
     HExpr,
