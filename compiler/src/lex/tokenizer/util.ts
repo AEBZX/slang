@@ -1,10 +1,15 @@
 import {TokenizerTool} from './model'
 
 export function matchStr(value:string,tool:TokenizerTool){
+    tool.backup()
     for(const i of value){
-        if(tool.peek()!==i)return false
+        if(tool.peek()!==i){
+            tool.restore()
+            return false
+        }
         tool.next()
     }
+    tool.clean()
     return true
 }
 export function matchRegex(value:RegExp,tool:TokenizerTool){

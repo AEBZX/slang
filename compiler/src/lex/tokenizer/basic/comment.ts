@@ -10,8 +10,8 @@ export function isLineComment(tool:TokenizerTool){
 export function isBlockComment(tool:TokenizerTool){
     return matchStr(block_comment_start,tool)
 }
-export function matchLineComment(tool:TokenizerTool):Token{
-    //信任isLineComment=true,所以不需要消费//
+export function matchLineComment(tool:TokenizerTool):Token|null{
+    if(!isLineComment(tool))return null
     //这里直接写是因为消费这个绝对不换行
     let line:Set<number>=new Set<number>([tool.line])
     let line_data:string[]=[]
@@ -40,7 +40,8 @@ export function matchLineComment(tool:TokenizerTool):Token{
         }
     }
 }
-export function matchBlockComment(tool:TokenizerTool):Token{
+export function matchBlockComment(tool:TokenizerTool):Token|null{
+    if(!isBlockComment(tool))return null
     let line:Set<number>=new Set<number>([tool.line])
     let line_data:string[]=[]
     let data=block_comment_start

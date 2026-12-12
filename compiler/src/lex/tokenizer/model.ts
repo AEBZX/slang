@@ -83,6 +83,10 @@ export class TokenizerTool{
         this.backup_index.push(this.index)
         this.backup_line.push(this.line)
     }
+    clean(){
+        this.backup_index.pop()
+        this.backup_line.pop()
+    }
     restore(){
         const index=this.backup_index.pop()
         const line=this.backup_line.pop()
