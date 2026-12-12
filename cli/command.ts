@@ -254,7 +254,7 @@ function benchmark(avg:boolean=false){
         const start=Date.now()
         run()
         const end=Date.now()
-        return start-end
+        return end-start
     }
     if(!avg) {
         console.log('time:' + r() + 'ms')
