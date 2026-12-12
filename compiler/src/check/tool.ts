@@ -434,7 +434,7 @@ export function generic_type_get(type:Type,generic:Map<string,Type>):Type{
     return type
 }
 export function generic_field_get(ast:Block,generic:Map<string,Type>):Block{
-    //浅拷贝 AST 节点:structuredClone 会被 parent/命令里的循环引用打爆
+    //浅拷贝,深拷贝会炸
     const clone=<T extends object>(obj:T):T=>Object.assign(Object.create(Object.getPrototypeOf(obj)),obj)
     if(ast instanceof Variable){
         const ret=clone(ast)

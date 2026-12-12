@@ -17,7 +17,7 @@ void util::init(const std::vector<std::string>& args)
 
 void util::print(const std::string& data)
 {
-    std::cout << data << std::endl;
+    std::cout << data;
 }
 
 std::string util::input()

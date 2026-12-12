@@ -181,8 +181,18 @@ string: class {
 
 ## 运行与测试
 
+编译走工具链：cli 收集项目里的 `.sl` 源码，动态 import `venv/compiler.js` 的默认导出
+`compile(sources, plugin, config)` 并把返回的字节码写成 `.sbin`：
+
 ```shell
-node compiler/dist/cli.js compiler --dir <项目目录> --ignore venv --output t --optimize 0
+slang compiler        # 或 slang go = compiler + run
+```
+
+编译器本身是纯库（没有命令行入口），程序化调用：
+
+```js
+import compile from './compiler/dist/cli.js'
+const sbin = compile(sources, [], {optimize: 0})
 ```
 
 测试：

@@ -75,6 +75,7 @@ TEST_CASE("gui: real webview renders html", "[gui]")
     gui::set_headless(false);
     if (!gui::available())
         SKIP("WebView2 运行时不可用,跳过真实窗口测试");
+
     const int id = gui::open("slang-gui-test", "<html><head><title>slang-gui-title</title></head><body><h1>slang gui</h1></body></html>");
     REQUIRE(id > 0);
     REQUIRE(wait_for([&] { return gui::window_count() >= 1; }, 10000));

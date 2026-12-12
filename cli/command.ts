@@ -10,11 +10,12 @@ import {
     write_project_config
 } from './utils'
 import {input, select} from '@inquirer/prompts'
-import {existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import {createHash} from 'node:crypto'
 import {spawnSync} from 'node:child_process'
+import {pathToFileURL} from 'node:url'
 
 async function init(yes:boolean=false){
     //默认为当前目录名
@@ -64,7 +65,6 @@ async function init(yes:boolean=false){
         throw new Error('文件校验失败')
     mkdirSync(path.join(process.cwd(),venv),{recursive:true})
     writeFileSync(path.join(process.cwd(),venv,'compiler.js'),_compiler,'utf-8')
-    //+ 优先级高于 ==,必须加括号;Windows 下补 .exe 后缀
     writeFileSync(path.join(process.cwd(),venv,'vm'+(os.type()=='Windows_NT'?'.exe':'')),_vm)
     const write:ProjectConfig={
         name,
@@ -134,7 +134,6 @@ async function uninstall(name:string){
     if(!config.dependency.find((item)=>item.name==name))
         throw new Error(`${name}未安装`)
     console.log(`uninstall ${name}`)
-    //找到需要连带删除的(lock 可能不含该条目,如旧项目,需判空)
     let lock=config.lock?.find(i=>i.name==name)
     let dependencies:string[]=(lock?lock.dependencies:[]).map(i=>i.name).filter(i=>!config.dependency.find(j=>j.name==i))
         .filter(i=>!config.lock.map(j=>j.dependencies
@@ -221,36 +220,64 @@ async function register(username:string,email:string){
     await net.user.register(username,email)
     console.log('注册成功,token已发送到邮箱,请使用 config set token <token> 配置')
 }
-function compiler(cwd:string=process.cwd()){
-    //读取虚拟环境运行:编译器是 init 时下载到 venv/compiler.js 的 JS 文件,用 node 执行
+async function compiler(cwd:string=process.cwd()){
     let config=project_config(cwd)
     let venv=config.venv.dir||'venv'
-    //编译时忽略 venv 目录(非源码),但保留 lib(标准库需参与编译)
-    //slang.json 的 ignore 字段是给 publish 打包用的,不能直接用于编译
-    let ignore=venv
-    //output 传文件名(不含路径和后缀),compiler.js 会拼成 dir+'/'+output+'.sbin'
-    let outName=config.output.replace(/\.sbin$/,'')
-    spawnSync('node',[path.join(cwd,venv,'compiler.js')
-        ,'compiler','--dir',cwd,'--ignore',ignore
-            ,'--output',outName,'--optimize',config.optimize+''],{
-        stdio: 'inherit',
-        shell: true
-    })
+    const compiler_js=path.join(cwd,venv,'compiler.js')
+    if(!existsSync(compiler_js))
+        throw new Error(`没有找到编译器: ${compiler_js},请先 slang init`)
+    const sources:string[]=[]
+    const walk=(current:string)=>{
+        for(const entry of readdirSync(current,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){
+            if(entry.name==venv||entry.name=='node_modules')continue
+            const full=path.join(current,entry.name)
+            if(entry.isDirectory()){
+                walk(full)
+                continue
+            }
+            if(entry.name.endsWith('.sl'))
+                sources.push(readFileSync(full,'utf-8'))
+        }
+    }
+    walk(cwd)
+    if(sources.length==0)
+        throw new Error('没有找到 .sl 源文件: '+cwd)
+    const compile=(await import(pathToFileURL(compiler_js).href)).default
+    const sbin=await compile(sources,[],{optimize:config.optimize??0})
+    const output=config.output.endsWith('.sbin')?config.output:config.output+'.sbin'
+    writeFileSync(path.join(cwd,output),sbin)
+    console.log(`compiled ${sources.length} file(s) -> ${path.join(cwd,output)}`)
+}
+function benchmark(avg:boolean=false){
+    console.log('benchmark:')
+    const r=()=>{
+        const start=Date.now()
+        run()
+        const end=Date.now()
+        return start-end
+    }
+    if(!avg) {
+        console.log('time:' + r() + 'ms')
+        return
+    }
+    let use_time:number[]=[]
+    for(let i=0;i<10;i++){
+        console.log(i+':'+r()+'ms')
+        use_time.push(r())
+    }
+    console.log('avg: '+use_time.reduce((a,b)=>a+b,0)/use_time.length+'ms')
 }
 function run(cwd:string=process.cwd()){
     let config=project_config(cwd)
     let venv=config.venv.dir||'venv'
-    //output 可能不带 .sbin 后缀(手写 slang.json 时),兼容处理
     let sbin=config.output.endsWith('.sbin')?config.output:config.output+'.sbin'
-    //VM 是 init 时下载到 venv/vm(.exe) 的二进制,版本号字段不是路径
-    //vm 只接受一个参数:sbin 路径(没有 run 子命令)
     spawnSync(path.join(cwd,venv,'vm'+(os.type()=='Windows_NT'?'.exe':'')),[path.join(cwd,sbin)],{
         stdio: 'inherit',
         shell: true
     })
 }
-function go(){
-    compiler()
+async function go(){
+    await compiler()
     run()
 }
 export default {
@@ -266,5 +293,6 @@ export default {
     register,
     compiler,
     run,
-    go
+    go,
+    benchmark
 }
