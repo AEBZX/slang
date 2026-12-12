@@ -8,7 +8,6 @@
     "build": "node build-cli.mjs"
   },
   "bin": {
-    "slang": "../std/venv/cli.js"
   },
   "publishConfig": {
     "access": "public"
@@ -20,10 +19,12 @@
   "dependencies": {
     "commander": "^15.0.0",
     "rolldown": "^1.2.4",
-    "typescript": "^7.0.2",
     "vitest": "^4.1.10"
   },
   "devDependencies": {
-    "@types/node": "^26.2.0"
+    "@types/node": "^26.2.0",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "typescript-eslint": "^8.75.0"
   }
 }
