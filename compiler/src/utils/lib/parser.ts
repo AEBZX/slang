@@ -80,9 +80,7 @@ function loop_rule(name:string,data:ast_rule_param):ast_rule{
         data:[data]
     }
 }
-
 type rule_handler=(data:ast_rule,ref:Map<string,ast_rule>,stream:ParserStream)=>ast_data|string|null
-
 function parse_seg(data:ast_rule,ref:Map<string,ast_rule>,stream:ParserStream):ast_data{
     const ret:ast_data={type:data.name,children:new Map(),line:[]}
     const line:Set<string>=new Set()
