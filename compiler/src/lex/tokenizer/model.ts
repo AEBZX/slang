@@ -1,36 +1,5 @@
-import {Diagnostic, LEVELS, Logger, SourceLocation, SourceLocationToString} from '../../infrastructure/logger'
-export class LexLogger implements Logger{
-    error(message: string){
-        console.log(`${LEVELS.ERROR}${message}`)
-        process.exit(114514)
-    }
-    warn(message: string) {
-        console.log(`${LEVELS.WARN}${message}`)
-    }
-    info(message: string){
-        console.log(`${LEVELS.INFO}${message}`)
-    }
-    log(message:string){
-        console.log(`${LEVELS.LOG}${message}`)
-    }
-    auto(message: Diagnostic) {
-        switch (message.level){
-            case 'error':
-                this.error(message.message+'在'+SourceLocationToString(message.location))
-                process.exit(114514)
-                break
-            case 'warn':
-                this.warn(message.message+'在'+SourceLocationToString(message.location))
-                break
-            case 'info':
-                this.info(message.message+'在'+SourceLocationToString(message.location))
-                break
-            case 'log':
-                this.log(message.message+'在'+SourceLocationToString(message.location))
-                break
-        }
-    }
-}
+import {SourceLocation} from '../../infrastructure/logger'
+import {LexLogger} from '../model'
 export enum TokenType{
     NUMBER,
     STRING,

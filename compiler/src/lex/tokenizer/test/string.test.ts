@@ -1,7 +1,7 @@
 import {describe, test,expect,vi} from 'vitest'
-import {matchChar, matchString} from '../../src/lex/tokenizer/basic/string'
-import {TokenType} from '../../src/lex/tokenizer/model'
-import {tokenizer} from '../helper/lexer.helper'
+import {matchChar, matchString} from '../lib/string'
+import {TokenType} from '../model'
+import {tokenizer} from './lexer.helper'
 
 describe('分词器字符串,字符测试',()=>{
     test('正常情况',()=>{

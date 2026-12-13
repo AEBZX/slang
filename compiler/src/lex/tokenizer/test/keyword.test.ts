@@ -1,7 +1,7 @@
 import {describe, expect,test} from 'vitest'
-import {tokenizer} from '../helper/lexer.helper'
-import {matchSlangKeyword} from '../../src/lex/tokenizer/basic/keyword'
-import {TokenType} from '../../src/lex/tokenizer/model'
+import {tokenizer} from './lexer.helper'
+import {matchSlangKeyword} from '../lib/keyword'
+import {TokenType} from '../model'
 
 describe('分词器关键字测试',()=>{
     test('正常情况',()=>{

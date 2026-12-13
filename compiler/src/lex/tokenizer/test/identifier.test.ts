@@ -1,7 +1,7 @@
 import {describe, expect, test} from 'vitest'
-import {TokenType} from '../../src/lex/tokenizer/model'
-import {tokenizer} from '../helper/lexer.helper'
-import {matchIdentifier} from '../../src/lex/tokenizer/basic/identifier'
+import {TokenType} from '../model'
+import {tokenizer} from './lexer.helper'
+import {matchIdentifier} from '../lib/identifier'
 
 describe('分词器标识符测试',()=>{
     test('理想情况',()=>{

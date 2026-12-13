@@ -1,7 +1,7 @@
 import {afterEach, describe, test,expect} from 'vitest'
-import {TokenizerTool, TokenType} from '../../src/lex/tokenizer/model'
-import {matchBlockComment, matchLineComment} from '../../src/lex/tokenizer/basic/comment'
-import {tokenizer} from '../helper/lexer.helper'
+import {TokenizerTool, TokenType} from '../model'
+import {matchBlockComment, matchLineComment} from '../lib/comment'
+import {tokenizer} from './lexer.helper'
 describe('分词器注释测试',()=>{
     describe('单行注释测试',()=>{
         test('正常情况',()=>{

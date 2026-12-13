@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'vitest'
-import {TokenType} from '../../src/lex/tokenizer/model'
-import tokenizer from '../../src/lex/tokenizer'
+import {TokenType} from '../model'
+import tokenizer from '../index'
 
 describe('分词器测试',()=>{
     test('正常情况',()=>{
