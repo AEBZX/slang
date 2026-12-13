@@ -9,6 +9,10 @@ export function lexer(type:'slang'|'sasm',filename:string,code:string):Token[]{
     let tokenizer=new TokenizerTool(filename,code)
     let token:Token|null=null
     while(true){
+        if(tokenizer.peek()==' '||tokenizer.peek()=='\t'||tokenizer.peek()=='\n'){
+            tokenizer.next()
+            continue
+        }
         if(tokenizer.peek()==null){
             tokens.push({
                 type:TokenType.EOF,
@@ -21,9 +25,23 @@ export function lexer(type:'slang'|'sasm',filename:string,code:string):Token[]{
             })
             break
         }
-        token=matchLineComment(tokenizer)||matchBlockComment(tokenizer)||
-        matchString(tokenizer)||matchChar(tokenizer)||matchNumber(tokenizer)||
-        type=='slang'?matchSlangKeyword(tokenizer):matchSAsmKeyword(tokenizer)||matchIdentifier(tokenizer)
+        (()=>{
+            token=matchLineComment(tokenizer)
+            if(token!=null)return
+            token=matchBlockComment(tokenizer)
+            if(token!=null)return
+            token=matchString(tokenizer)
+            if(token!=null)return
+            token=matchChar(tokenizer)
+            if(token!=null)return
+            token=matchNumber(tokenizer)
+            if(token!=null)return
+            token=type==='slang'?matchSlangKeyword(tokenizer):matchSAsmKeyword(tokenizer)
+            if(token!=null)return
+            token=matchIdentifier(tokenizer)
+            if(token!=null)return
+            token=null
+        })()
         if(token==null){
             tokenizer.logger.auto({
                 level:'error',
