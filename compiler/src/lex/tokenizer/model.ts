@@ -37,6 +37,7 @@ export enum TokenType{
     IDENTIFIER,
     KEYWORD,
     COMMENT,
+    CHAR,
     EOF
 }
 export interface Token{
@@ -90,7 +91,7 @@ export class TokenizerTool{
     restore(){
         const index=this.backup_index.pop()
         const line=this.backup_line.pop()
-        if(!index||!line){
+        if(index==null||line==null){
             this.logger.error('没有备份点')
             return
         }

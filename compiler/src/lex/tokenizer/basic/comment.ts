@@ -1,29 +1,26 @@
 import {Token, TokenizerTool, TokenType} from '../model'
 import {matchStr} from '../util'
-const line_comment_start='//'
-const line_comment_end='\n'
-const block_comment_start='/*'
-const block_comment_end='*/'
+const LINE_COMMENT_START='//'
+const LINE_COMMENT_END='\n'
+const BLOCK_COMMENT_START='/*'
+const BLOCK_COMMENT_END='*/'
 export function isLineComment(tool:TokenizerTool){
-    return matchStr(line_comment_start,tool)
+    return matchStr(LINE_COMMENT_START,tool)
 }
 export function isBlockComment(tool:TokenizerTool){
-    return matchStr(block_comment_start,tool)
+    return matchStr(BLOCK_COMMENT_START,tool)
 }
 export function matchLineComment(tool:TokenizerTool):Token|null{
     if(!isLineComment(tool))return null
     //这里直接写是因为消费这个绝对不换行
-    let line:Set<number>=new Set<number>([tool.line])
-    let line_data:string[]=[]
-    let data=line_comment_start
+    const line:number=tool.line
+    const line_data:string=tool.now_line()!
+    let data=LINE_COMMENT_START
     while(true){
-        //在这之前就得加line不然换行容易丢
-        line.add(tool.line)
-        if(tool.peek()=='\n')
-            line_data.push(tool.now_line()!)
-        if(tool.now_line()!=null)
-        if(matchStr(line_comment_end,tool)){
-            data+=line_comment_end
+        if(tool.peek()==null)break
+        if(matchStr(LINE_COMMENT_END,tool)){
+            data+=LINE_COMMENT_END
+            tool.next()
             break
         }
         if(tool.peek()==null)break
@@ -35,8 +32,8 @@ export function matchLineComment(tool:TokenizerTool):Token|null{
         value: data,
         location: {
             file:tool.file,
-            line:[...line],
-            text:line_data.join('\n')
+            line:[line],
+            text:line_data
         }
     }
 }
@@ -44,13 +41,13 @@ export function matchBlockComment(tool:TokenizerTool):Token|null{
     if(!isBlockComment(tool))return null
     let line:Set<number>=new Set<number>([tool.line])
     let line_data:string[]=[]
-    let data=block_comment_start
+    let data=BLOCK_COMMENT_START
     while(true){
         line.add(tool.line)
         if(tool.peek()=='\n')
             line_data.push(tool.now_line()!)
-        if(matchStr(block_comment_end,tool)){
-            data+=block_comment_end
+        if(matchStr(BLOCK_COMMENT_END,tool)){
+            data+=BLOCK_COMMENT_END
             break
         }
         if(tool.peek()==null)break
