@@ -13,7 +13,7 @@ function mappingDecode(mapping:string){
     return ret
 }
 export function slibDecode(filename:string,slib:Buffer, logger:LexLogger):SLibData{
-    if(slib.length<SLIB_START_SIZE)
+    if(slib.length<SLIB_START_SIZE){
         logger.auto({
             level:'error',
             message:`不是合法的slib文件:长度不足容纳头标识${SLIB_START}`,
@@ -23,8 +23,10 @@ export function slibDecode(filename:string,slib:Buffer, logger:LexLogger):SLibDa
                 text:'is a buffer'
             }
         })
+        return {lib:Buffer.alloc(0),symbol:'',mapping: new Map()}
+    }
     const HEADER=slib.toString('utf-8',0,Buffer.byteLength(SLIB_START,'utf8'))
-    if(HEADER!==SLIB_START)
+    if(HEADER!==SLIB_START){
         logger.auto({
             level:'error',
             message:`不是合法的slib文件:不以${SLIB_START}为头`,
@@ -34,6 +36,8 @@ export function slibDecode(filename:string,slib:Buffer, logger:LexLogger):SLibDa
                 text:'is a buffer'
             }
         })
+        return {lib:Buffer.alloc(0),symbol:'',mapping: new Map()}
+    }
     const mapping_length=slib.readUint32BE(SLIB_START_SIZE)
     const symbol_length=slib.readUint32BE(SLIB_START_SIZE+4)
     const mapping_start=SLIB_START_SIZE+8

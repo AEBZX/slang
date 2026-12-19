@@ -1,5 +1,5 @@
 import {Marco, OriginalMarco, OriginalMarcoData} from './model'
-import {Logger} from '../../infrastructure/logger'
+import {Logger} from '../../../infrastructure/logger'
 import {Token} from '../tokenizer/model'
 import {LexLogger} from '../util'
 export function marcoDecode(filename:string,code:string,marco:OriginalMarco,logger:LexLogger){

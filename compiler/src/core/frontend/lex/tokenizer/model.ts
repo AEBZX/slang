@@ -1,4 +1,4 @@
-import {SourceLocation} from '../../infrastructure/logger'
+import {SourceLocation} from '../../../infrastructure/logger'
 
 export enum TokenType{
     NUMBER,

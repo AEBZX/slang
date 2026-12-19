@@ -1,4 +1,4 @@
-import {Diagnostic, LEVELS, Logger, SourceLocationToString} from '../infrastructure/logger'
+import {Diagnostic, LEVELS, Logger, SourceLocationToString} from '../../infrastructure/logger'
 
 export class LexLogger implements Logger {
     private has_error: boolean = false
@@ -24,12 +24,10 @@ export class LexLogger implements Logger {
         if (this.has_error)
             process.exit(114514)
     }
-
     auto(message: Diagnostic) {
         switch (message.level) {
             case 'error':
                 this.error(message.message + '在' + SourceLocationToString(message.location))
-                process.exit(114514)
                 break
             case 'warn':
                 this.warn(message.message + '在' + SourceLocationToString(message.location))

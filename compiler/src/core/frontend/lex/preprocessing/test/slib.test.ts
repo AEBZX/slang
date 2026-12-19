@@ -22,7 +22,11 @@ describe('slib解析测试',()=>{
         const exitMock = vi.spyOn(process, 'exit').mockImplementation((code) => {
             throw new Error(`${code}`)
         })
-        expect(()=>slibDecode('test.slib',Buffer.alloc(0),new LexLogger())).toThrow('114514')
+        expect(()=>{
+            const logger = new LexLogger()
+            slibDecode('test.slib',Buffer.alloc(0),logger)
+            logger.flush()
+        }).toThrow('114514')
         expect(exitMock).toHaveBeenCalledWith(114514)
         process.exit = exit
     })

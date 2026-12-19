@@ -1,5 +1,5 @@
 import {Expr, Stmt, Type} from './decl'
-import {SourceLocation} from '../infrastructure/logger'
+import {SourceLocation} from '../../infrastructure/logger'
 
 export class VarDeclStmt extends Stmt{
     constructor(location:SourceLocation,public name:string,public type:Type,public value:Expr) {

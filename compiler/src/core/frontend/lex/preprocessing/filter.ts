@@ -1,5 +1,5 @@
 //对输入的文件进行筛除
-import {CompilerData, CompilerOption} from '../../infrastructure/compiler'
+import {CompilerData, CompilerOption} from '../../../infrastructure/compiler'
 
 import {LexLogger} from '../util'
 

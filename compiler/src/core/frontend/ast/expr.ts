@@ -1,5 +1,5 @@
 import {Block, Expr, Stmt, Type} from './decl'
-import {SourceLocation} from '../infrastructure/logger'
+import {SourceLocation} from '../../infrastructure/logger'
 
 export class PrimaryExpr extends Expr{}
 export class LiteralExpr extends PrimaryExpr{

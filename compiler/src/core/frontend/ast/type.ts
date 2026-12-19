@@ -1,5 +1,5 @@
 import {Type} from './decl'
-import {SourceLocation} from '../infrastructure/logger'
+import {SourceLocation} from '../../infrastructure/logger'
 
 export class NumberType extends Type{}
 export class BooleanType extends Type{}

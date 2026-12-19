@@ -1,5 +1,5 @@
 import {SLIB_START} from '../slib'
-import {CompilerOption} from '../../../infrastructure/compiler'
+import {CompilerOption} from '../../../../infrastructure/compiler'
 import {Token, TokenType} from '../../tokenizer/model'
 import {MarcoData} from '../model'
 

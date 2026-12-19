@@ -23,7 +23,11 @@ describe('分词器字符串,字符测试',()=>{
         const exitMock = vi.spyOn(process, 'exit').mockImplementation((code) => {
             throw new Error(`${code}`)
         })
-        expect(() => matchString(tokenizer('"我是没闭合的字符串'))).toThrow('114514')
+        expect(() => {
+            const tool=tokenizer('"我是没闭合的字符串')
+            matchString(tool)
+            tool.logger.flush()
+        }).toThrow('114514')
         expect(exitMock).toHaveBeenCalledWith(114514)
         process.exit = exit
     })

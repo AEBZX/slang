@@ -1,4 +1,4 @@
-import {SourceLocation} from '../../infrastructure/logger'
+import {SourceLocation} from '../../../infrastructure/logger'
 import {Token} from '../tokenizer/model'
 
 export interface OriginalMarcoData{
