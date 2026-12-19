@@ -1,21 +1,13 @@
 import {describe, test,expect,vi} from 'vitest'
-import {matchChar, matchString} from '../lib/string'
+import { matchString} from '../lib/string'
 import {TokenType} from '../model'
-import {tokenizer} from './lexer.helper'
+import {tokenizer} from './helper'
 
 describe('分词器字符串,字符测试',()=>{
     test('正常情况',()=>{
         expect(matchString(tokenizer('"我是字符串"'))).toMatchObject({
             type:TokenType.STRING,
             value:'"我是字符串"'
-        })
-        expect(matchChar(tokenizer("'a'"))).toMatchObject({
-            type:TokenType.CHAR,
-            value:"'a'"
-        })
-        expect(matchChar(tokenizer("'\\n'"))).toMatchObject({
-            type:TokenType.CHAR,
-            value:"'\\n'"
         })
         expect(matchString(tokenizer("\"\\n\""))).toMatchObject({
             type:TokenType.STRING,
@@ -32,7 +24,6 @@ describe('分词器字符串,字符测试',()=>{
             throw new Error(`${code}`)
         })
         expect(() => matchString(tokenizer('"我是没闭合的字符串'))).toThrow('114514')
-        expect(() => matchChar(tokenizer('\'我没闭合'))).toThrow('114514')
         expect(exitMock).toHaveBeenCalledWith(114514)
         process.exit = exit
     })

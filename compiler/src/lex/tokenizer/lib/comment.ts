@@ -1,9 +1,5 @@
-import {Token, TokenizerTool, TokenType} from '../model'
-import {matchStr} from '../util'
-const LINE_COMMENT_START='//'
-const LINE_COMMENT_END='\n'
-const BLOCK_COMMENT_START='/*'
-const BLOCK_COMMENT_END='*/'
+import {BLOCK_COMMENT_END, BLOCK_COMMENT_START, LINE_COMMENT_END, LINE_COMMENT_START, Token, TokenType} from '../model'
+import {matchStr, TokenizerTool} from '../util'
 export function isLineComment(tool:TokenizerTool){
     return matchStr(LINE_COMMENT_START,tool)
 }

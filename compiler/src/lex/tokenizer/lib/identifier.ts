@@ -1,7 +1,6 @@
-import {Token, TokenizerTool, TokenType} from '../model'
-import {matchRegex} from '../util'
+import {IDENTIFIER_REGEX, Token, TokenType} from '../model'
+import {matchRegex, TokenizerTool} from '../util'
 
-export const IDENTIFIER_REGEX=/^[\p{XID_Start}$][\p{XID_Continue}$]*$/u
 export function matchIdentifier(tool:TokenizerTool):Token|null{
     const data=matchRegex(IDENTIFIER_REGEX,tool)
     if(data==null)return null

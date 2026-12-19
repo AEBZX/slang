@@ -1,10 +1,10 @@
 import {describe, expect, test} from 'vitest'
 import {TokenType} from '../model'
-import tokenizer from '../index'
+import {lexer} from '../lexer'
 
 describe('分词器测试',()=>{
     test('正常情况',()=>{
-        expect(tokenizer.slang('test','public static')).toMatchObject([{
+        expect(lexer('slang','test','public static')).toMatchObject([{
             type:TokenType.KEYWORD,
             value:'public'
         },{
@@ -13,7 +13,7 @@ describe('分词器测试',()=>{
         },{
             type:TokenType.EOF
         }])
-        expect(tokenizer.slang('test','var a:number=0x00;\"abcde\"')).toMatchObject([
+        expect(lexer('slang','test','var a:number=0x00;\"abcde\"')).toMatchObject([
             {
                 type:TokenType.KEYWORD,
                 value:'var'

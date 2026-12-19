@@ -1,9 +1,9 @@
-import {Token, TokenizerTool, TokenType} from './model'
+import {Token, TokenType} from './model'
 import {matchBlockComment, matchLineComment} from './lib/comment'
-import {matchChar, matchString} from './lib/string'
+import {matchString} from './lib/string'
 import {matchIdentifier} from './lib/identifier'
 import {matchNumber} from './lib/number'
-import {matchSAsmKeyword, matchSlangKeyword} from './lib/keyword'
+import {TokenizerTool} from './util'
 export function lexer(type:'slang'|'sasm',filename:string,code:string):Token[]{
     let tokens:Token[]=[]
     let tokenizer=new TokenizerTool(filename,code)
@@ -32,11 +32,7 @@ export function lexer(type:'slang'|'sasm',filename:string,code:string):Token[]{
             if(token!=null)return
             token=matchString(tokenizer)
             if(token!=null)return
-            token=matchChar(tokenizer)
-            if(token!=null)return
             token=matchNumber(tokenizer)
-            if(token!=null)return
-            token=type==='slang'?matchSlangKeyword(tokenizer):matchSAsmKeyword(tokenizer)
             if(token!=null)return
             token=matchIdentifier(tokenizer)
             if(token!=null)return

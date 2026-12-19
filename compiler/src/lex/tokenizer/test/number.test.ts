@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'vitest'
 import {matchNumber} from '../lib/number'
-import {tokenizer} from './lexer.helper'
+import {tokenizer} from './helper'
 import {TokenType} from '../model'
 
 describe('分词器数字测试',()=>{

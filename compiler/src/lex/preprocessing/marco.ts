@@ -1,8 +1,8 @@
-import {Marco} from './model'
+import {Marco, OriginalMarco, OriginalMarcoData} from './model'
 import {Logger} from '../../infrastructure/logger'
 import {LexLogger} from '../model'
-
-export function marco(filename:string,code:string,marco:Marco,logger:LexLogger){
+import {Token} from '../tokenizer/model'
+export function marcoDecode(filename:string,code:string,marco:OriginalMarco,logger:LexLogger){
     const lines=code.split('\n')
     let codes:string[]=[]
     let local_line:number[]=[]
@@ -10,7 +10,7 @@ export function marco(filename:string,code:string,marco:Marco,logger:LexLogger){
     let name:string=''
     for(const [index,line] of lines.entries()){
         if(line.startsWith('#marco_begin')){
-            const [,type,name]=line.split(' ')
+            const [,marco_type,marco_name]=line.split(' ')
             if(!['slang','sasm'].includes(type))
                 logger.auto({
                     level:'error',
@@ -21,18 +21,18 @@ export function marco(filename:string,code:string,marco:Marco,logger:LexLogger){
                         text:line
                     }
                 })
-            if(marco.has(name))
+            if(marco.has(marco_name))
                 logger.auto({
                     level:'error',
-                    message:`宏${name}重复定义`,
+                    message:`宏${marco_name}重复定义`,
                     location:{
                         file:filename,
                         line:[index+1],
                         text:line
                     }
                 })
-            codes=[]
-            local_line=[]
+            type=marco_type as 'slang'|'sasm'
+            name=marco_name
             continue
         }
         if(line.startsWith('#marco_end')){
@@ -45,6 +45,8 @@ export function marco(filename:string,code:string,marco:Marco,logger:LexLogger){
                     text:codes.join('\n')
                 }
             })
+            codes=[]
+            local_line=[]
             continue
         }
         codes.push(line)
@@ -61,4 +63,30 @@ export function marco(filename:string,code:string,marco:Marco,logger:LexLogger){
             }
         })
     return marco
+}
+export function marcoReplace(filename:string,code:Token[],marco:Marco,logger:LexLogger){
+    const type:'slang'|'sasm'=filename.endsWith('.sl')?'slang':'sasm'
+    let tokens:Token[]=[]
+    for(const token of code){
+        tokens.push(token)
+        for(const [marco_name,marco_data] of marco){
+            if(marco_data.type!==type)continue
+            if(token.value==='$'+marco_name){
+                //把之前压入的原始token弹出
+                tokens.pop()
+                tokens.push(...marco_data.token)
+                break
+            }
+        }
+    }
+    let need_continue=false
+    for(const token of tokens)
+        for(const [name,data] of marco)
+            if(token.value==='$'+name&&data.type==type){
+                need_continue=true
+                break
+            }
+    if(need_continue)
+        return marcoReplace(filename,tokens,marco,logger)
+    return tokens
 }
