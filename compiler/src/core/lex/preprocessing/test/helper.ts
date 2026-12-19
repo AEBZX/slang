@@ -27,7 +27,8 @@ export function buildCompilerOption(slib:boolean,smarco:boolean,sasm:boolean):Co
         mix_sMarco:smarco,
         mix_sAsm:sasm,
         mix_sLib:slib,
-        build_lib:false
+        build_lib:false,
+        main_func:'main'
     }
 }
 export function token(text:string):Token{

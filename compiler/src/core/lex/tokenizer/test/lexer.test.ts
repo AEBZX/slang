@@ -4,36 +4,36 @@ import {lexer} from '../lexer'
 
 describe('分词器测试',()=>{
     test('正常情况',()=>{
-        expect(lexer('slang','test','public static')).toMatchObject([{
-            type:TokenType.KEYWORD,
+        expect(lexer('test','public static')).toMatchObject([{
+            type:TokenType.IDENTIFIER,
             value:'public'
         },{
-            type:TokenType.KEYWORD,
+            type:TokenType.IDENTIFIER,
             value:'static'
         },{
             type:TokenType.EOF
         }])
-        expect(lexer('slang','test','var a:number=0x00;\"abcde\"')).toMatchObject([
+        expect(lexer('test','var a:number=0x00;\"abcde\"')).toMatchObject([
             {
-                type:TokenType.KEYWORD,
+                type:TokenType.IDENTIFIER,
                 value:'var'
             },{
                 type:TokenType.IDENTIFIER,
                 value:'a'
             },{
-                type:TokenType.KEYWORD,
+                type:TokenType.SYMBOL,
                 value:':'
             },{
-                type:TokenType.KEYWORD,
+                type:TokenType.IDENTIFIER,
                 value:'number'
             },{
-                type:TokenType.KEYWORD,
+                type:TokenType.SYMBOL,
                 value:'='
             },{
                 type:TokenType.NUMBER,
                 value:'0x00'
             },{
-                type:TokenType.KEYWORD,
+                type:TokenType.SYMBOL,
                 value:';'
             },{
                 type:TokenType.STRING,

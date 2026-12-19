@@ -4,7 +4,8 @@ import {matchString} from './lib/string'
 import {matchIdentifier} from './lib/identifier'
 import {matchNumber} from './lib/number'
 import {TokenizerTool} from './util'
-export function lexer(type:'slang'|'sasm',filename:string,code:string):Token[]{
+import {matchSymbol} from './lib/symbol'
+export function lexer(filename:string,code:string):Token[]{
     let tokens:Token[]=[]
     let tokenizer=new TokenizerTool(filename,code)
     let token:Token|null=null
@@ -35,6 +36,8 @@ export function lexer(type:'slang'|'sasm',filename:string,code:string):Token[]{
             token=matchNumber(tokenizer)
             if(token!=null)return
             token=matchIdentifier(tokenizer)
+            if(token!=null)return
+            token=matchSymbol(tokenizer)
             if(token!=null)return
             token=null
         })()

@@ -6,7 +6,6 @@ export function matchString(tool:TokenizerTool):Token|null{
     let data=STRING_SYMBOL
     //必须在这之后在next,不然会串行
     tool.next()
-    //是否结束符可以结束,转义
     while(true){
         if(tool.peek()==null||tool.peek()=='\n')
             tool.logger.auto({

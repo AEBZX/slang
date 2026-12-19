@@ -5,11 +5,11 @@ import {tokenizer} from './helper'
 
 describe('分词器字符串,字符测试',()=>{
     test('正常情况',()=>{
-        expect(matchString(tokenizer('"我是字符串"'))).toMatchObject({
+        expect(matchString(tokenizer('"我是字符串abc"\n'))).toMatchObject({
             type:TokenType.STRING,
-            value:'"我是字符串"'
+            value:'"我是字符串abc"'
         })
-        expect(matchString(tokenizer("\"\\n\""))).toMatchObject({
+        expect(matchString(tokenizer('"\\n"\n'))).toMatchObject({
             type:TokenType.STRING,
             value:"\"\\n\""
         })

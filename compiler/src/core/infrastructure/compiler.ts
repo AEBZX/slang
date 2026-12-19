@@ -4,6 +4,7 @@ export interface CompilerOption{
     readonly mix_sMarco:boolean
     readonly mix_sLib:boolean
     readonly build_lib:boolean
+    readonly main_func:string
 }
 export interface CompilerData{
     readonly slang_source:Map<string,string>
