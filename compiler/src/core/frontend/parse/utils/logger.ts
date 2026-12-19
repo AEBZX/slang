@@ -1,4 +1,4 @@
-import {Diagnostic, LEVELS, Logger, SourceLocationToString} from '../../../infrastructure/logger'
+import {Diagnostic, LEVELS, Logger, SourceLocation, SourceLocationToString} from '../../../infrastructure/logger'
 
 export class ParseLogger implements Logger{
     private has_error: boolean = false
@@ -39,5 +39,12 @@ export class ParseLogger implements Logger{
                 this.log(message.message + '在' + SourceLocationToString(message.location))
                 break
         }
+    }
+}
+export function ParseError(location:SourceLocation,str:string):Diagnostic{
+    return {
+        location,
+        level:'error',
+        message:`无法解析的token:${str}`
     }
 }

@@ -1,7 +1,7 @@
 import { Logger, SourceLocation } from '../../../infrastructure/logger'
 import { Token } from '../../lex/tokenizer/model'
 import {ParseStream} from '../model'
-import {ParseLogger} from './logger'
+import {ParseError, ParseLogger} from './logger'
 
 export class ParseTool implements ParseStream{
     token_list:Token[]
@@ -34,5 +34,7 @@ export class ParseTool implements ParseStream{
         if(this._backup.length>0)
             this._backup.pop()
     }
-
+}
+export function ToolError(tool:ParseStream,error:boolean){
+    if(error)tool.logger.auto(ParseError(tool.now_line(),tool.now().value))
 }

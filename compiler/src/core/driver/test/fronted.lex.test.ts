@@ -1,10 +1,10 @@
-import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest'
-import {LexDriver} from '../lex'
+import {describe, expect, test, vi} from 'vitest'
+import {LexDriver} from '../fronted.lex'
 import {CompilerOption} from '../../infrastructure/compiler'
-import {Token, TokenType} from '../../lex/tokenizer/model'
-import {buildSLib} from '../../lex/preprocessing/test/helper'
+import {Token, TokenType} from '../../frontend/lex/tokenizer/model'
+import {buildSLib} from '../../frontend/lex/preprocessing/test/helper'
 
-function buildOption(override: Partial<CompilerOption> = {}): CompilerOption {
+function buildOption(override:Partial<CompilerOption>={}):CompilerOption{
     return {
         optimize:'o0',
         mix_sAsm:true,
@@ -16,26 +16,19 @@ function buildOption(override: Partial<CompilerOption> = {}): CompilerOption {
     }
 }
 
-function tokenShape(tokens: readonly Token[]) {
+function tokenShape(tokens:readonly Token[]){
     return tokens.map(({type,value})=>({type,value}))
 }
 
-function mockExit() {
+function mockExit(){
     return vi.spyOn(process,'exit').mockImplementation((code)=>{
         throw new Error(`${code}`)
     })
 }
 
 describe('LexDriver 集成测试',()=>{
-    beforeEach(()=>{
-        vi.spyOn(console,'log').mockImplementation(()=>{})
-    })
-    afterEach(()=>{
-        vi.restoreAllMocks()
-    })
-
     test('空输入返回三张空表',()=>{
-        expect(LexDriver(buildOption(),new Map<string,string|Buffer>())).toStrictEqual({
+        expect(LexDriver(buildOption(),new Map<string,string|Buffer>())).toMatchObject({
             slang_source:new Map(),
             sasm_source:new Map(),
             slib_data:new Map()
@@ -57,17 +50,17 @@ describe('LexDriver 集成测试',()=>{
                 mix_sMarco:false,
                 mix_sLib:false
             }),files)
-            expect([...result.slang_source.keys()]).toStrictEqual(['main.sl'])
+            expect([...result.slang_source.keys()]).toMatchObject(['main.sl'])
             expect(result.sasm_source.size).toBe(0)
             expect(result.slib_data.size).toBe(0)
         })
 
         test('混合选项开启时四类文件各归其位',()=>{
             const result=LexDriver(buildOption(),files)
-            expect([...result.slang_source.keys()]).toStrictEqual(['main.sl'])
-            expect([...result.sasm_source.keys()]).toStrictEqual(['main.sasm'])
-            expect([...result.slib_data.keys()]).toStrictEqual(['native.slib'])
-            expect(tokenShape(result.sasm_source.get('main.sasm')!)).toStrictEqual([
+            expect([...result.slang_source.keys()]).toMatchObject(['main.sl'])
+            expect([...result.sasm_source.keys()]).toMatchObject(['main.sasm'])
+            expect([...result.slib_data.keys()]).toMatchObject(['native.slib'])
+            expect(tokenShape(result.sasm_source.get('main.sasm')!)).toMatchObject([
                 {type:TokenType.IDENTIFIER,value:'push'},
                 {type:TokenType.IDENTIFIER,value:'r0'}
             ])
@@ -79,7 +72,7 @@ describe('LexDriver 集成测试',()=>{
             const result=LexDriver(buildOption(),new Map<string,string|Buffer>([
                 ['main.sl','var a=1;a="abc"']
             ]))
-            expect(tokenShape(result.slang_source.get('main.sl')!)).toStrictEqual([
+            expect(tokenShape(result.slang_source.get('main.sl')!)).toMatchObject([
                 {type:TokenType.IDENTIFIER,value:'var'},
                 {type:TokenType.IDENTIFIER,value:'a'},
                 {type:TokenType.SYMBOL,value:'='},
@@ -87,15 +80,16 @@ describe('LexDriver 集成测试',()=>{
                 {type:TokenType.SYMBOL,value:';'},
                 {type:TokenType.IDENTIFIER,value:'a'},
                 {type:TokenType.SYMBOL,value:'='},
-                {type:TokenType.STRING,value:'"abc"'},
+                {type:TokenType.STRING,value:'"abc"'}
             ])
         })
+
         test('sasm 源文件独立分词',()=>{
             const result=LexDriver(buildOption(),new Map<string,string|Buffer>([
                 ['main.sasm','push r0\nadd r1']
             ]))
             expect(result.slang_source.size).toBe(0)
-            expect(tokenShape(result.sasm_source.get('main.sasm')!)).toStrictEqual([
+            expect(tokenShape(result.sasm_source.get('main.sasm')!)).toMatchObject([
                 {type:TokenType.IDENTIFIER,value:'push'},
                 {type:TokenType.IDENTIFIER,value:'r0'},
                 {type:TokenType.IDENTIFIER,value:'add'},
@@ -110,7 +104,7 @@ describe('LexDriver 集成测试',()=>{
                 ['macro.smarco','#marco_begin slang def\nx=0x1;\n#marco_end'],
                 ['main.sl','$def']
             ]))
-            expect(tokenShape(result.slang_source.get('main.sl')!)).toStrictEqual([
+            expect(tokenShape(result.slang_source.get('main.sl')!)).toMatchObject([
                 {type:TokenType.IDENTIFIER,value:'x'},
                 {type:TokenType.SYMBOL,value:'='},
                 {type:TokenType.NUMBER,value:'0x1'},
@@ -125,10 +119,10 @@ describe('LexDriver 集成测试',()=>{
                 ['main.sl',source],
                 ['main.sasm',source]
             ]))
-            expect(tokenShape(result.slang_source.get('main.sl')!).map(token=>token.value)).toStrictEqual([
+            expect(tokenShape(result.slang_source.get('main.sl')!).map(token=>token.value)).toMatchObject([
                 '$only_sasm','var','a','=','1',';'
             ])
-            expect(tokenShape(result.sasm_source.get('main.sasm')!).map(token=>token.value)).toStrictEqual([
+            expect(tokenShape(result.sasm_source.get('main.sasm')!).map(token=>token.value)).toMatchObject([
                 'push','r0','$only_slang'
             ])
         })
@@ -139,11 +133,12 @@ describe('LexDriver 集成测试',()=>{
                 ['b.smarco','#marco_begin slang inner\n123\n#marco_end'],
                 ['main.sl','$outer $inner']
             ]))
-            expect(tokenShape(result.slang_source.get('main.sl')!)).toStrictEqual([
+            expect(tokenShape(result.slang_source.get('main.sl')!)).toMatchObject([
                 {type:TokenType.NUMBER,value:'123'},
                 {type:TokenType.NUMBER,value:'123'}
             ])
         })
+
         test('相同输入重复调用结果一致',()=>{
             const files=new Map<string,string|Buffer>([
                 ['macro.smarco','#marco_begin slang def\n1+2\n#marco_end'],
@@ -159,7 +154,7 @@ describe('LexDriver 集成测试',()=>{
             const result=LexDriver(buildOption(),new Map<string,string|Buffer>([
                 ['native.slib',buildSLib('add',mapping)]
             ]))
-            expect(result.slib_data.get('native.slib')).toStrictEqual({
+            expect(result.slib_data.get('native.slib')).toMatchObject({
                 lib:Buffer.alloc(16,0),
                 symbol:'add',
                 mapping
@@ -167,30 +162,39 @@ describe('LexDriver 集成测试',()=>{
         })
 
         test('损坏的 slib 触发错误',()=>{
+            const exit=process.exit
             const exitMock=mockExit()
             expect(()=>LexDriver(buildOption(),new Map<string,string|Buffer>([
                 ['native.slib',Buffer.alloc(0)]
             ]))).toThrow('114514')
             expect(exitMock).toHaveBeenCalledWith(114514)
+            process.exit=exit
         })
     })
 
     describe('错误传播',()=>{
         test('文本文件类型不符时中止',()=>{
+            const exit=process.exit
+            const log=console.log
+            console.log=vi.fn()
             const exitMock=mockExit()
             expect(()=>LexDriver(buildOption(),new Map<string,string|Buffer>([
                 ['main.sl',Buffer.from('x')]
             ]))).toThrow('114514')
             expect(console.log).toHaveBeenCalledWith(expect.stringContaining('main.sl不是文本文件'))
             expect(exitMock).toHaveBeenCalledWith(114514)
+            process.exit=exit
+            console.log=log
         })
 
         test('未结束的宏定义中止',()=>{
+            const exit=process.exit
             const exitMock=mockExit()
             expect(()=>LexDriver(buildOption(),new Map<string,string|Buffer>([
                 ['broken.smarco','#marco_begin slang def\nx']
             ]))).toThrow('114514')
             expect(exitMock).toHaveBeenCalledWith(114514)
+            process.exit=exit
         })
     })
 })

@@ -1,139 +1,136 @@
-import { ASTNode } from '../../ast/decl';
+import { ASTNode } from '../../ast/decl'
 import {Token, TokenType} from '../../lex/tokenizer/model'
-import {ASTFactory, BuildResult, Grammar, MatchResult, ParseStream} from '../model'
-function matchStr(tool:ParseStream,str:string):MatchResult{
-    if(tool.now().value==str)
-        return {success:true,data:[tool.next()]}
-    return {success:false,error:[{
-        message:`该Token值为${tool.now().value},期望值为${str}`,
-        level:'error',
-        location:tool.now_line()
-        }]}
-}
-function matchType(tool:ParseStream,type:TokenType):MatchResult{
-    if(tool.now().type==type)
-        return {success:true,data:[tool.next()]}
-    return {success:false,error:[{
-        message:`该Token类型为${tool.now().type},期望类型为${type}`,
-        level:'error',
-        location:tool.now_line()
-        }]}
-}
-function match(tool:ParseStream,rule:Grammar|TokenType|string):MatchResult{
-    let result:MatchResult={success:false,error:[]}
-    if(typeof rule=='string')
-        result=matchStr(tool,rule)
-    if(typeof rule=='symbol')
-        result=matchType(tool,rule)
-    if(typeof rule=='object')
-        result=rule.match(tool)
-    if(result.success){
-        tool.next()
-        return result
-    }
-    return {success:false,error:[{
-        message:`无法解析的token:${tool.now().value}`,
-        level:'error',
-        location:tool.now_line()
-        }]}
-}
-export class OrGrammar implements Grammar{
-    constructor(...rules:(Grammar|TokenType|string)[]){
-        this.rules=rules
-    }
-    rules: (Grammar|TokenType|string)[]
-    match(tool: ParseStream): MatchResult {
-        tool.backup()
-        for(const rule of this.rules){
-            const data=match(tool,rule)
-            if(data.success)
-                return data
+import {ASTFactory, Grammar, GrammarParam, MatchResult, ParseStream} from '../model'
+import {ParseError} from './logger'
+import {ToolError} from './tool'
+function match(tool:ParseStream,rule:GrammarParam,index:(Token|MatchResult)[],key:Map<string,MatchResult>,error:boolean):void{
+    if(typeof rule=='string'){
+        if(tool.now().value!==rule){
+            ToolError(tool,error)
+            tool.restore()
+            return
         }
-        tool.restore()
-        return {success:false,error:[{
-            message:`无法解析的token:${tool.now().value}`,
-            level:'error',
-            location:tool.now_line()
-            }]}
+        index.push(tool.next())
     }
-    build(result:MatchResult,tool:ParseStream): BuildResult {
-        if(!result.success)
-            return {success:false,error:result.error}
-        return {success:true,data:result.data}
+    if(typeof rule=='number'){
+        if(tool.now().type!==rule){
+            ToolError(tool,error)
+            tool.restore()
+            return
+        }
+        index.push(tool.next())
+    }
+    if(typeof rule=='object'){
+        const result=rule.match(tool)
+        //如果是match那么这个match已经报错了不需要重复报错
+        if(!result)
+            return
+        index.push(result)
+        key.set(result.name,result)
     }
 }
 export class SeqGrammar implements Grammar{
-    constructor(...rules:(Grammar|TokenType|string)[]){
+    rules: GrammarParam[]
+    constructor(public name:string,...rules:GrammarParam[]) {
         this.rules=rules
     }
-    rules: (Grammar|TokenType|string)[]
+    error: boolean=true
     match(tool: ParseStream): MatchResult {
-        let data:(Token | ASTNode)[]=[]
-        for(const rule of this.rules){
-            const result=match(tool,rule)
-            if(!result.success)
-                return result
-            data.push(...result.data)
-        }
-        return {success:true,data}
-    }
-    build(result:MatchResult,tool:ParseStream): BuildResult {
-        if(!result.success)
-            return {success:false,error:result.error}
-        return {success:true,data:result.data}
+        tool.backup()
+        let index:(Token|MatchResult)[]=[]
+        const key=new Map<string,MatchResult>()
+        for(const rule of this.rules)
+            match(tool,rule,index,key,this.error)
+        tool.clean()
+        return {name:this.name,index,key}
     }
 }
-export class RepeatGrammar implements Grammar{
-    constructor(public rule:Grammar){
+export class OrGrammar implements Grammar{
+    rules: Grammar[]
+    constructor(public name:string,...rules:Grammar[]) {
+        this.rules=rules
     }
-    rules: (Grammar|TokenType|string)[]=[]
+    error:boolean=true
     match(tool: ParseStream): MatchResult {
-        let data:(Token | ASTNode)[]=[]
-        while(true){
-            const result=match(tool,this.rule)
-            if(!result.success)
-                break
-            data.push(...result.data)
+        tool.backup()
+        //禁止报错
+        this.rules=this.rules.map(rule=>typeof rule=='object' ? {...rule,error:false} : rule)
+        for(const rule of this.rules){
+            const match=rule.match(tool)
+            if(match){
+                tool.clean()
+                return match
+            }
         }
-        return {success:true,data}
+        ToolError(tool,this.error)
+        tool.restore()
+        return null
     }
-    build(result:MatchResult,tool:ParseStream): BuildResult {
-        if(!result.success)
-            return {success:false,error:result.error}
-        return {success:true,data:result.data}
+}
+export class OptionalGrammar extends SeqGrammar{
+    constructor(name:string,...rules:GrammarParam[]) {
+        super(name,...rules)
+    }
+    match(tool: ParseStream): MatchResult {
+        const match=super.match(tool)
+        if(match)
+            return match
+        return {name:this.name,index:[],key:new Map()}
+    }
+}
+export class RepeatGrammar extends SeqGrammar{
+    constructor(public name:string,...rules:Grammar[]) {
+        super(name,...rules)
+    }
+    match(tool: ParseStream): MatchResult {
+        tool.backup()
+        let index:(Token|MatchResult)[]=[]
+        const key=new Map<string,MatchResult>()
+        while(true){
+            const match=super.match(tool)
+            if(!match){
+                tool.clean()
+                return {name:this.name,index,key}
+            }
+            index.push(match)
+            key.set(match.name,match)
+        }
     }
 }
 export class WhileGrammar implements Grammar{
-    constructor(public rule:Grammar,public split:Grammar|TokenType|string){
-    }
-    rules: (Grammar|TokenType|string)[]=[]
+    constructor(public name:string,public data:Grammar,public split:Grammar) {}
+    rules: GrammarParam[]=[]
+    error: boolean=true
     match(tool: ParseStream): MatchResult {
-        let data:(Token | ASTNode)[]=[]
-        const first=match(tool,this.rule)
-        if(!first.success)return {success:false,error:[]}
+        tool.backup()
+        let index:(Token|MatchResult)[]=[]
+        const key=new Map<string,MatchResult>()
+        const match=this.data.match(tool)
+        if(!match)
+            return {name:this.name,index,key}
+        index.push(match)
+        key.set(match.name,match)
         while(true){
+            const split=this.split.match(tool)
+            if(!split){
+                tool.clean()
+                return {name:this.name,index,key}
+            }
+            const match=this.data.match(tool)
+            if(!match){
+                ToolError(tool,this.error)
+                tool.restore()
+                return null
+            }
+            index.push(match)
+            key.set(match.name,match)
         }
-        return {success:true,data}
-    }
-    build(result:MatchResult,tool:ParseStream): BuildResult {
-        if(!result.success)
-            return {success:false,error:result.error}
-        return {success:true,data:result.data}
     }
 }
-export class OptionalGrammar implements Grammar{
-    constructor(public rule:Grammar){
-    }
-    rules: (Grammar|TokenType|string)[]=[]
-    match(tool: ParseStream): MatchResult {
-        const result=match(tool,this.rule)
-        if(!result.success)
-            return {success:true,data:[]}
-        return result
-    }
-    build(result:MatchResult,tool:ParseStream): BuildResult {
-        if(!result.success)
-            return {success:false,error:result.error}
-        return {success:true,data:result.data}
-    }
+export const $={
+    s:(name:string,...rules:GrammarParam[])=>new SeqGrammar(name,...rules),
+    o:(name:string,...rules:Grammar[])=>new OrGrammar(name,...rules),
+    c:(name:string,...rules:GrammarParam[])=>new OptionalGrammar(name,...rules),
+    r:(name:string,...rules:Grammar[])=>new RepeatGrammar(name,...rules),
+    w:(name:string,data:Grammar,split:Grammar)=>new WhileGrammar(name,data,split)
 }

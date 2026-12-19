@@ -1,13 +1,12 @@
-import {lexer} from '../lex/tokenizer/lexer'
-import {LexResult} from '../lex/model'
-import {filter} from '../lex/preprocessing/filter'
-import {marcoDecode, marcoReplace} from '../lex/preprocessing/marco'
-import {slibDecode} from '../lex/preprocessing/slib'
+import {lexer} from '../frontend/lex/tokenizer/lexer'
+import {LexResult} from '../frontend/lex/model'
+import {filter} from '../frontend/lex/preprocessing/filter'
+import {marcoDecode, marcoReplace} from '../frontend/lex/preprocessing/marco'
+import {slibDecode} from '../frontend/lex/preprocessing/slib'
 import {CompilerOption} from '../infrastructure/compiler'
-import {Token, TokenType} from '../lex/tokenizer/model'
-import {Marco, OriginalMarco, SLibData} from '../lex/preprocessing/model'
-import {LexLogger} from '../lex/util'
-
+import {Token, TokenType} from '../frontend/lex/tokenizer/model'
+import {Marco, OriginalMarco, SLibData} from '../frontend/lex/preprocessing/model'
+import {LexLogger} from '../frontend/lex/util'
 export function LexDriver(option:CompilerOption,file:Map<string,string|Buffer>):LexResult{
     const logger=new LexLogger()
     const data=filter(option,file,logger)

@@ -31,8 +31,8 @@ export class PostfixExpr extends Expr{
         super(location)
     }
 }
-export class IncrementPostfixExpr extends PostfixExpr{}
-export class DecrementPostfixExpr extends PostfixExpr{}
+export class IncPostfixExpr extends PostfixExpr{}
+export class DecPostfixExpr extends PostfixExpr{}
 export class MemberPostfixExpr extends PostfixExpr{
     constructor(location:SourceLocation,expr:Expr,public member:string) {
         super(location,expr)
@@ -43,7 +43,7 @@ export class IndexPostfixExpr extends PostfixExpr{
         super(location,expr)
     }
 }
-export class ArgumentsPostfixExpr extends PostfixExpr {
+export class ArgPostfixExpr extends PostfixExpr {
     call_target:string=''
     add_this:string=''
     constructor(location: SourceLocation, expr: Expr,public generic:Type[], public args: Expr[]) {
@@ -55,8 +55,8 @@ export class PrefixExpr extends Expr{
         super(location)
     }
 }
-export class IncrementPrefixExpr extends PrefixExpr{}
-export class DecrementPrefixExpr extends PrefixExpr{}
+export class IncPrefixExpr extends PrefixExpr{}
+export class DecPrefixExpr extends PrefixExpr{}
 export class CastPrefixExpr extends PrefixExpr{
     constructor(location:SourceLocation,expr:Expr,public cast_type:Type) {
         super(location,expr)
