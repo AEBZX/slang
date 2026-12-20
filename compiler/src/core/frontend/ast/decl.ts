@@ -1,27 +1,57 @@
 import {SourceLocation} from '../../infrastructure/logger'
+import {Module} from './slang/block'
 
 export interface ASTNode{
     readonly location:SourceLocation
+}
+export interface SlangASTNode extends ASTNode{
     type:Type|null
 }
-export class Expr implements ASTNode{
+export class Expr implements SlangASTNode{
     operation:string=''
     cast:string=''
     constructor(public location:SourceLocation) {
     }
     type: Type|null=null
 }
-export class Stmt implements ASTNode{
+export class Type implements SlangASTNode{
+    constructor(public location:SourceLocation) {
+    }
+    type: Type|null=null
+}
+export class Stmt implements SlangASTNode{
     constructor(public location:SourceLocation) {}
     type: Type|null=null
 }
-export class Block implements ASTNode{
-    constructor(public location:SourceLocation) {
+export class Link implements SlangASTNode{
+    location: SourceLocation
+    type: Type | null
+    constructor(location: SourceLocation,public alias:string,public as:string[]) {
+        this.location = location
+        this.type = null
     }
-    type: Type|null=null
 }
-export class Type implements ASTNode{
-    constructor(public location:SourceLocation) {
+export class Modifier implements SlangASTNode{
+    constructor(location:SourceLocation,public public_:boolean,public static_:boolean) {
+        this.location=location
     }
-    type: Type|null=null
+    type: Type | null=null
+    location: SourceLocation
 }
+export class Block implements SlangASTNode{
+    location: SourceLocation
+    type: Type | null
+    constructor(location: SourceLocation,public name:string,public modifier:Modifier) {
+        this.location = location
+        this.type = null
+    }
+}
+export class File implements SlangASTNode{
+    type: Type | null
+    location: SourceLocation
+    constructor(location: SourceLocation,public filename:string,public link:Link[],public children:Module[]) {
+        this.location = location
+        this.type = null
+    }
+}
+export interface SAsmNode extends ASTNode{}

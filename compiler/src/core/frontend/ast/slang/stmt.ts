@@ -1,6 +1,5 @@
-import {Expr, Stmt, Type} from './decl'
-import {SourceLocation} from '../../infrastructure/logger'
-
+import {Expr, SlangASTNode, Stmt, Type} from '../decl'
+import {SourceLocation} from '../../../infrastructure/logger'
 export class VarDeclStmt extends Stmt{
     constructor(location:SourceLocation,public name:string,public type:Type,public value:Expr) {
         super(location)
@@ -62,17 +61,12 @@ export class IfStmt extends Stmt{
     }
 }
 export class SwitchStmt extends Stmt{
-    constructor(location:SourceLocation,public cond:Expr,public cases:SwitchCaseStmt[],public default_case:SwitchDefaultStmt) {
+    constructor(location:SourceLocation,public cond:Expr,public case_:SwitchCaseStmt[],public default_:Stmt) {
         super(location)
     }
 }
 export class SwitchCaseStmt extends Stmt{
     constructor(location:SourceLocation,public cond:Expr,public stmt:Stmt) {
-        super(location)
-    }
-}
-export class SwitchDefaultStmt extends Stmt{
-    constructor(location:SourceLocation,public stmt:Stmt) {
         super(location)
     }
 }
@@ -82,12 +76,12 @@ export class WhileStmt extends Stmt {
     }
 }
 export class ForStmt extends Stmt{
-    constructor(location:SourceLocation,public init:Stmt[],public cond:Expr,public step:Stmt[],public body:Stmt) {
+    constructor(location:SourceLocation,public init:VarDeclStmt,public cond:Expr,public step:Stmt,public body:Stmt) {
         super(location)
     }
 }
 export class TryStmt extends Stmt{
-    constructor(location:SourceLocation,public try_body:Stmt,public catch_name:string,public catch_body:Stmt,public finally_body:Stmt) {
+    constructor(location:SourceLocation,public try_body:Stmt,public catch_name:string,public catch_type:Type,public catch_body:Stmt,public finally_body:Stmt) {
         super(location)
     }
 }

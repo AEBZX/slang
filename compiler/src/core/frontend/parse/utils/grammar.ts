@@ -1,7 +1,5 @@
-import { ASTNode } from '../../ast/decl'
 import {Token, TokenType} from '../../lex/tokenizer/model'
 import {ASTFactory, Grammar, GrammarParam, MatchResult, ParseStream} from '../model'
-import {ParseError} from './logger'
 import {ToolError} from './tool'
 function match(tool:ParseStream,rule:GrammarParam,index:(Token|MatchResult)[],key:Map<string,MatchResult>,error:boolean):void{
     if(typeof rule=='string'){
@@ -75,7 +73,7 @@ export class OptionalGrammar extends SeqGrammar{
         const match=super.match(tool)
         if(match)
             return match
-        return {name:this.name,index:[],key:new Map()}
+        return {name:'',index:[],key:new Map()}
     }
 }
 export class RepeatGrammar extends SeqGrammar{

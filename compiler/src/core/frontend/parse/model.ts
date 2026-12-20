@@ -1,7 +1,9 @@
 import {Token, TokenType} from '../lex/tokenizer/model'
 import {Diagnostic, Logger, SourceLocation} from '../../infrastructure/logger'
-import {ASTNode} from '../ast/decl'
-export type ASTFactory=(data:(Token|ASTNode)[])=>ASTNode
+import {ASTNode, SlangASTNode} from '../ast/decl'
+import {ParseLogger} from './utils/logger'
+export type ASTFactory=(data:MatchResult,logger:ParseLogger,build:(result:MatchResult)=>ASTNode|null)=>ASTNode|null
+export type SlangASTFactory=(data:MatchResult,logger:ParseLogger,build:(result:MatchResult)=>SlangASTNode|null)=>SlangASTNode|null
 export type MatchResult={
     readonly name:string
     //按顺序访问
@@ -25,4 +27,9 @@ export interface ParseStream{
     restore():void
     clean():void
     logger:Logger
+}
+export interface Factory{
+    EntrySet(factory:ASTFactory):Factory
+    Register(name:string,factory:ASTFactory):Factory
+    Build(data:MatchResult):ASTNode|null
 }

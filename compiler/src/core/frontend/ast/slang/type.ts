@@ -1,5 +1,5 @@
-import {Type} from './decl'
-import {SourceLocation} from '../../infrastructure/logger'
+import {Type} from '../decl'
+import {SourceLocation} from '../../../infrastructure/logger'
 
 export class NumberType extends Type{}
 export class BooleanType extends Type{}
@@ -18,15 +18,21 @@ export class LambdaType extends Type{
     }
 }
 export class CustomType extends Type{
-    constructor(location:SourceLocation,public name:string) {
+    constructor(location:SourceLocation,public name:string,public generic:Map<string,Type>) {
         super(location)
     }
 }
+export class AutoType extends Type{}
 export class ClassType extends CustomType{
-    constructor(location:SourceLocation,name:string,public generic:Map<string,Type>,public fields:Map<string,Type>) {
-        super(location,name)
+    constructor(location:SourceLocation,name:string,generic:Map<string,Type>,public fields:Map<string,Type>) {
+        super(location,name,generic)
     }
 }
-export class UsingType extends CustomType{}
+export class UsingType extends CustomType{
+    constructor(location:SourceLocation,name:string,generic:Map<string,Type>,public target:Type) {
+        super(location,name,generic)
+    }
+}
 export class GenericType extends CustomType{}
 export class EnumType extends CustomType{}
+export class AnyType extends Type{}
