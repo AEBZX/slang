@@ -166,13 +166,13 @@ export class Interface extends Block{
 
 ```ts
 export class Class extends Block{
-    constructor(location: SourceLocation,name:string,modifier:Modifier,public generic:Map<string,Type>,public children:(Variable|Function|Operation|Cast)[],public extends_:Type,implement_:Type) {
+    constructor(location: SourceLocation,name:string,modifier:Modifier,public generic:Map<string,Type>,public children:(Variable|Function|Operation|Cast)[],public extends_:Type,public implement_:Type) {
         super(location,name,modifier)
     }
 }
 ```
 
-**输入**：公共字段之外，`generic` 泛型表、`children` 成员、`extends_` 父类型、`implement_` 实现类型。**输出**：`Class` 实例。**行为**：类声明节点。注意 `implement_` 参数未加 `public` 修饰，构造结束后即被丢弃，实例上不存在该字段。
+**输入**：公共字段之外，`generic` 泛型表、`children` 成员、`extends_` 父类型、`implement_` 实现类型。**输出**：`Class` 实例。**行为**：类声明节点。`implement_` 已声明为公共字段（本轮补丁修复：此前参数未加 `public`，构造后即被丢弃），实例上可通过 `implement_` 访问。
 
 ### Function（类）
 
@@ -654,7 +654,7 @@ export class ListStmt extends Stmt{
 
 ## 已知行为注意点
 
-1. **Class 丢弃 implement_**：`Class` 构造参数 `implement_` 未声明为属性字段，构造后不可访问；语法层捕获名也与工厂读取名不一致（见工厂文档），当前实例的“实现类型”信息实际上无处存放。
+1. **已修复（本轮补丁）**：Class 构造参数 `implement_` 已声明为公共属性字段，实现类型信息可经 `implement_` 访问（回归测试见 `factory/slang/test/class_implements.test.ts`）。
 2. **字段同名异义**：`Variable`、`VarDeclStmt` 的 `type` 参数属性覆盖了 `SlangASTNode` 约定的“语义类型回填位”；这两个节点上 `type` 表示声明类型。后续阶段若向 `type` 回填，会覆盖声明类型。
 3. **预留字段无人写入**：`Expr.operation`、`Expr.cast`、`ArgPostfixExpr.call_target`、`ArgPostfixExpr.add_this` 默认空字符串，当前前端没有任何代码写入；`AddrOfPrefixExpr`、`DerefPrefixExpr`、`NewPrefixExpr` 只有节点定义，语法与工厂均未实现。
 4. **value 存原文**：`LiteralExpr.value` 保存 token 原文——字符串字面量带引号，布尔字面量为 `'true'/'false'` 字符串，数值不转数字；转换责任在使用方。

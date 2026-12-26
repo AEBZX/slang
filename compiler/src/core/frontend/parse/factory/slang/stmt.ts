@@ -2,7 +2,7 @@ import {SlangFactory} from '../../utils/factory'
 import {MatchResult, SlangASTFactory} from '../../model'
 import {Token} from '../../../lex/tokenizer/model'
 import {Expr, Stmt, Type} from '../../../ast/decl'
-import {AnyType, AutoType} from '../../../ast/slang/type'
+import {AnyType, AutoType} from '../../../ast/type'
 import {location} from '../../utils/location'
 import {
     ArgPostfixExpr,

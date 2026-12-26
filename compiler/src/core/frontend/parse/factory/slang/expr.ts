@@ -13,7 +13,7 @@ import {Expr, Stmt, Type} from '../../../ast/decl'
 import {location} from '../../utils/location'
 import {SourceLocation} from '../../../../infrastructure/logger'
 import {SlangFactory} from '../../utils/factory'
-import {AnyType} from '../../../ast/slang/type'
+import {AnyType} from '../../../ast/type'
 
 const NumberLiteralFactory:SlangASTFactory=(data,logger,build)=>{
     if(data==null)return null

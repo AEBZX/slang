@@ -1,5 +1,5 @@
-import {MatchResult, SlangASTFactory} from '../../model'
-import {location} from '../../utils/location'
+import {ASTFactory, MatchResult, SlangASTFactory} from '../model'
+import {location} from '../utils/location'
 import {
     AnyType,
     ArrayType, AutoType,
@@ -9,39 +9,39 @@ import {
     PointerType,
     RefType,
     VoidType
-} from '../../../ast/slang/type'
-import {Type} from '../../../ast/decl'
-import {Token} from '../../../lex/tokenizer/model'
-import {SlangFactory} from '../../utils/factory'
+} from '../../ast/type'
+import {Type} from '../../ast/decl'
+import {Token} from '../../lex/tokenizer/model'
+import {SlangFactory} from '../utils/factory'
 
-const NumberTypeFactory:SlangASTFactory=(data,logger,build)=>{
+const NumberTypeFactory:ASTFactory=(data,logger,build)=>{
     if(data==null)return null
     return new NumberType(location(data))
 }
-const BooleanTypeFactory:SlangASTFactory=(data,logger,build)=>{
+const BooleanTypeFactory:ASTFactory=(data,logger,build)=>{
     if(data==null)return null
     return new BooleanType(location(data))
 }
-const VoidTypeFactory:SlangASTFactory=(data,logger,build)=>{
+const VoidTypeFactory:ASTFactory=(data,logger,build)=>{
     if(data==null)return null
     return new VoidType(location(data))
 }
-const PointerTypeFactory:SlangASTFactory=(data,logger,build)=>{
+const PointerTypeFactory:ASTFactory=(data,logger,build)=>{
     if(data==null)return null
     const type=build(data.index[0] as MatchResult) as Type
     return new PointerType(location(data),type)
 }
-const RefTypeFactory:SlangASTFactory=(data,logger,build)=>{
+const RefTypeFactory:ASTFactory=(data,logger,build)=>{
     if(data==null)return null
     const type=build(data.index[0] as MatchResult) as Type
     return new RefType(location(data),type)
 }
-const ArrayTypeFactory:SlangASTFactory=(data,logger,build)=>{
+const ArrayTypeFactory:ASTFactory=(data,logger,build)=>{
     if(data==null)return null
     const type=build(data.index[0] as MatchResult) as Type
     return new ArrayType(location(data),type)
 }
-const LambdaTypeFactory:SlangASTFactory=(data, logger, build)=>{
+const LambdaTypeFactory:ASTFactory=(data, logger, build)=>{
     if(data==null)return null
     const generic_list=data.key.get('generic')?.key.get('generic_list') as MatchResult
     const param_list=data.key.get('param')?.key.get('param_list') as MatchResult
@@ -60,7 +60,7 @@ const LambdaTypeFactory:SlangASTFactory=(data, logger, build)=>{
     }
     return new LambdaType(location(data),generic,param,ret)
 }
-const CustomTypeFactory:SlangASTFactory=(data, logger, build)=>{
+const CustomTypeFactory:ASTFactory=(data, logger, build)=>{
     if(data==null)return null
     const name_chain=data.key.get('custom_name') as MatchResult
     const generic_list=data.key.get('generic')?.key.get('generic_list') as MatchResult
@@ -75,18 +75,7 @@ const CustomTypeFactory:SlangASTFactory=(data, logger, build)=>{
     }
     return new CustomType(location(data),name,generic)
 }
-const AutoTypeFactory:SlangASTFactory=(data, logger, build)=>{
+const AutoTypeFactory:ASTFactory=(data, logger, build)=>{
     if(data==null)return null
     return new AutoType(location(data))
-}
-export function TypeFactory(factory:SlangFactory){
-    return factory.Register('number_type',NumberTypeFactory)
-        .Register('boolean_type',BooleanTypeFactory)
-        .Register('void_type',VoidTypeFactory)
-        .Register('pointer_type',PointerTypeFactory)
-        .Register('ref_type',RefTypeFactory)
-        .Register('array_type',ArrayTypeFactory)
-        .Register('lambda_type',LambdaTypeFactory)
-        .Register('auto_type',AutoTypeFactory)
-        .Register('custom_type',CustomTypeFactory)
 }

@@ -1,7 +1,7 @@
 import {describe, expect, test, vi} from 'vitest'
 import {Link, Modifier, SlangFile} from '../../../../ast/decl'
 import {Class, Variable} from '../../../../ast/slang/block'
-import {AutoType, CustomType} from '../../../../ast/slang/type'
+import {AutoType, CustomType} from '../../../../ast/type'
 import {buildDirect, makeFactory, matchOf, modifierMatch, repeatOf, token} from './helper'
 
 function captureConsole() {

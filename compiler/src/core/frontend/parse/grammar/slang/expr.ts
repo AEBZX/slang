@@ -1,7 +1,9 @@
 import {$, OrGrammar, SeqGrammar} from '../../utils/grammar'
 import {TokenType} from '../../../lex/tokenizer/model'
-import {TypeGrammar} from './type'
+import {TypeGrammar} from '../type'
 import {StmtGrammar} from './stmt'
+import {GenericData, GenericIden,ParamIden} from '../shared'
+import {ParamData} from './shared'
 
 function NumberLiteralGrammar(){
     return $.s('number',TokenType.NUMBER)
@@ -31,13 +33,8 @@ function ArrayExprGrammar(){
 }
 function LambdaExpGrammar(){
     return $.s('lambda',
-        $.c('generic','<',
-            $.w('generic_list',
-                $.s('generic_data',TokenType.IDENTIFIER,$.c('extends','extends',TypeGrammar())),
-                $.s('',',')
-            ),
-            '>'),
-        '(',$.w('param',$.s('param_iden',TokenType.IDENTIFIER,':',TypeGrammar()),$.s('',',')),')',
+        GenericIden,
+        ParamIden,
         '=>',TypeGrammar(),StmtGrammar())
 }
 function PrimaryExprGrammar(){
@@ -71,8 +68,9 @@ function MemberPostfixExprGrammar():SeqGrammar{
 function ArgPostfixExprGrammar():SeqGrammar{
     return $.s('arg_postfix',
         PostfixExprGrammar(),
-        '<',$.w('generic',TypeGrammar(),$.s('',',')),'>',
-        '(',$.w('param',ExprGrammar(),$.s('',',')),')')
+        GenericData,
+        ParamData
+    )
 }
 function PostfixExprGrammar(){
     return $.o('postfix',

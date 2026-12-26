@@ -81,10 +81,10 @@ export interface Factory{
 ### match（模块内私有函数，非导出）
 
 ```ts
-function match(tool:ParseStream,rule:GrammarParam,index:(Token|MatchResult)[],key:Map<string,MatchResult>,error:boolean):void
+function match(tool:ParseStream,rule:GrammarParam,index:(Token|MatchResult)[],key:Map<string,MatchResult>,error:boolean):boolean
 ```
 
-**输入**：`tool` 游标；`rule` 单条规则；`index`/`key` 结果容器；`error` 报错开关。**输出**：无返回值，副作用为推进游标并写入容器。**行为**：字符串规则比较 `now().value`，数字规则比较 `now().type`；失配时 `ToolError` 报错并 `restore()` 回退，然后**直接返回——外层序列继续尝试后续规则，而非终止序列**；成功时 `index.push(tool.next())`。对象规则调用子语法 `rule.match(tool)`：返回 `null` 仅跳过（子语法已自行报错），返回结果则 `index.push(result)` 且 `key.set(result.name, result)`。
+**输入**：`tool` 游标；`rule` 单条规则；`index`/`key` 结果容器；`error` 报错开关。**输出**：`boolean`——本条规则是否匹配成功。**行为**：字符串规则比较 `now()?.value`，数字规则比较 `now()?.type`（流末尾 `now()` 为 `undefined`，按失配处理，不崩溃）；字面量/类型失配时 `ToolError` 报错并 `restore()` 回退后返回 `false`；对象规则调用子语法 `rule.match(tool)`：返回 `null` 时 `tool.restore()` 弹掉序列自身的备份后返回 `false`（子语法已自行报错，不重复报错），返回结果则 `index.push(result)` 且 `key.set(result.name, result)`。
 
 ### SeqGrammar（类）
 
@@ -98,14 +98,15 @@ export class SeqGrammar implements Grammar{
         let index:(Token|MatchResult)[]=[]
         const key=new Map<string,MatchResult>()
         for(const rule of this.rules)
-            match(tool,rule,index,key,this.error)
+            if(!match(tool,rule,index,key,this.error))
+                return null
         tool.clean()
         return {name:this.name,index,key}
     }
 }
 ```
 
-**输入**：`name` 与任意条规则。**输出**：**永远**返回 `{ name, index, key }`，**永不返回 null**。**行为**：`backup()` 后按顺序逐条匹配；某条失配只报错、回退并跳过，**序列继续处理后续规则（非原子）**；最后 `clean()` 返回。全部成功 → `index` 含全部 token/子匹配；部分失配 → 返回**部分填充**的结果，游标停在失配点附近；空规则序列（如 `$.s('list_stmt')`）→ 返回空 `index` 的 match 且不消耗 token。
+**输入**：`name` 与任意条规则。**输出**：全部规则匹配成功 → `{ name, index, key }`；任一规则失配 → `null`（快败语义，供 OrGrammar 换分支、RepeatGrammar 终止）。**行为**：`backup()` 后按顺序逐条匹配；字面量失配时报错并回退；对象规则失配时由 `match` 统一回退；序列原子——一处失配即整体失败，不做部分结果。全部成功时 `clean()` 弹备份返回。
 
 ### OrGrammar（类）
 
@@ -116,11 +117,12 @@ export class OrGrammar implements Grammar{
     error:boolean=true
     match(tool: ParseStream): MatchResult {
         tool.backup()
-        //禁止报错
-        this.rules=this.rules.map(rule=>typeof rule=='object' ? {...rule,error:false} : rule)
         for(const rule of this.rules){
-            const match=rule.match(tool)
-            if(match){ tool.clean(); return match }
+            const match=SuppressToolError(()=>rule.match(tool))
+            if(match){
+                tool.clean()
+                return match
+            }
         }
         ToolError(tool,this.error)
         tool.restore()
@@ -129,7 +131,7 @@ export class OrGrammar implements Grammar{
 }
 ```
 
-**输入**：`name` 与任意条 `Grammar` 分支。**输出**：命中时返回**第一个**成功分支的 `MatchResult`（**不另包一层**，直接沿用分支自身的 name/index/key）；全部失败返回 `null`。**行为**：`backup()` 后把 `this.rules` 用对象展开 `{...rule, error:false}` 重建（意图关闭子分支报错），再逐分支尝试；命中即 `clean()` 返回，全部失败则 `ToolError`+`restore()`+`null`。对象展开只拷贝自有可枚举属性，**类原型上的 `match` 方法不会被复制**——该路径当前必然抛 `TypeError`（见注意点 1）。
+**输入**：`name` 与任意条 `Grammar` 分支。**输出**：命中时返回**第一个**成功分支的 `MatchResult`（**不另包一层**，直接沿用分支自身的 name/index/key）；全部失败返回 `null`。**行为**：`backup()` 后逐分支尝试；每个分支的匹配包裹在 `SuppressToolError` 中——分支尝试（含嵌套子语法）期间 `ToolError` 全部静默，**不改写任何共享语法对象的 `error` 字段**（本轮补丁：替代旧版原地置 `error=false` 的共享可变状态做法）；命中即 `clean()` 返回，全部失败则在屏蔽结束后 `ToolError`（顶层失败仍报且只报一次）+`restore()`+`null`（流末尾无 token 时静默）。
 
 ### OptionalGrammar（类，继承 SeqGrammar）
 
@@ -144,7 +146,7 @@ export class OptionalGrammar extends SeqGrammar{
 }
 ```
 
-**输入/输出**：同 `SeqGrammar`。**行为**：由于 `super.match()` 永不返回 `null`，`match` 恒为 truthy，**空 match 回退分支不可达**；失配时返回的是内层序列命名的部分结果（如 `$.c('value',...)` 失败返回 `{ name:'value', index:[], key:{} }`）——这类空 `index` 的 match 正是 `location()` 崩溃的来源（运行时已验证：失败的可选组返回 `name:'opt'` 的结构而非 `name:''`）。
+**输入/输出**：同 `SeqGrammar`。**行为**：内层序列成功 → 透传其结果（携带自身 `name`，如 `$.c('value',...)` 成功返回 `name:'value'`，其 `index[0]` 是 `'='` 子序列、`index[1]` 起才是捕获内容）；失配 → 返回 `{name:'',index:[],key}` 空结果（恒 truthy，不消耗 token）。消费方以 `key.has(段名)` 判定可选段是否真的命中——空结果的 `name` 为空串，不会污染父级 `key`。
 
 ### RepeatGrammar（类，继承 SeqGrammar）
 
@@ -157,7 +159,10 @@ export class RepeatGrammar extends SeqGrammar{
         const key=new Map<string,MatchResult>()
         while(true){
             const match=super.match(tool)
-            if(!match){ tool.clean(); return {name:this.name,index,key} }
+            if(!match){
+                tool.clean()
+                return {name:this.name,index,key}
+            }
             index.push(match)
             key.set(match.name,match)
         }
@@ -165,7 +170,7 @@ export class RepeatGrammar extends SeqGrammar{
 }
 ```
 
-**输入**：`name` 与任意条 `Grammar`。**输出**：类型上返回聚合结果；**当前实现无法正常返回**。**行为**：循环 `super.match()` 并把结果推入 `index`/`key`；退出条件 `!match` **不可达**（`SeqGrammar.match` 永不返回 null）——子规则停止匹配后，每轮推入同一个空/部分 match 且游标不前进，无限循环（运行时已验证：循环持续运转、永不返回）。
+**输入**：`name` 与任意条 `Grammar`。**输出**：恒返回 `{ name, index, key }`（可为空 `index`）。**行为**：循环 `super.match()`，子规则失配（返回 `null`）即终止并返回已积累结果；子规则每次都必须至少消耗一个 token，否则死循环（调用方需保证规则非零宽）。同名子结果在 `key` 中只保留最后一个，完整序列走 `index`。
 
 ### WhileGrammar（类）
 
@@ -175,8 +180,33 @@ export class WhileGrammar implements Grammar{
     rules: GrammarParam[]=[]
     error: boolean=true
     match(tool: ParseStream): MatchResult { /* data (split data)* 循环 */ }
-}`,''
-**输入**：`name`；`data` 重复单元；`split` 分隔符。**输出**：至少一项时返回聚合 `{ name, index, key }`；**零项**（首个 data 即失败）时返回空 `index` 的 match（truthy，不报错）；**分隔符之后 data 失败**（逗号悬空）时报错、`restore()` 并返回 `null`——本文件唯一会真正返回 `null` 的常规路径。**行为**：`rules` 恒为空数组（仅为满足接口）；`key.set(match.name, match)` 同名覆盖，完整序列只能走 `index`。
+}
+```
+
+**输入**：`name`；`data` 重复单元；`split` 分隔符。**输出**：至少一项时返回聚合 `{ name, index, key }`；零项（首个 data 即失败，已由 data 自行 `restore()`，此处 `tool.restore()` 弹自身备份）返回空 `index` 的 match（truthy，不报错）；分隔符之后 data 失败（逗号悬空）时报错、`restore()` 并返回 `null`。**行为**：`rules` 恒为空数组（仅为满足接口）；`key.set(match.name, match)` 同名覆盖，完整序列只能走 `index`。
+
+### ChainGrammar（类）
+
+```ts
+export class ChainGrammar implements Grammar{
+    constructor(public name:string,public base:Grammar,public ops:Grammar[]) {}
+    rules: GrammarParam[]=[]
+    error: boolean=true
+    match(tool: ParseStream): MatchResult {
+        /* base 命中后循环尝试 ops，命中则把当前结果嵌套为 {name:op结果名, index:[当前结果,...op.index], key:op.key} */
+    }
+}
+```
+
+**输入**：`name`（仅占位，结果沿用 base/op 结果自身的 name）；`base` 基础语法；`ops` 后缀算子语法列表（**不含**基础项，只含算子与其操作数）。**输出**：无算子命中 → 直接透传 base 的结果；有算子命中 → 按算子命中顺序从右向左嵌套（最后命中的算子是最外层节点）。**行为**：等价改写左递归产生式（如 `Postfix = Postfix '++' | Primary`）为循环形式，同时**保持与左递归版本完全一致的 MatchResult 嵌套形状**，工厂无需改动；每轮先 `backup`，算子全部失配或零宽命中（`now()` 引用未变）即收尾弹出；base 失配时 `restore()` 返回 `null`。
+
+### LazyGrammar（导出函数）
+
+```ts
+export function LazyGrammar(get:()=>Grammar):Grammar
+```
+
+**输入**：返回语法对象的闭包。**输出**：实现 `Grammar` 的惰性包装（`name:''`、`rules:[]`、`error:false`）。**行为**：`match` 时才调用 `get()` 构建内部语法并委托匹配。语法文件间存在相互递归（如 `ExprGrammar→LambdaExpGrammar→StmtGrammar→ExprGrammar`），若在构造期直接互相调用会无限递归爆栈；**所有递归引用（含跨文件）一律写作 `LazyGrammar(()=>XxxGrammar())`**，把构建推迟到匹配期，构建深度由输入嵌套度决定。
 
 ### $（常量组合子表）
 
@@ -300,30 +330,31 @@ export class ParseTool implements ParseStream{
 }
 ```
 
-**输入**：构造收 token 数组。**输出**：`ParseStream` 实现。**行为**：`now()`/`peek()` 取当前位置/后继（越界返回 `undefined`，类型标注撒谎）；`next()` **先自增后取值**（`token_list[++index]`），返回的是自增后的新位置 token，即「丢弃当前、返回下一个」（运行时已验证：对 `[a,b,c]` 调用一次 `next()` 得 `b` 且 `now()` 变 `b`）；`backup()` 压栈、`restore()` 弹栈并回退、`clean()` 仅弹栈，空栈时均静默忽略；`logger` 为自带 `ParseLogger`。
+**输入**：构造收 token 数组。**输出**：`ParseStream` 实现。**行为**：`now()`/`peek()` 取当前位置/后继（越界返回 `undefined`，类型标注撒谎）；`next()` **先取值后自增**（`token_list[index++]`，本轮补丁修复：此前为先增后取，与引擎 `index.push(tool.next())` 的「返回当前 token」语义相反，会错存 token 并一次跳过两个游标位）；`backup()` 压栈、`restore()` 弹栈并回退、`clean()` 仅弹栈，空栈时均静默忽略；`logger` 为自带 `ParseLogger`。
 
 ### ToolError（导出函数）
 
 ```ts
+let suppress_depth=0
+export function SuppressToolError<T>(attempt:()=>T):T{ /* 执行 attempt 并在其间压栈屏蔽 ToolError */ }
 export function ToolError(tool:ParseStream,error:boolean){
-    if(error)tool.logger.auto(ParseError(tool.now_line(),tool.now().value))
+    if(!error||suppress_depth>0||tool.now()==null)return
+    tool.logger.auto(ParseError(tool.now_line(),tool.now().value))
 }
 ```
 
-**输入**：`tool` 游标、`error` 开关。**输出**：无。**行为**：开关为真时以当前位置与 token 文本构造 `ParseError` 并经 `logger.auto` 输出；为假时静默。组合子用它实现 `error=false` 时的分支静默。
-
----
+**输入**：`tool` 游标、`error` 开关。**输出**：无。**行为**：开关为真、且不在 `SuppressToolError` 屏蔽期内、且流末尾仍有 token 可指向时，以当前位置与 token 文本构造 `ParseError` 并经 `logger.auto` 输出，否则静默。`SuppressToolError(attempt)` 在 `attempt` 执行期间把报错压栈屏蔽（可嵌套），`OrGrammar` 尝试分支、`ChainGrammar` 尝试算子时使用——替代旧版原地改写分支 `error` 字段的做法，不再产生共享可变状态（本轮补丁）。
 
 ## 已知行为注意点
 
-以下为对当前实现的客观记录（标注「运行时已验证」的条目已用临时探针在本副本上实际运行确认）：
+以下为对当前实现的客观记录（2026-12 审查轮更新）：
 
-1. **OrGrammar 对象展开丢失原型方法（运行时已验证）**：`{...rule, error:false}` 只拷贝自有可枚举属性（`name/rules/error`），原型上的 `match` 方法丢失，随后 `rule.match(tool)` 必然抛 `TypeError: rule.match is not a function`；且展开结果写回 `this.rules`，首次 match 后原实例的分支已被替换为普通对象。
-2. **SeqGrammar 永不失败**：失配返回部分填充的 `MatchResult` 而非 `null`；序列非原子，失配规则被跳过后继续匹配后续规则。
-3. **OptionalGrammar 回退分支不可达**：调用方拿到的是内层序列命名的（可能为空的）match，而非 `name:''` 的空 match。
-4. **RepeatGrammar 无法终止（运行时已验证）**：退出条件 `!match` 不可达，子规则停止匹配后无限循环并无限增长 `index`。
-5. **WhileGrammar 的 null 唯一出口**：仅「分隔符成功但随后的 data 失败」时返回 `null`；零项成功时返回空 `index` 的 match。
-6. **location() 对空 index 崩溃（运行时已验证）**：`data.index` 为空时 `'name' in data.index[0]!` 作用于 `undefined`，抛 `TypeError: Cannot use 'in' operator ...`；而失败的可选组/零项 While/空序列恰好产出空 `index` 的 match。
-7. **ParseTool.next() 与测试替身语义不一致（运行时已验证）**：`ParseTool.next()` 先自增后取值（返回下一个 token），`utils/test/helper.ts` 的 `TestStream.next()` 先取值后自增（返回当前 token）。引擎按「返回当前 token」使用 `next()`（`index.push(tool.next())`），在 `ParseTool` 上会错存 token 并一次跳过两个游标位。
-8. **key 同名覆盖**：`key.set(result.name, result)` 以子结果自身 `name` 为键，同名子项只有最后一个可按名取到，完整序列只能走 `index`。
-9. **Build 失败路径会退出进程**：未注册入口时 `error + flush()` 可能触发 `process.exit(114514)`（刻意行为）；未注册名/空名/token 传入 `build` 一律返回 `null`。
+1. **已修复（本轮补丁）**：OrGrammar 旧版以 `{...rule}` 展开分支丢失原型 `match`，中途一版又原地改写分支 `error` 字段（共享可变状态）；现改为 `SuppressToolError` 回溯屏蔽，不再触碰分支对象。
+2. **已修复（本轮补丁）**：SeqGrammar 失配现返回 `null`（快败），不再产出部分结果；OrGrammar 分支选择与 RepeatGrammar 终止均依赖该语义。
+3. **已修复（本轮补丁）**：对象规则/WhileGrammar 初始 data 失配时会 `tool.restore()` 弹掉自身备份，不再泄漏备份栈（回归测试见 `utils/test/grammar.test.ts` 的“不残留backup”用例）。
+4. **已修复（本轮补丁）**：RepeatGrammar 依赖子规则返回 `null` 终止，已可正常结束。
+5. **已更正（本轮审查）**：早前记录的「location() 对空 index 崩溃」与提交代码不符——`location.ts` 对 `data==null||data.index.length==0` 有早返回守卫，且 `utils/test/location.test.ts` 已有「空match」「嵌套空index」两条用例覆盖，空 `index` 的 match 流经 `location()` 是安全的。
+6. **已修复（本轮补丁）**：`ParseTool.next()` 改为先取值后自增，与 `TestStream` 及引擎「返回当前 token」语义一致（回归测试见 `utils/test/tool.test.ts`）。
+7. **key 同名覆盖**：`key.set(result.name, result)` 以子结果自身 `name` 为键，同名子项只有最后一个可按名取到，完整序列只能走 `index`。
+8. **Build 失败路径会退出进程**：未注册入口时 `error + flush()` 可能触发 `process.exit(114514)`（项目约定为刻意行为）；未注册名/空名/token 传入 `build` 一律返回 `null`。
+9. **流末尾安全（本轮补丁）**：字面量/类型比较改用 `now()?.`，`ToolError` 在无 token 可指向时静默，EOF 处的匹配失败不再崩溃。

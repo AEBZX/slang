@@ -3,6 +3,7 @@
 - 模块路径：`compiler/src/core/frontend/parse/grammar/slang`
 - 职责：用 `parse/utils/grammar.ts` 的组合子（`$`）声明 Slang 语言全部产生式——文件/块层（block.ts）、表达式（expr.ts）、语句（stmt.ts）、类型（type.ts）；只做形状声明，不做 AST 构造（构造在 `parse/factory/slang`）。
 - 约定：`$.s/.o/.c/.r/.w` 分别构造 Seq/Or/Optional/Repeat/While 组合子；第一个参数是产生式的 `name`（工厂分发与 `key` 登记的键）。字面量与 token 类型也会按序进入 `MatchResult.index`。
+- 递归引用约定：凡引用（直接或间接）会指回祖先的产生式（`ExprGrammar`/`StmtGrammar`/`TypeGrammar`/`PrefixExprGrammar`/`PostfixExprGrammar`/`BlockGrammar` 及其相互引用），一律写作 `LazyGrammar(()=>XxxGrammar())` 延迟到匹配期构建；直接写 `XxxGrammar()` 会在构造期无限递归爆栈。左递归产生式（后缀表达式、`Type '*'/'&'/'[]'` 后缀）用 `ChainGrammar` 链式组合子等价改写。
 
 ---
 
@@ -50,10 +51,9 @@ function LinkGrammar()
 
 ### 已知行为注意点
 
-- 各组合子只声明形状；能否实际匹配取决于引擎（`utils/grammar.ts`）——当前 `OrGrammar` 对类实例分支做对象展开复制会丢失 `match` 方法（详见 frontend-parse-model.md 注意点），故含真实分支的 `$.o(...)`（包括本文件全部多分支产生式）在匹配时抛 `TypeError`。
+- 各组合子只声明形状；失配语义由引擎保证——`SeqGrammar` 快败返回 `null`，`OrGrammar` 按序换分支，`RepeatGrammar`/`WhileGrammar` 零匹配返回空 `index` 结果（truthy）。
 - `ClassGrammar` 的捕获名是 `'extends'`/`'implements'`，消费方（ClassFactory）需按此名取键。
-- `VariableGrammar` 的可选值捕获 `$.c('value', ...)`：失配时 OptionalGrammar 返回的是**部分结果**（含空的 `'='` seq 子匹配），而非空 `name` 结果（引擎死代码兜底，见 model 文档）。
-
+- `VariableGrammar` 的可选值捕获 \`$.c('value', $.s('value','='), ExprGrammar())\`：命中时可选结果的 `index[0]` 是 `'='` 子序列、`index[1]` 才是初值表达式，消费方必须取 `index[1]`。
 ---
 
 ## grammar/slang/expr.ts —— 表达式产生式（优先级链）
@@ -64,24 +64,24 @@ function LinkGrammar()
 
 | 函数 | 形状 |
 |---|---|
-| IncPrefixExprGrammar | `$.s('inc_prefix','++',PrefixExprGrammar())` |
-| DecPrefixExprGrammar | `$.s('dec_prefix','--',PrefixExprGrammar())` |
-| CastPrefixExprGrammar | `$.s('cast_prefix','(',TypeGrammar(),')',PrefixExprGrammar())` |
-| NotExprGrammar / BitNotExprGrammar | `'!'` / `'~'` + Prefix |
-| PlusExprGrammar / MinusExprGrammar | `'+'` / `'-'` + Prefix |
+| IncPrefixExprGrammar | \`$.s('inc_prefix','++',LazyGrammar(()=>PrefixExprGrammar()))\` |
+| DecPrefixExprGrammar | \`$.s('dec_prefix','--',LazyGrammar(()=>PrefixExprGrammar()))\` |
+| CastPrefixExprGrammar | \`$.s('cast_prefix','(',Lazy(()=>TypeGrammar()),')',Lazy(()=>PrefixExprGrammar()))\` |
+| NotExprGrammar / BitNotExprGrammar | `'!' / '~' + Lazy(Prefix)` |
+| PlusExprGrammar / MinusExprGrammar | `'+' / '-' + Lazy(Prefix)` |
 
-`PrefixExprGrammar = $.o('prefix', 上表全部, PostfixExprGrammar)`。
+`PrefixExprGrammar = $.o('prefix', 上表全部, PostfixExprGrammar)`——前缀分支均为右递归，递归引用以 `LazyGrammar` 延迟。
 
-### 后缀（PostfixExprGrammar）
+### 后缀（PostfixExprGrammar，链式组合子改写）
 
-| 函数 | 形状 | 关键捕获 |
+`PostfixExprGrammar` 原为左递归产生式（六个分支全部以 `Postfix` 开头），已用 `ChainGrammar` 等价改写：**先匹配 `PrimaryExprGrammar` 作基础项，再循环吸收后缀算子**，结果按算子命中顺序从右向左嵌套——与左递归版本的目标形状一致（外层算子是最后命中的），工厂无需感知：
+
+| 函数（现均为纯后缀算子） | 形状 | 关键捕获 |
 |---|---|---|
-| IncPostfixExprGrammar / DecPostfixExprGrammar | `Postfix '++' / '--'` | `index[0]`=子表达式 |
-| IndexPostfixExprGrammar | `Postfix '[' Expr ']'` | `index[0]`、`index[2]` |
-| MemberPostfixExprGrammar | `Postfix '.' IDENTIFIER` | `index[2]`=成员名 token |
-| ArgPostfixExprGrammar | `Postfix '<' $.w('generic',Type,',') '>' '(' $.w('param',Expr,',') ')'` | `key['generic']`、`key['param']` |
-
-`PostfixExprGrammar = $.o('postfix', 上表全部, PrimaryExprGrammar)`。
+| IncPostfixExprGrammar / DecPostfixExprGrammar | `'++' / '--'` | 嵌套后 `index[0]`=基础表达式 |
+| IndexPostfixExprGrammar | `'[' Expr ']'` | 嵌套后 `index[0]`、`index[2]` |
+| MemberPostfixExprGrammar | `'.' IDENTIFIER` | 嵌套后 `index[2]`=成员名 token |
+| ArgPostfixExprGrammar | `'<' $.w('generic',Type,',') '>' '(' $.w('param',Expr,',') ')'` | 嵌套后 `key['generic']`、`key['param']` |
 
 ### PrimaryExprGrammar
 
@@ -96,10 +96,9 @@ function LinkGrammar()
 
 ### 已知行为注意点
 
-- `ArrayExprGrammar` 的元素子规则写作 `$.r('expr')`——**零规则的 RepeatGrammar**：它不消耗任何 token 且恒产出真值结果，数组元素永远无法捕获、`]` 也无法对齐。应为 `ExprGrammar()`（或命名捕获），当前数组文法实际不可用。
+- `ArrayExprGrammar` 的元素子规则已改为 \`$.w('array_data', Lazy(()=>ExprGrammar()), ',')\`，可正常捕获数组元素。
 - `ArgPostfixExprGrammar` 的 `generic`/`param` 都是 WhileGrammar：无实参时也产出空 `MatchResult`（`key` 恒有这两键）。
-- 与引擎缺陷叠加的问题同 block.ts 注意点第一条。
-
+- `LambdaExpGrammar` 体引用 `StmtGrammar`、类型引用 `TypeGrammar` 均为 `LazyGrammar` 延迟引用（跨文件相互递归）。
 ---
 
 ## grammar/slang/stmt.ts —— 语句产生式
@@ -126,31 +125,30 @@ function LinkGrammar()
 | ForStmtGrammar | `'for' '(' $.s('init',VarDeclStmtGrammar) ';' $.s('cond',ExprGrammar) ';' $.s('step',ExprGrammar) ')' Stmt` | `index[2]/[4]/[6]/[8]` |
 | ForeachStmtGrammar | `'foreach' '(' IDENTIFIER ':' ExprGrammar ')' StmtGrammar` | `index[2]`=名、`index[4]`=序列、`index[6]`=体 |
 | TryStmtGrammar | `'try' Stmt ($.c('catch','catch','(',ID,':',Type,')',Stmt))? ($.c('finally','finally',Stmt))?` | `key['catch']`/`key['finally']` |
-| ListStmtGrammar | `$.s('list_stmt',)`——**零规则** | 无任何捕获 |
+| ListStmtGrammar | `'{' $.r('stmts', Stmt) '}'` | `key['stmts']`=语句 repeat（可多条） |
 
 ### 已知行为注意点
 
-- `ListStmtGrammar` 是零规则 SeqGrammar：匹配空输入恒成功，不捕获任何语句；`'{'`/`'}'` 都不在产生式里，块语句实际无法消费花括号。
-- `ForeachStmtGrammar` 不含类型段（`IDENTIFIER ':' Expr`），而 ForeachStmtFactory 按 `index[3]` 读类型（见 factory 文档注意点）。
+- `ListStmtGrammar` 现为 `'{' + stmts 重复 + '}'`：花括号内可捕获零到多条语句，`key['stmts']` 供 ListStmtFactory 取列表。
+- `ForeachStmtGrammar` 不含类型段（`IDENTIFIER ':' Expr`），ForeachStmtFactory 已按此形状对齐（`index[2]`=名、`index[4]`=序列、`index[6]`=体）。
 - 字面量分号/括号按序占 `index` 位，工厂按索引取值时必须计入。
-
 ---
 
 ## grammar/slang/type.ts —— 类型产生式
 
-`TypeGrammar()`（导出）= `$.o('type', Number, Boolean, Void, Pointer, Ref, Array, Lambda, Auto, Custom)`。
+`TypeGrammar()`（导出）= `ChainGrammar('type', $.o('type', Number, Boolean, Void, Lambda, Auto, Custom), [Pointer, Ref, Array])`——Pointer/Ref/Array 原为左递归后缀（`Type '*' / '&' / '[]'`），已改写为链式后缀算子，形状不变（`index[0]`=内层类型）。
 
 | 产生式 | 形状 | 关键捕获/index |
 |---|---|---|
 | NumberTypeGrammar / BooleanTypeGrammar / VoidTypeGrammar / AutoTypeGrammar | `'number'` / `'boolean'` / `'void'` / `'auto'` | — |
-| PointerTypeGrammar | `TypeGrammar '*'` | `index[0]`=内层 |
-| RefTypeGrammar | `TypeGrammar '&'` | `index[0]` |
-| ArrayTypeGrammar | `TypeGrammar '[]'` | `index[0]` |
+| PointerTypeGrammar | 后缀算子 `'*'` | 嵌套后 `index[0]`=内层 |
+| RefTypeGrammar | 后缀算子 `'&'` | 嵌套后 `index[0]` |
+| ArrayTypeGrammar | 后缀算子 `'[' ']'`（两个分离 token，词法符号表无 `'[]'` 复合符号） | 嵌套后 `index[0]` |
 | LambdaTypeGrammar | `$.s('generic','<',$.w('generic_list',$.s('generic_data',ID,$.c('extends','extends',Type)),',','>')` + `$.s('param','(',$.w('param_list',$.s('param_data',ID,':',Type)),')')` + `'=>' Type` | `key['generic']→key['generic_list']`、`key['param']→key['param_list']`、`index[3]`=返回 |
 | CustomTypeGrammar | `$.w('custom_name',$.s('chain',ID),',')` + `$.s('generic','<',$.w('generic_list',TypeGrammar(),','),'>')` | `key['custom_name']`、`key['generic']→key['generic_list']` |
 
 ### 已知行为注意点
 
-- `CustomTypeGrammar` 的 `generic` 段是**必选**的 SeqGrammar（非 `$.c`）：不带 `<...>` 的自定义类型无法命中该产生式；同时 LambdaType 的 `param` 段也是必选。
-- `CustomTypeGrammar` 的 `generic_list` 元素是裸 `TypeGrammar()`（项名即 `'type'`），没有 `generic_data` 包装——与 block 层、lambda 层的泛型项形状不一致，消费方取键时需分别对待。
-- `LambdaTypeGrammar` 的 `generic_data` 把约束类型包在 `$.c('extends', ...)` 内：约束的 TypeGrammar 结果登记在 `extends` 可选结果的 `key['type']` 下，两级访问。
+- `CustomTypeGrammar` 的 `generic` 段是 `$.c` 可选：不带 `<...>` 的自定义类型可正常命中；无泛型时 `key['generic']` 不存在，CustomTypeFactory 需判空（已对齐）。
+- `CustomTypeGrammar` 的 `generic_list` 元素是裸 `TypeGrammar()`（项名即基础类型分支名），没有 `generic_data` 包装——与 block 层、lambda 层的泛型项形状不一致，消费方取键时需分别对待。
+- `LambdaTypeGrammar` 的 `generic_data` 把约束类型包在 \`$.c('extends', ...)\` 内：约束的 TypeGrammar 结果登记在 `extends` 可选结果的 `key['type']` 下，两级访问。

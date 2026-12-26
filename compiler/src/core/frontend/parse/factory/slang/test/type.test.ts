@@ -12,7 +12,7 @@ import {
     PointerType,
     RefType,
     VoidType
-} from '../../../../ast/slang/type'
+} from '../../../../ast/type'
 import {makeFactory, matchOf, token} from './helper'
 
 function entry(data:MatchResult){

@@ -1,5 +1,6 @@
-import {$, SeqGrammar} from '../../utils/grammar'
-import {TokenType} from '../../../lex/tokenizer/model'
+import {$, SeqGrammar} from '../utils/grammar'
+import {TokenType} from '../../lex/tokenizer/model'
+import {GenericData, GenericIden, ParamIden} from './shared'
 
 function NumberTypeGrammar(){
     return $.s('number_type','number')
@@ -21,23 +22,14 @@ function ArrayTypeGrammar():SeqGrammar{
 }
 function LambdaTypeGrammar():SeqGrammar{
     return $.s('lambda_type',
-        $.c('generic',
-            '<',
-            $.w('generic_list',
-                $.s('generic_data',TokenType.IDENTIFIER,$.c('extends','extends',TypeGrammar())),
-                $.s('',',')
-            ),
-            '>'),
-        $.s('param',
-            '(',
-            $.w('param_list',$.s('param_data',TokenType.IDENTIFIER,':',TypeGrammar()),$.s('',',')),
-            ')'),
+        GenericIden,
+        ParamIden,
         '=>',TypeGrammar())
 }
 function CustomTypeGrammar():SeqGrammar{
     return $.s('custom_type',
         $.w('custom_name',$.s('chain',TokenType.IDENTIFIER),$.s('',',')),
-        $.c('generic','<',$.w('generic_list',TypeGrammar(),$.s('',',')),'>')
+        GenericData
     )
 }
 function AutoTypeGrammar(){

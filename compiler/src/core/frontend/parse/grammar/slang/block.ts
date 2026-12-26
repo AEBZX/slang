@@ -1,9 +1,10 @@
 import {$, SeqGrammar} from '../../utils/grammar'
 import {TokenType} from '../../../lex/tokenizer/model'
-import {TypeGrammar} from './type'
+import {TypeGrammar} from '../type'
 import {ExprGrammar} from './expr'
 import {Stmt, Type} from '../../../ast/decl'
 import {StmtGrammar} from './stmt'
+import {GenericIden, ParamIden} from '../shared'
 
 function LinkGrammar(){
     return $.s('link','link',TokenType.IDENTIFIER,'as',$.w('as',$.s('name_chain',TokenType.IDENTIFIER),$.s('',',')))
@@ -21,26 +22,26 @@ function ModuleGrammar(){
 }
 function InterfaceGrammar(){
     return $.s('interface',ModifierGrammar(),TokenType.IDENTIFIER,':','interface',
-        $.c('generic',$.s('generic','<',$.w('generic',$.s('generic_item',TokenType.IDENTIFIER,$.c('extends','extends',TypeGrammar())),$.s('',',')),'>')),
+        GenericIden,
         '{',$.r('children',BlockGrammar()),'}')
 }
 function ClassGrammar(){
     return $.s('class',ModifierGrammar(),TokenType.IDENTIFIER,':','class',
-        $.c('generic',$.s('generic','<',$.w('generic',$.s('generic_item',TokenType.IDENTIFIER,$.c('extends','extends',TypeGrammar())),$.s('',',')),'>')),
+        GenericIden,
         $.c('extends','extends',TypeGrammar()),
         $.c('implements','implements',TypeGrammar()),
         '{',$.r('children',BlockGrammar()),'}')
 }
 function FunctionGrammar(){
     return $.s('function',ModifierGrammar(),TokenType.IDENTIFIER,':','function',
-        $.c('generic','<',$.w('generic',$.s('generic_item',TokenType.IDENTIFIER,$.c('extends','extends',TypeGrammar())),$.s('',',')),'>'),
+        GenericIden,
         TypeGrammar(),
-        '(',$.w('param',$.s('param_item',TokenType.IDENTIFIER,':',TypeGrammar()),$.s('',',')),')',
+        ParamIden,
         StmtGrammar())
 }
 function UsingGrammar(){
     return $.s('using',ModifierGrammar(),TokenType.IDENTIFIER,':','using',
-        $.c('generic','<',$.w('generic',$.s('generic_item',TokenType.IDENTIFIER,$.c('extends','extends',TypeGrammar())),$.s('',',')),'>'),
+        GenericIden,
         TypeGrammar())
 }
 function EnumGrammar(){
@@ -53,13 +54,13 @@ function VariableGrammar(){
 function OperationGrammar():SeqGrammar{
     return $.s('operation',ModifierGrammar(),TokenType.IDENTIFIER,':','operation',
         $.o('op',$.s('op',TokenType.SYMBOL),$.s('op',TokenType.IDENTIFIER)),
-        '(',$.w('param',$.s('param_item',TokenType.IDENTIFIER,':',TypeGrammar()),$.s('',',')),')',
+        ParamIden,
         TypeGrammar(),StmtGrammar())
 }
 function CastGrammar():SeqGrammar{
     return $.s('cast',ModifierGrammar(),TokenType.IDENTIFIER,':','cast',
         TypeGrammar(),
-        '(',$.w('param',$.s('param_item',TokenType.IDENTIFIER,':',TypeGrammar()),$.s('',',')),')',
+        ParamIden,
         StmtGrammar())
 }
 function BlockGrammar():SeqGrammar{

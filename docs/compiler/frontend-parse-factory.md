@@ -22,7 +22,7 @@ export function BlockFactory(factory:SlangFactory)
 
 ### LinkFactory / ModifierFactory
 
-- **LinkFactory**：`index[1]`=别名 token；`index[3]` 的 WhileGrammar `index` 逐项取 `key['name_chain']?.index[0]` 拼导入链。输出 `Link(location,alias,as)`。
+- **LinkFactory**：`index[1]`=别名 token；`index[3]` 的 WhileGrammar `index` 逐项是 `name_chain` 子匹配，每项的 `index[0]` 才是导入名 token，逐项取值拼导入链（已修复：此前直接对子匹配取 `.value` 得到 `[undefined]`）。输出 `Link(location,alias,as)`。
 - **ModifierFactory**：遍历 `index` 收集修饰符名；重复修饰符 `logger.auto(warn '修饰符重复了哥们')`；`public+private`、`static+instance` 并存 `logger.auto(error '修饰符矛盾了...')`。输出 `Modifier(location, public_, static_)`——`private`/`instance` 仅参与校验，不落字段。
 
 ### ModuleFactory / InterfaceFactory / ClassFactory / FunctionFactory / UsingFactory / EnumFactory / VariableFactory / OperationFactory / CastFactory
@@ -43,11 +43,12 @@ generic/param 的读取约定（Interface/Class/Function/Using/Operation/Cast �
 
 ### 已知行为注意点
 
-- **ClassFactory 键名与文法不符**：文法捕获名是 `'extends'`/`'implements'`（`$.c('extends',...)`），工厂读 `'extends_'`/`'implement_'` → `extends_`/`implement_` 恒为 `null`（已提交测试 `class工厂从extends捕获构建父类型` 失败）。另外 `Class` 构造器的 `implement_` 参数未存为字段，implements 信息无处落地。
-- **VariableFactory 初值恒 null**：`key['value']` 是可选结果本身（`name='value'`，无对应注册工厂 → `build` 返回 `null`），真正的初值表达式在 `key['expr']`（可选结果的 `index[1]`）。`VarDeclFactory` 同病。
-- **FileFactory 依赖的导出名**：构造 `File`；已提交测试 import 的是 `SlangFile`（仅存在于工作区未提交的 decl.ts 重命名）——提交与测试不同步（测试 `file工厂过滤顶层非module节点` 失败）。此外 `link` repeat 为空时其空 `index` 子匹配会让 `location(data)` 抛 TypeError（见 model 文档 location 注意点）。
+- **已修复（提交内 + 本轮补丁）**：ClassFactory 按 `key['extends']`/`key['implements']` 取键；`Class.implement_` 已声明为公共字段，实现类型信息可访问（回归测试见 `class_implements.test.ts`）。
+- **已修复（本轮补丁）**：VariableFactory 初值改从可选结果 `index[1]` 取表达式（此前对可选结果本身 build，恒 `null`）。
+- **已修复（提交内）**：FileFactory 输出 `SlangFile`，顶层非 Module 节点报错并过滤。
 - Interface/Class 的 children 校验只报错不过滤，非法子节点仍混入 `children` 数组（仅 File 层做了过滤）。
 - `SlangFactory` 构造器中 `this.logger=new ParseLogger()` 执行了两次（`utils/factory.ts`），无害但冗余。
+- 空 link/children repeat 的空 `index` 结果可直接传入 `location()`（已核实有早返回守卫与测试覆盖，见 model 文档注意点 5 的更正）。
 
 ---
 
@@ -68,8 +69,8 @@ generic/param 的读取约定（Interface/Class/Function/Using/Operation/Cast �
 
 ### 已知行为注意点
 
-- **CastPrefixFactory 索引错位**：读 `type=index[0]`、`expr=index[1]`，而文法形状是 `['(', Type, ')', Prefix]`——应为 `type=index[1]`、`expr=index[3]`。实测 `cast_type=null`、`expr` 被塞成类型节点（测试 `cast_prefix工厂按类型包裹子表达式` 失败）。
-- **LambdaExprFactory 项键读取错误**：对 `generic_list`/`param` 的索引项再取 `item.key.get('generic_data')`/`get('param_iden')`，但 WhileGrammar 的索引项**本身就是** `generic_data`/`param_iden` 匹配——实际运行 `name.value` 抛 TypeError（测试 `lambda工厂构建参数映射与返回类型` 失败）。参数类型取 `key['type']?.index[0]` 亦多剥一层（`.index[0]` 是 token）。
+- **已修复（提交内）**：CastPrefixFactory 现按 `type=index[1]`、`expr=index[3]` 读取。
+- **已修复（提交内）**：LambdaExprFactory 现直接遍历 WhileGrammar 索引项（项本身即 `generic_data`/`param_iden` 匹配），约束类型经 `extends` 可选结果的 `index[1]` 读取。
 - `ArgPostfixExpr` 输出的 `generic:Type[]`、`args:Expr[]` 与构造参数名一致；节点另有恒空的 `call_target`/`add_this` 字段。
 
 ---
@@ -95,14 +96,9 @@ generic/param 的读取约定（Interface/Class/Function/Using/Operation/Cast �
 
 ### 已知行为注意点
 
-- **ReturnStmtFactory**：可选结果 `key['expr']` 的 `index` 只有 1 个元素（值表达式），读 `index[1]` 恒 undefined → 返回值恒 `null`（测试 `return语句工厂提取返回值` 失败）。应为 `index[0]`。
-- **IfStmtFactory**：读 `index[1]`（`'('` 字面量 token）作条件、`key['then']` 作 then——文法没有 `'then'` 键（子结果名为 `'expr'`/`'stmt'`）；应为 `index[2]`/`index[4]`（测试 `if语句工厂按语法捕获构建then分支` 失败，且空 else 触发 location 崩溃）。
-- **ListStmtFactory**：读 `data.index[1]`——文法 `$.s('list_stmt',)` 无子规则，恒 undefined → TypeError（测试 `list_stmt工厂构建语句列表` 失败）；测试期望从 `key['stmts']` 取列表。
-- **SwitchStmtFactory**：`expr=build(index[1])` 取到 `'('` token → 条件恒 null（应为 `index[2]`）。
-- **WhileStmtFactory**：`cond=build(index[1])`、`stmt=build(index[3])` 取到 `'('`/`')'` token → 恒 null（应为 `index[2]`/`index[4]`）。
-- **DoWhileStmtFactory**：`cond=build(index[1])`（实为体）、`stmt=build(index[3])`（实为 `'('`）——条件被建成语句节点、体为 null（应为 `index[4]`/`index[1]`）。
-- **ForeachStmtFactory**：按 `index[1]/[3]/[5]/[7]` 读名/类型/序列/体，文法形状是 `['foreach','(',ID,':',Expr,')',Stmt]`——名取到 `'('`、类型取到 `':'`、序列取到 `')'`、体取到 undefined（脱糖产物中内层变量名与序列表达式错误）。
-- **VarDeclFactory**：初值读取同 VariableFactory（`key['value']` 恒 build 为 null）。
+- **已修复（提交内 + 本轮补丁）**：ReturnStmtFactory 取 `key['expr']?.index[0]`；IfStmtFactory 条件/then 按 `index[2]`/`index[4]`、else 经可选结果 `index[1]`；SwitchStmtFactory 条件 `index[2]`、default 经可选结果 `index[2]`（可选段含 `'default'` 与 `'=>'` 两个 token）；WhileStmtFactory `index[2]`/`index[4]`；DoWhileStmtFactory 体 `index[1]`、条件 `index[4]`；ForeachStmtFactory `index[2]`/`index[4]`/`index[6]`（文法无类型段，不再读取）；ListStmtFactory 经文法 `key['stmts']` repeat 取列表（文法已改为 `'{' + stmts 重复 + '}'`）；VarDeclFactory 初值同 VariableFactory 取可选结果 `index[1]`。以上均有回归测试（`stmt_control.test.ts`/`variable_init.test.ts`）。
+- **已验证支持（本轮补丁补测试）**：`try_stmt` 的 catch/finally 均为可选段，裸 `try`（仅 try 体）可完整匹配（语法用例见 `grammar/slang/test/stmt.test.ts`），TryStmtFactory 对裸 try 直接返回 try 体（工厂用例见 `stmt_control.test.ts`）。
+- `DoWhileStmtFactory` 脱糖为 `ListStmt([体, WhileStmt(条件, 体)])`（体执行两份引用，与 C 语义一致）。
 
 ---
 
@@ -121,6 +117,6 @@ generic/param 的读取约定（Interface/Class/Function/Using/Operation/Cast �
 
 ### 已知行为注意点
 
-- **CustomTypeFactory 无容错**：`key['generic']` 缺失时 `generic_list!.index` 直接 TypeError（测试 `custom_type无泛型时应构建空泛型映射` 失败）；且文法把 generic 段设为必选，无泛型自定义类型本就无法命中该产生式（见 grammar 文档）。
-- **LambdaTypeFactory 泛型约束路径**：约束的 TypeGrammar 结果登记在 `generic_data` 的 `extends` 可选结果的 `key['type']` 下，两级访问；当前实现读 `item.key.get('type')`（一级）→ 恒回退 `AnyType`（测试 `lambda_type泛型约束取自extends捕获` 失败）。参数类型读 `param_data.key['type']` 是正确的。
+- **已修复（提交内）**：CustomTypeFactory 对缺失的 `key['generic']` 判空（`?? []`）；文法 generic 段本就是 `$.c` 可选。
+- **已修复（提交内）**：LambdaTypeFactory 约束类型经 `extends` 可选结果 `index[1]` 两级读取。
 - 顶层无 `'any_type'`/`'class_type'`/`'using_type'` 等注册：`AnyType/ClassType/UsingType` 只能由其他工厂内部构造，不能从文法直接产出。

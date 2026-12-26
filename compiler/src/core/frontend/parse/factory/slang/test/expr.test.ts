@@ -4,6 +4,7 @@ import {TokenType} from '../../../../lex/tokenizer/model'
 import {NumberType} from '../../../../ast/slang/type'
 import {
     ArrayExpr,
+    CastPrefixExpr,
     BinaryExpr,
     BoolLiteralExpr,
     IdentifierExpr,
@@ -108,7 +109,8 @@ describe('slang expr 工厂',()=>{
 
     test('cast_prefix工厂按类型包裹子表达式',()=>{
         const data=matchOf('cast_prefix',[token('('),numberType,token(')'),ident('x')])
-        const result=entry(data) as CastPrefixShape
+        const result=entry(data)
+        if(!(result instanceof CastPrefixExpr))throw new Error('cast_prefix工厂未构建出CastPrefixExpr')
         expect(result.cast_type).toBeInstanceOf(NumberType)
         expect(result.expr).toBeInstanceOf(IdentifierExpr)
     })
@@ -127,5 +129,3 @@ describe('slang expr 工厂',()=>{
         expect(result.params.get('a')).toBeInstanceOf(NumberType)
     })
 })
-
-interface CastPrefixShape{cast_type:Type|null,expr:Type|null}

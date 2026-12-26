@@ -1,6 +1,6 @@
 import {$, OrGrammar} from '../../utils/grammar'
 import {TokenType} from '../../../lex/tokenizer/model'
-import {TypeGrammar} from './type'
+import {TypeGrammar} from '../type'
 import {ExprGrammar} from './expr'
 import {Expr} from '../../../ast/decl'
 

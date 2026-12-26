@@ -3,7 +3,7 @@ import {Diagnostic, Logger, SourceLocation} from '../../infrastructure/logger'
 import {ASTNode, SlangASTNode} from '../ast/decl'
 import {ParseLogger} from './utils/logger'
 export type ASTFactory=(data:MatchResult,logger:ParseLogger,build:(result:MatchResult)=>ASTNode|null)=>ASTNode|null
-export type SlangASTFactory=(data:MatchResult,logger:ParseLogger,build:(result:MatchResult)=>SlangASTNode|null)=>SlangASTNode|null
+export type SlangASTFactory=(data:MatchResult,logger:ParseLogger,build:(result:MatchResult)=>ASTNode|null)=>SlangASTNode|null
 export type MatchResult={
     readonly name:string
     //按顺序访问

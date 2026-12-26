@@ -5,17 +5,17 @@ import {ASTNode, SlangASTNode} from '../../ast/decl'
 export class SlangFactory implements Factory{
     private readonly logger:ParseLogger
     private entry:SlangASTFactory|null=null
-    private build:Map<string,SlangASTFactory>
+    private build:Map<string,ASTFactory>
     constructor() {
         this.logger=new ParseLogger()
-        this.build=new Map<string,SlangASTFactory>()
+        this.build=new Map<string,ASTFactory>()
         this.logger=new ParseLogger()
     }
     EntrySet(factory:SlangASTFactory):SlangFactory{
         this.entry=factory
         return this
     }
-    Register(name:string,factory:SlangASTFactory):SlangFactory{
+    Register(name:string,factory:ASTFactory):SlangFactory{
         this.build.set(name,factory)
         return this
     }
@@ -27,7 +27,7 @@ export class SlangFactory implements Factory{
         }
         const build=(result:MatchResult)=>{
             if(result==null)return null
-            const factory:SlangASTFactory | undefined=this.build.get(result?.name)
+            const factory:ASTFactory | undefined=this.build.get(result?.name)
             if(factory==undefined)
                 return null
             return factory(result,this.logger,build)

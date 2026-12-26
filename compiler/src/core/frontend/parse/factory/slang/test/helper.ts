@@ -4,7 +4,7 @@ import {Token, TokenType} from '../../../../lex/tokenizer/model'
 import {BlockFactory} from '../block'
 import {ExprFactory} from '../expr'
 import {StmtFactory} from '../stmt'
-import {TypeFactory} from '../type'
+import {TypeFactory} from '../../type'
 
 export const TEST_FILE = 'test'
 export function token(value: string, type: TokenType = TokenType.IDENTIFIER, line: number = 1): Token {

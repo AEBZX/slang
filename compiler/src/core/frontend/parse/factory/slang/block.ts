@@ -4,7 +4,7 @@ import {Cast, Class, Enum, Function, Interface, Module, Operation, Using, Variab
 import {location} from '../../utils/location'
 import {Block, Expr, Link, Modifier, Stmt, Type,SlangFile} from '../../../ast/decl'
 import {NullLiteralExpr} from '../../../ast/slang/expr'
-import {AutoType} from '../../../ast/slang/type'
+import {AutoType} from '../../../ast/type'
 import {SlangFactory} from '../../utils/factory'
 
 const LinkFactory:SlangASTFactory=(data,logger,build)=>{

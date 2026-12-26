@@ -4,17 +4,17 @@ import {Module} from './slang/block'
 export interface ASTNode{
     readonly location:SourceLocation
 }
+export class Type implements ASTNode{
+    constructor(public location:SourceLocation) {
+    }
+    type: Type|null=null
+}
 export interface SlangASTNode extends ASTNode{
     type:Type|null
 }
 export class Expr implements SlangASTNode{
     operation:string=''
     cast:string=''
-    constructor(public location:SourceLocation) {
-    }
-    type: Type|null=null
-}
-export class Type implements SlangASTNode{
     constructor(public location:SourceLocation) {
     }
     type: Type|null=null
@@ -55,23 +55,35 @@ export class SlangFile implements SlangASTNode{
         this.type = null
     }
 }
-export interface SAsmASTNode extends ASTNode{}
+export interface SAsmASTNode extends ASTNode{
+    type:Type|null
+    readonly location:SourceLocation
+}
 export class Operand implements SAsmASTNode{
     left_value:boolean=false
     constructor(public location:SourceLocation) {
     }
+    type: Type | null=null
 }
 export class Command implements SAsmASTNode{
     constructor(public location:SourceLocation) {
     }
+    type: Type | null=null
+}
+export class Define implements SAsmASTNode{
+    constructor(public location:SourceLocation,public implement:string[],public generic:Map<string,string>,public params:Map<string,string>,public command:Zone[]) {
+    }
+    type: Type | null=null
 }
 export class Zone implements SAsmASTNode{
-    constructor(public location:SourceLocation,public implement:string[]|null,public params:string[],public command:Command[]) {
+    constructor(public location:SourceLocation,public name:string,public command:Command[]) {
     }
+    type: Type | null=null
 }
 export class SAsmFile implements SAsmASTNode{
     location: SourceLocation
-    constructor(location:SourceLocation,public filename:string,public zones:Zone[]) {
+    type: Type | null=null
+    constructor(location:SourceLocation,public filename:string,public zones:Define[]) {
         this.location = location
     }
 }
