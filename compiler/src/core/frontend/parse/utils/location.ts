@@ -23,7 +23,7 @@ function merge(loc1:SourceLocation,loc2:SourceLocation){
     }
 }
 export function location(data:MatchResult):SourceLocation{
-    if(data==null)return {line:[],text:'',file:''}
+    if(data==null||data.index.length==0)return {line:[],text:'',file:''}
     let _location:SourceLocation
     if('name' in data.index[0]!)_location=location(data.index[0])
     else _location=data.index[0]!.location

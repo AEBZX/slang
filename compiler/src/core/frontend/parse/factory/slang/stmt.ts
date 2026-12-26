@@ -53,7 +53,7 @@ const AwaitStmtFactory:SlangASTFactory=(data,logger,build)=>{
 const ReturnStmtFactory:SlangASTFactory=(data,logger,build)=>{
     if(data==null)return null
     const has_expr=data.key.has('expr')
-    const expr=has_expr?build(data.key.get('expr')?.index[1] as MatchResult) as Expr:new NullLiteralExpr(location(data))
+    const expr=has_expr?build(data.key.get('expr')?.index[0] as MatchResult) as Expr:new NullLiteralExpr(location(data))
     return new ReturnStmt(location(data),expr)
 }
 const ThrowStmtFactory:SlangASTFactory=(data,logger,build)=>{
@@ -84,8 +84,8 @@ const DeleteStmtFactory:SlangASTFactory=(data,logger,build)=>{
 }
 const IfStmtFactory:SlangASTFactory=(data,logger,build)=>{
     if(data==null)return null
-    const cond=build(data.index[1] as MatchResult) as Expr
-    const then=build(data.key.get('then') as MatchResult) as Stmt
+    const cond=build(data.index[2] as MatchResult) as Expr
+    const then=build(data.index[4] as MatchResult) as Stmt
     const _else=data.key.has('else')?build(data.key.get('else') as MatchResult) as Stmt:new ListStmt(location(data),[])
     return new IfStmt(location(data),cond,then,_else)
 }
@@ -190,7 +190,7 @@ const TryStmtFactory:SlangASTFactory=(data,logger,build)=>{
 const ListStmtFactory:SlangASTFactory=(data,logger,build)=>{
     if(data==null)return null
     const stmts:Stmt[]=[]
-    for(const stmt of (data.index[1] as MatchResult)!.index as MatchResult[])
+    for(const stmt of ((data.key.get('stmts') as MatchResult)?.index ?? []) as MatchResult[])
         stmts.push(build(stmt) as Stmt)
     return new ListStmt(location(data),stmts)
 }

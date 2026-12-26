@@ -1,12 +1,12 @@
 import {Token, TokenType} from '../../lex/tokenizer/model'
 import {ASTFactory, Grammar, GrammarParam, MatchResult, ParseStream} from '../model'
 import {ToolError} from './tool'
-function match(tool:ParseStream,rule:GrammarParam,index:(Token|MatchResult)[],key:Map<string,MatchResult>,error:boolean):void{
+function match(tool:ParseStream,rule:GrammarParam,index:(Token|MatchResult)[],key:Map<string,MatchResult>,error:boolean):boolean{
     if(typeof rule=='string'){
         if(tool.now().value!==rule){
             ToolError(tool,error)
             tool.restore()
-            return
+            return false
         }
         index.push(tool.next())
     }
@@ -14,7 +14,7 @@ function match(tool:ParseStream,rule:GrammarParam,index:(Token|MatchResult)[],ke
         if(tool.now().type!==rule){
             ToolError(tool,error)
             tool.restore()
-            return
+            return false
         }
         index.push(tool.next())
     }
@@ -22,10 +22,11 @@ function match(tool:ParseStream,rule:GrammarParam,index:(Token|MatchResult)[],ke
         const result=rule.match(tool)
         //如果是match那么这个match已经报错了不需要重复报错
         if(!result)
-            return
+            return false
         index.push(result)
         key.set(result.name,result)
     }
+    return true
 }
 export class SeqGrammar implements Grammar{
     rules: GrammarParam[]
@@ -38,7 +39,8 @@ export class SeqGrammar implements Grammar{
         let index:(Token|MatchResult)[]=[]
         const key=new Map<string,MatchResult>()
         for(const rule of this.rules)
-            match(tool,rule,index,key,this.error)
+            if(!match(tool,rule,index,key,this.error))
+                return null
         tool.clean()
         return {name:this.name,index,key}
     }
@@ -52,7 +54,10 @@ export class OrGrammar implements Grammar{
     match(tool: ParseStream): MatchResult {
         tool.backup()
         //禁止报错
-        this.rules=this.rules.map(rule=>typeof rule=='object' ? {...rule,error:false} : rule)
+        this.rules=this.rules.map(rule=>typeof rule=='object' ? (()=>{
+            rule.error=false
+            return rule
+        })() : rule)
         for(const rule of this.rules){
             const match=rule.match(tool)
             if(match){

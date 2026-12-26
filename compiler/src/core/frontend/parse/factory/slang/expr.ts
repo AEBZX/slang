@@ -60,16 +60,16 @@ const LambdaExprFactory:SlangASTFactory=(data,logger,build)=>{
     if(generic==undefined||param==undefined)return null
     const Generic:Map<string,Type>=new Map()
     for(const item of generic){
-        const data=item?.key.get('generic_data')
+        const data=item
         const name=data?.index[0] as Token
         const type=build(data?.key.get('extends')?.index[1] as MatchResult) as Type|null
         Generic.set(name.value,type||new AnyType(name.location))
     }
     const Param:Map<string,Type>=new Map()
     for(const item of param){
-        const data=item?.key.get('param_iden')
+        const data=item
         const name=data?.index[0] as Token
-        const type=build(data?.key.get('type')?.index[0] as MatchResult) as Type
+        const type=build(data?.key.get('type') as MatchResult) as Type
         Param.set(name.value,type)
     }
     const Ret=build(data.index[5] as MatchResult) as Type
@@ -121,8 +121,8 @@ const DecPrefixFactory:SlangASTFactory=(data,logger,build)=>{
 }
 const CastPrefixFactory:SlangASTFactory=(data,logger,build)=>{
     if(data==null)return null
-    const expr=build(data.index[1] as MatchResult) as Expr
-    const type=build(data.index[0] as MatchResult) as Type
+    const expr=build(data.index[3] as MatchResult) as Expr
+    const type=build(data.index[1] as MatchResult) as Type
     return new CastPrefixExpr(location(data),expr,type)
 }
 const NotPrefixFactory:SlangASTFactory=(data,logger,build)=>{

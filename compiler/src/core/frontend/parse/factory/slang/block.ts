@@ -2,7 +2,7 @@ import {MatchResult, SlangASTFactory} from '../../model'
 import {Token} from '../../../lex/tokenizer/model'
 import {Cast, Class, Enum, Function, Interface, Module, Operation, Using, Variable} from '../../../ast/slang/block'
 import {location} from '../../utils/location'
-import {Block, Expr, Link, Modifier, Stmt, Type,File} from '../../../ast/decl'
+import {Block, Expr, Link, Modifier, Stmt, Type,SlangFile} from '../../../ast/decl'
 import {NullLiteralExpr} from '../../../ast/slang/expr'
 import {AutoType} from '../../../ast/slang/type'
 import {SlangFactory} from '../../utils/factory'
@@ -10,10 +10,8 @@ import {SlangFactory} from '../../utils/factory'
 const LinkFactory:SlangASTFactory=(data,logger,build)=>{
     if(data==null)return null
     const alias=(data.index[1] as Token).value
-    const as_list=(data.index[3] as MatchResult)?.index as MatchResult[]
-    const as=as_list.map(i=>{
-        return (i?.key.get('name_chain')?.index[0] as Token).value
-    })
+    const as_list=(data.index[3] as MatchResult)?.index as Token[]
+    const as=as_list.map(i=>i.value)
     return new Link(location(data),alias,as)
 }
 const ModifierFactory:SlangASTFactory=(data, logger, build)=>{
@@ -92,8 +90,8 @@ const ClassFactory:SlangASTFactory=(data,logger,build)=>{
                 message:'类中出现模块,接口,枚举和类型别名你何意味啊',
                 level:'error'
             })
-    const extends_=build(data.key.get('extends_') as MatchResult) as Type
-    const implement_=build(data.key.get('implement_') as MatchResult) as Type
+    const extends_=build(data.key.get('extends') as MatchResult) as Type
+    const implement_=build(data.key.get('implements') as MatchResult) as Type
     return new Class(location(data),name,modifier,generic,children as (Variable|Function|Operation|Cast)[],extends_,implement_)
 }
 const FunctionFactory:SlangASTFactory=(data,logger,build)=> {
@@ -201,7 +199,7 @@ const FileFactory:SlangASTFactory=(data,logger,build)=>{
                 message:'文件顶层只能有模块',
                 level:'error'
             })
-    return new File(location(data),'',link,children.filter(i=>i instanceof Module))
+    return new SlangFile(location(data),'',link,children.filter(i=>i instanceof Module))
 }
 export function BlockFactory(factory:SlangFactory){
     return factory.Register('link',LinkFactory)

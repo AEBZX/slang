@@ -21,13 +21,13 @@ function ArrayTypeGrammar():SeqGrammar{
 }
 function LambdaTypeGrammar():SeqGrammar{
     return $.s('lambda_type',
-        $.s('generic',
-            $.s('','<'),
+        $.c('generic',
+            '<',
             $.w('generic_list',
                 $.s('generic_data',TokenType.IDENTIFIER,$.c('extends','extends',TypeGrammar())),
                 $.s('',',')
             ),
-            $.s('','>')),
+            '>'),
         $.s('param',
             '(',
             $.w('param_list',$.s('param_data',TokenType.IDENTIFIER,':',TypeGrammar()),$.s('',',')),
@@ -37,7 +37,7 @@ function LambdaTypeGrammar():SeqGrammar{
 function CustomTypeGrammar():SeqGrammar{
     return $.s('custom_type',
         $.w('custom_name',$.s('chain',TokenType.IDENTIFIER),$.s('',',')),
-        $.s('generic','<',$.w('generic_list',TypeGrammar(),$.s('',',')),'>')
+        $.c('generic','<',$.w('generic_list',TypeGrammar(),$.s('',',')),'>')
     )
 }
 function AutoTypeGrammar(){

@@ -33,14 +33,14 @@ function ClassGrammar(){
 }
 function FunctionGrammar(){
     return $.s('function',ModifierGrammar(),TokenType.IDENTIFIER,':','function',
-        $.c('generic',$.s('generic','<',$.w('generic',$.s('generic_item',TokenType.IDENTIFIER,$.c('extends','extends',TypeGrammar())),$.s('',',')),'>')),
+        $.c('generic','<',$.w('generic',$.s('generic_item',TokenType.IDENTIFIER,$.c('extends','extends',TypeGrammar())),$.s('',',')),'>'),
         TypeGrammar(),
         '(',$.w('param',$.s('param_item',TokenType.IDENTIFIER,':',TypeGrammar()),$.s('',',')),')',
         StmtGrammar())
 }
 function UsingGrammar(){
     return $.s('using',ModifierGrammar(),TokenType.IDENTIFIER,':','using',
-        $.c('generic',$.s('generic','<',$.w('generic',$.s('generic_item',TokenType.IDENTIFIER,$.c('extends','extends',TypeGrammar()),'>'),$.s('',',')))),
+        $.c('generic','<',$.w('generic',$.s('generic_item',TokenType.IDENTIFIER,$.c('extends','extends',TypeGrammar())),$.s('',',')),'>'),
         TypeGrammar())
 }
 function EnumGrammar(){

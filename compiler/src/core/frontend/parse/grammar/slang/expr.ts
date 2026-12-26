@@ -26,12 +26,12 @@ function ParenthesizedExprGrammar(){
 }
 function ArrayExprGrammar(){
     return $.s('array',$.s('','['),
-        $.w('array_data',$.r('expr'),$.s('',',')),
+        $.w('array_data',ExprGrammar(),$.s('',',')),
         $.s('',']'))
 }
 function LambdaExpGrammar(){
     return $.s('lambda',
-        $.s('generic','<',
+        $.c('generic','<',
             $.w('generic_list',
                 $.s('generic_data',TokenType.IDENTIFIER,$.c('extends','extends',TypeGrammar())),
                 $.s('',',')
@@ -159,7 +159,7 @@ function LogicOrExprGrammar():SeqGrammar{
     return $.s('binary',LogicAndExprGrammar(),'||',LogicAndExprGrammar())
 }
 function TernaryExprGrammar():SeqGrammar{
-    return $.s('ternary',ExprGrammar(),'?',ExprGrammar(),':',ExprGrammar())
+    return $.s('ternary',LogicOrExprGrammar(),'?',ExprGrammar(),':',ExprGrammar())
 }
 export function ExprGrammar():OrGrammar{
     return $.o('expr',

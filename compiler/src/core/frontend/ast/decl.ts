@@ -41,12 +41,13 @@ export class Modifier implements SlangASTNode{
 export class Block implements SlangASTNode{
     location: SourceLocation
     type: Type | null
+    lib_ref:boolean=false
     constructor(location: SourceLocation,public name:string,public modifier:Modifier) {
         this.location = location
         this.type = null
     }
 }
-export class File implements SlangASTNode{
+export class SlangFile implements SlangASTNode{
     type: Type | null
     location: SourceLocation
     constructor(location: SourceLocation,public filename:string,public link:Link[],public children:Module[]) {
@@ -54,4 +55,23 @@ export class File implements SlangASTNode{
         this.type = null
     }
 }
-export interface SAsmNode extends ASTNode{}
+export interface SAsmASTNode extends ASTNode{}
+export class Operand implements SAsmASTNode{
+    left_value:boolean=false
+    constructor(public location:SourceLocation) {
+    }
+}
+export class Command implements SAsmASTNode{
+    constructor(public location:SourceLocation) {
+    }
+}
+export class Zone implements SAsmASTNode{
+    constructor(public location:SourceLocation,public implement:string[]|null,public params:string[],public command:Command[]) {
+    }
+}
+export class SAsmFile implements SAsmASTNode{
+    location: SourceLocation
+    constructor(location:SourceLocation,public filename:string,public zones:Zone[]) {
+        this.location = location
+    }
+}

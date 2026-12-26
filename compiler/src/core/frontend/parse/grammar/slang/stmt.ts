@@ -86,7 +86,7 @@ function TryStmtGrammar(){
         $.c('finally','finally',StmtGrammar()))
 }
 function ListStmtGrammar(){
-    return $.s('list_stmt',)
+    return $.s('list_stmt','{',StmtGrammar(),'}')
 }
 export function StmtGrammar():OrGrammar{
     return $.o('stmt',

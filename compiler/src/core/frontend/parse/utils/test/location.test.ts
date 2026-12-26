@@ -33,4 +33,12 @@ describe('location 计算', () => {
         expect(loc.line).toMatchObject([1, 2])
         expect(loc.text).toBe('a\n1')
     })
+
+    test('嵌套空index的match合并不抛错', () => {
+        const emptyRepeat = matchOf('link')
+        const outer = matchOf('file', emptyRepeat, matchOf('number', token('1', TokenType.NUMBER, 1)))
+        const loc = location(outer)
+        expect(loc.line).toMatchObject([1])
+        expect(loc.text).toBe('1')
+    })
 })

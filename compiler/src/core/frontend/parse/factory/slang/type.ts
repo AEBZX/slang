@@ -50,7 +50,7 @@ const LambdaTypeFactory:SlangASTFactory=(data, logger, build)=>{
     const param:Map<string,Type>=new Map()
     for(const generic_item of generic_list!.index as MatchResult[]){
         const name=(generic_item?.index[0] as Token).value
-        const type=build(generic_item?.key.get('type') as MatchResult) as Type|null
+        const type=build(generic_item?.key.get('extends')?.key.get('type') as MatchResult) as Type|null
         generic.set(name,type||new AnyType(location(generic_item)))
     }
     for(const param_item of param_list!.index as MatchResult[]){
@@ -68,7 +68,7 @@ const CustomTypeFactory:SlangASTFactory=(data, logger, build)=>{
     let name:string=''
     for(const name_item of name_chain!.index as MatchResult[])
         name+=(name_item?.index[0] as Token).value
-    for(const generic_item of generic_list!.index as MatchResult[]){
+    for(const generic_item of (generic_list?.index ?? []) as MatchResult[]){
         const name=(generic_item?.index[0] as Token).value
         const type=build(generic_item?.key.get('type') as MatchResult) as Type|null
         generic.set(name,type||new AnyType(location(generic_item)))

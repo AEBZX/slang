@@ -11,7 +11,7 @@ export function LexDriver(option:CompilerOption,file:Map<string,string|Buffer>):
     //遍历替换\r\n为\n
     for(const [filename,content] of file)
         if(typeof content=='string')
-            file.set(filename,content.replace('\r\n','\n'))
+            file.set(filename,content.replaceAll('\r\n','\n'))
     const logger=new LexLogger()
     const data=filter(option,file,logger)
     const slang_source:Map<string,Token[]>=new Map()

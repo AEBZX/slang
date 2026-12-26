@@ -68,6 +68,16 @@ describe('LexDriver 集成测试',()=>{
     })
 
     describe('源码分词',()=>{
+        test('多行CRLF源码行文本不残留\\r',()=>{
+            const result=LexDriver(buildOption(),new Map<string,string|Buffer>([
+                ['main.sl','var a=1;\r\nvar b=2;\r\nvar c=3;\r\n']
+            ]))
+            const texts=[...result.slang_source.get('main.sl')!].map(token=>token.location.text)
+            expect(texts.length).toBeGreaterThan(0)
+            for(const text of texts)
+                expect(text.includes('\r')).toBe(false)
+        })
+
         test('slang分词',()=>{
             const result=LexDriver(buildOption(),new Map<string,string|Buffer>([
                 ['main.sl','var a=1;a="abc"']
