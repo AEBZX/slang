@@ -6,10 +6,10 @@ export type ASTFactory=(data:MatchResult,logger:ParseLogger,build:(result:MatchR
 export type SlangASTFactory=(data:MatchResult,logger:ParseLogger,build:(result:MatchResult)=>ASTNode|null)=>SlangASTNode|null
 export type MatchResult={
     readonly name:string
-    //按顺序访问
-    readonly index:(Token|MatchResult)[]
-    //按名字访问
-    readonly key:Map<string,MatchResult>
+    alias:string
+    readonly data:Token|null
+    readonly token:Map<string,Token>
+    readonly child:Map<string,MatchResult>
 }|null
 export type GrammarParam=TokenType|string|Grammar
 export interface Grammar{

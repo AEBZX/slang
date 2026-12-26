@@ -21,7 +21,7 @@ export class CommandOperand extends Operand{
         super(location)
     }
 }
-export class UnaryOperand extends Operand{
+export class UnaryOperand extends CommandOperand{
     constructor(location:SourceLocation,public value:Operand) {
         super(location)
     }
@@ -36,18 +36,22 @@ export class PostIncOperand extends UnaryOperand{}
 export class PostDecOperand extends UnaryOperand{}
 export class PreIncOperand extends UnaryOperand{}
 export class PreDecOperand extends UnaryOperand{}
-export class TypeCastOperand extends UnaryOperand{}
-export class IndexOperand extends Operand{
+export class TypeCastOperand extends CommandOperand{
+    constructor(location:SourceLocation,public value:Operand,public cast_type:Type) {
+        super(location)
+    }
+}
+export class IndexOperand extends CommandOperand{
     constructor(location:SourceLocation,public value:Operand,public index:LiteralOperand) {
         super(location)
     }
 }
-export class MemberOperand extends Operand{
+export class MemberOperand extends CommandOperand{
     constructor(location:SourceLocation,public value:Operand,public name:string) {
         super(location)
     }
 }
-export class CallOperand extends Operand{
+export class CallOperand extends CommandOperand{
     constructor(location:SourceLocation,public value:Operand,public generic:Type[],public args:Operand[]) {
         super(location)
     }

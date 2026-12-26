@@ -71,7 +71,7 @@ export class Command implements SAsmASTNode{
     type: Type | null=null
 }
 export class Define implements SAsmASTNode{
-    constructor(public location:SourceLocation,public implement:string[],public generic:Map<string,string>,public params:Map<string,string>,public command:Zone[]) {
+    constructor(public location:SourceLocation,public implement:string[],public generic:Map<string,Type>,public params:Map<string,Type>,public command:Zone[]) {
     }
     type: Type | null=null
 }

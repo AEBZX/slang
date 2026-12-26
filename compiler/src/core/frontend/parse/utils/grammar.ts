@@ -1,32 +1,29 @@
 import {Token, TokenType} from '../../lex/tokenizer/model'
 import {ASTFactory, Grammar, GrammarParam, MatchResult, ParseStream} from '../model'
 import {ToolError} from './tool'
-function match(tool:ParseStream,rule:GrammarParam,index:(Token|MatchResult)[],key:Map<string,MatchResult>,error:boolean):boolean{
-    if(typeof rule=='string'){
-        if(tool.now().value!==rule){
-            ToolError(tool,error)
-            tool.restore()
-            return false
+function match(data:GrammarParam,tool:ParseStream){
+    if(typeof data=='object')
+        return data.match(tool)
+    if(typeof data=='string')return tool.now().value==data?tool.next():null
+    return tool.now().type==data?tool.next():null
+}
+export class TokenGrammar implements Grammar{
+    rules:GrammarParam[]=[]
+    error:boolean=true
+    constructor(public name:string,public data:TokenType|string) {}
+    match(tool: ParseStream): MatchResult {
+        const data=match(this.data,tool)
+        if(data!=null)return {
+            name:this.name,
+            alias:this.name,
+            data:data as Token,
+            token:new Map(),
+            child:new Map()
         }
-        index.push(tool.next())
+        ToolError(tool,this.error)
+        this.error=true
+        return null
     }
-    if(typeof rule=='number'){
-        if(tool.now().type!==rule){
-            ToolError(tool,error)
-            tool.restore()
-            return false
-        }
-        index.push(tool.next())
-    }
-    if(typeof rule=='object'){
-        const result=rule.match(tool)
-        //如果是match那么这个match已经报错了不需要重复报错
-        if(!result)
-            return false
-        index.push(result)
-        key.set(result.name,result)
-    }
-    return true
 }
 export class SeqGrammar implements Grammar{
     rules: GrammarParam[]
@@ -36,13 +33,30 @@ export class SeqGrammar implements Grammar{
     error: boolean=true
     match(tool: ParseStream): MatchResult {
         tool.backup()
-        let index:(Token|MatchResult)[]=[]
-        const key=new Map<string,MatchResult>()
-        for(const rule of this.rules)
-            if(!match(tool,rule,index,key,this.error))
+        let token_list:Map<string,Token> =new Map()
+        let child_list:Map<string,MatchResult> =new Map()
+        for(const rule of this.rules){
+            const data=match(rule,tool)
+            if(data==null){
+                tool.restore()
+                ToolError(tool,this.error)
+                this.error=true
                 return null
+            }
+            if(typeof rule!='object')continue
+            const res=(data as MatchResult)!
+            if(res.data!=null){
+                token_list.set(res.name,res.data)
+                if(res.alias!='')
+                    token_list.set(res.alias,res.data)
+            }else{
+                child_list.set(res.name,res)
+                if(res.alias!='')
+                    child_list.set(res.alias,res)
+            }
+        }
         tool.clean()
-        return {name:this.name,index,key}
+        return null
     }
 }
 export class OrGrammar implements Grammar{
@@ -60,8 +74,9 @@ export class OrGrammar implements Grammar{
         })() : rule)
         for(const rule of this.rules){
             const match=rule.match(tool)
-            if(match){
+            if(match!=null){
                 tool.clean()
+                match.alias=this.name
                 return match
             }
         }
@@ -75,10 +90,17 @@ export class OptionalGrammar extends SeqGrammar{
         super(name,...rules)
     }
     match(tool: ParseStream): MatchResult {
+        tool.backup()
         const match=super.match(tool)
-        if(match)
-            return match
-        return {name:'',index:[],key:new Map()}
+        if(match!=null)return match
+        tool.restore()
+        return {
+            name:this.name,
+            alias:this.name,
+            data:null,
+            token:new Map(),
+            child:new Map()
+        }
     }
 }
 export class RepeatGrammar extends SeqGrammar{
@@ -87,53 +109,100 @@ export class RepeatGrammar extends SeqGrammar{
     }
     match(tool: ParseStream): MatchResult {
         tool.backup()
-        let index:(Token|MatchResult)[]=[]
-        const key=new Map<string,MatchResult>()
+        let index=0
+        let child_list:Map<string,MatchResult> =new Map()
         while(true){
-            const match=super.match(tool)
-            if(!match){
-                tool.clean()
-                return {name:this.name,index,key}
-            }
-            index.push(match)
-            key.set(match.name,match)
+            let data=super.match(tool)
+            if(data==null)break
+            child_list.set(''+index++,data)
+            child_list.set(data.alias,data)
+            child_list.set(data.name,data)
+        }
+        tool.clean()
+        return {
+            name:this.name,
+            alias:this.name,
+            data:null,
+            token:new Map(),
+            child:child_list
         }
     }
 }
 export class WhileGrammar implements Grammar{
-    constructor(public name:string,public data:Grammar,public split:Grammar) {}
+    constructor(public name:string,public data:Grammar,public split:GrammarParam) {}
     rules: GrammarParam[]=[]
     error: boolean=true
     match(tool: ParseStream): MatchResult {
-        tool.backup()
-        let index:(Token|MatchResult)[]=[]
-        const key=new Map<string,MatchResult>()
-        const match=this.data.match(tool)
-        if(!match)
-            return {name:this.name,index,key}
-        index.push(match)
-        key.set(match.name,match)
-        while(true){
-            const split=this.split.match(tool)
-            if(!split){
-                tool.clean()
-                return {name:this.name,index,key}
+        let data=match(this.data,tool)
+        if(data==null)return {
+            name:this.name,
+            alias:this.name,
+            data:null,
+            token:new Map(),
+            child:new Map()
+        }
+        let index=0
+        let child_list:Map<string,MatchResult> =new Map()
+        let token_list:Map<string,Token> =new Map()
+        const set=(data:MatchResult|Token)=>{
+            if(data==null)return
+            if('value' in data)
+                token_list.set(''+index++,data)
+            else{
+                child_list.set(data.name,data)
+                child_list.set(data.alias,data)
+                child_list.set(''+index++,data)
             }
-            const match=this.data.match(tool)
-            if(!match){
-                ToolError(tool,this.error)
+        }
+        set(data)
+        tool.backup()
+        while(true){
+            if(!match(this.split,tool)){
+                tool.clean()
+                return {
+                    name:this.name,
+                    alias:this.name,
+                    data:null,
+                    token:token_list,
+                    child:child_list
+                }
+            }
+            data=match(this.data,tool)
+            if(data==null){
                 tool.restore()
+                ToolError(tool,this.error)
                 return null
             }
-            index.push(match)
-            key.set(match.name,match)
+            set(data)
         }
     }
 }
+export class CallGrammar implements Grammar{
+    rules: GrammarParam[]=[]
+    error: boolean=true
+    rule_list:Map<string,Grammar>
+    constructor(public name:string,public rule_name:string) {
+        this.rule_list=new Map()
+    }
+    set_rule(name:string,rule:Grammar){
+        this.rule_list.set(name,rule)
+        return this
+    }
+    match(tool: ParseStream): MatchResult {
+        const rule=this.rule_list.get(this.rule_name)
+        if(rule==undefined)return null
+        let data=rule.match(tool)
+        if(data==null)return null
+        data.alias=this.name
+        return data
+    }
+}
 export const $={
+    t:(name:string,data:TokenType|string)=>new TokenGrammar(name,data),
     s:(name:string,...rules:GrammarParam[])=>new SeqGrammar(name,...rules),
     o:(name:string,...rules:Grammar[])=>new OrGrammar(name,...rules),
     c:(name:string,...rules:GrammarParam[])=>new OptionalGrammar(name,...rules),
     r:(name:string,...rules:Grammar[])=>new RepeatGrammar(name,...rules),
-    w:(name:string,data:Grammar,split:Grammar)=>new WhileGrammar(name,data,split)
+    w:(name:string,data:Grammar,split:GrammarParam)=>new WhileGrammar(name,data,split),
+    u:(name:string,rule_name:string)=>new CallGrammar(name,rule_name)
 }

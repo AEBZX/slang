@@ -10,6 +10,11 @@ export class AssignCommand extends Command{
         super(location)
     }
 }
+export class OperandCommand extends Command{
+    constructor(location:SourceLocation,public operand:Operand) {
+        super(location)
+    }
+}
 export class RetCommand extends Command{
     constructor(location:SourceLocation,public operand:Operand) {
         super(location)

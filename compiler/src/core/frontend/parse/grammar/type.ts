@@ -2,49 +2,30 @@ import {$, SeqGrammar} from '../utils/grammar'
 import {TokenType} from '../../lex/tokenizer/model'
 import {GenericData, GenericIden, ParamIden} from './shared'
 
-function NumberTypeGrammar(){
-    return $.s('number_type','number')
-}
-function BooleanTypeGrammar(){
-    return $.s('boolean_type','boolean')
-}
-function VoidTypeGrammar(){
-    return $.s('void_type','void')
-}
-function PointerTypeGrammar():SeqGrammar{
-    return $.s('pointer_type',TypeGrammar(),'*')
-}
-function RefTypeGrammar():SeqGrammar{
-    return $.s('ref_type',TypeGrammar(),'&')
-}
-function ArrayTypeGrammar():SeqGrammar{
-    return $.s('array_type',TypeGrammar(),'[]')
-}
-function LambdaTypeGrammar():SeqGrammar{
-    return $.s('lambda_type',
-        GenericIden,
-        ParamIden,
-        '=>',TypeGrammar())
-}
-function CustomTypeGrammar():SeqGrammar{
-    return $.s('custom_type',
-        $.w('custom_name',$.s('chain',TokenType.IDENTIFIER),$.s('',',')),
-        GenericData
-    )
-}
-function AutoTypeGrammar(){
-    return $.s('auto_type','auto')
-}
-export function TypeGrammar(){
-    return $.o('type',
-        NumberTypeGrammar(),
-        BooleanTypeGrammar(),
-        VoidTypeGrammar(),
-        PointerTypeGrammar(),
-        RefTypeGrammar(),
-        ArrayTypeGrammar(),
-        LambdaTypeGrammar(),
-        AutoTypeGrammar(),
-        CustomTypeGrammar()
-    )
-}
+const NumberTypeGrammar=$.s('number_type','number')
+const BooleanTypeGrammar=$.s('boolean_type','boolean')
+const VoidTypeGrammar=$.s('void_type','void')
+const PointerTypeGrammar=$.s('pointer_type',$.u('type','type'),'*')
+const RefTypeGrammar=$.s('ref_type',$.u('type','type'),'&')
+const ArrayTypeGrammar=$.s('array_type',$.u('type','type'),'[',']')
+const LambdaTypeGrammar=$.s('lambda_type',
+    GenericIden,ParamIden,
+    '=>',
+    $.u('type','ret_type')
+)
+const CustomTypeGrammar=$.s('custom_type',
+    $.w('custom_name',$.t('chain',TokenType.IDENTIFIER),','),
+    GenericData
+)
+const AutoTypeGrammar=$.s('auto_type','auto')
+export const TypeGrammar=$.o('type',
+    NumberTypeGrammar,
+    BooleanTypeGrammar,
+    VoidTypeGrammar,
+    PointerTypeGrammar,
+    RefTypeGrammar,
+    ArrayTypeGrammar,
+    LambdaTypeGrammar,
+    CustomTypeGrammar,
+    AutoTypeGrammar
+)

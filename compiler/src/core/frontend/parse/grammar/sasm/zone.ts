@@ -1,0 +1,15 @@
+import {$} from '../../utils/grammar'
+import {TokenType} from '../../../lex/tokenizer/model'
+import {GenericIden, ParamIden} from '../shared'
+
+const ZoneGrammar=$.s('zone',
+    $.t('name',TokenType.IDENTIFIER),':',
+    $.u('body','command')
+)
+const DefineGrammar=$.s('define',
+    $.w('name',$.t('chain',TokenType.IDENTIFIER),'.'),
+    GenericIden,
+    ParamIden,
+    '{',$.r('zones',ZoneGrammar),'}'
+)
+export const FileGrammar=$.s('file',$.r('defines',DefineGrammar))

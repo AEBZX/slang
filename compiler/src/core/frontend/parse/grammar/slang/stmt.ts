@@ -4,115 +4,106 @@ import {TypeGrammar} from '../type'
 import {ExprGrammar} from './expr'
 import {Expr} from '../../../ast/decl'
 
-function VarDeclStmtGrammar(){
-    return $.s('var_decl','var',TokenType.IDENTIFIER,':',TypeGrammar(),
-        $.c('value',$.s('','='),ExprGrammar()))
-}
-function AssignStmtGrammar(){
-    return $.s('assign',ExprGrammar(),
-        $.o('op',
-            $.s('op','='),
-            $.s('op','+='),
-            $.s('op','-='),
-            $.s('op','*='),
-            $.s('op','/='),
-            $.s('op','%='),
-            $.s('op','<<='),
-            $.s('op','>>='),
-            $.s('op','&='),
-            $.s('op','^='),
-            $.s('op','|='),
-            $.s('op','&&=')),
-        ExprGrammar())
-}
-function ExprStmtGrammar(){
-    return $.s('expr_stmt',ExprGrammar())
-}
-function AwaitStmtGrammar(){
-    return $.s('await_stmt','await',StmtGrammar())
-}
-function ReturnStmtGrammar(){
-    return $.s('return_stmt','return',$.c('expr',ExprGrammar()))
-}
-function ThrowStmtGrammar(){
-    return $.s('throw_stmt','throw',ExprGrammar())
-}
-function BreakStmtGrammar(){
-    return $.s('break_stmt','break')
-}
-function ContinueStmtGrammar(){
-    return $.s('continue_stmt','continue')
-}
-function LabelStmtGrammar(){
-    return $.s('label_stmt',TokenType.IDENTIFIER,':')
-}
-function GotoStmtGrammar(){
-    return $.s('goto_stmt','goto',TokenType.IDENTIFIER)
-}
-function DeleteStmtGrammar(){
-    return $.s('delete_stmt','delete',ExprGrammar())
-}
-function IfStmtGrammar(){
-    return $.s('if_stmt','if','(',ExprGrammar(),')',StmtGrammar(),
-        $.c('else','else',StmtGrammar()))
-}
-function SwitchCaseStmtGrammar(){
-    return $.s('switch_case_stmt','case',ExprGrammar(),'=>',StmtGrammar())
-}
-function SwitchStmtGrammar(){
-    return $.s('switch_stmt','switch','(',ExprGrammar(),')',$.r('case',SwitchCaseStmtGrammar()),
-        $.c('default','default','=>',StmtGrammar()))
-}
-function DoWhileStmtGrammar(){
-    return $.s('do_while_stmt','do',StmtGrammar(),'while','(',ExprGrammar(),')',';')
-}
-function WhileStmtGrammar(){
-    return $.s('while_stmt','while','(',ExprGrammar(),')',StmtGrammar())
-}
-function ForStmtGrammar(){
-    return $.s('for_stmt','for','(',
-        $.s('init',VarDeclStmtGrammar()),
-        ';',
-        $.s('cond',ExprGrammar()),
-        ';',
-        $.s('step',ExprGrammar()),')',StmtGrammar())
-}
-function ForeachStmtGrammar(){
-    return $.s('foreach_stmt','foreach','(',TokenType.IDENTIFIER,':',ExprGrammar(),')',StmtGrammar())
-}
-function TryStmtGrammar(){
-    return $.s('try_stmt','try',StmtGrammar(),
-        $.c('catch','catch','(',TokenType.IDENTIFIER,':',TypeGrammar(),')',StmtGrammar()),
-        $.c('finally','finally',StmtGrammar()))
-}
-function ListStmtGrammar(){
-    return $.s('list_stmt','{',StmtGrammar(),'}')
-}
-export function StmtGrammar():OrGrammar{
-    return $.o('stmt',
+const VarDeclStmtGrammar=$.s('var_decl',
+    'var',$.t('name',TokenType.IDENTIFIER),':',$.t('type','type'),
+    $.c('value','=',$.u('init','expr'))
+)
+const AssignStmtGrammar=$.s('assign',
+    $.u('left','expr'),
+    $.o('op',
+        $.t('op','='),
+        $.t('op','+='),
+        $.t('op','-='),
+        $.t('op','*='),
+        $.t('op','/='),
+        $.t('op','%='),
+        $.t('op','<<='),
+        $.t('op','>>='),
+        $.t('op','&='),
+        $.t('op','^='),
+        $.t('op','|='),
+        $.t('op','&&=')
+    ),
+    $.u('right','expr'))
+const ExprStmtGrammar=$.s('expr_stmt',$.u('expr','expr'))
+const AwaitStmtGrammar=$.s('await_stmt','await',$.u('stmt','stmt'))
+const ThrowStmtGrammar=$.s('throw_stmt','throw',$.u('expr','expr'))
+const BreakStmtGrammar=$.s('break_stmt','break')
+const ContinueStmtGrammar=$.s('continue_stmt','continue')
+const LabelStmtGrammar=$.s('label_stmt',$.t('name',TokenType.IDENTIFIER),':')
+const GotoStmtGrammar=$.s('goto_stmt','goto',$.t('name',TokenType.IDENTIFIER))
+const DeleteStmtGrammar=$.s('delete_stmt','delete',$.u('expr','expr'))
+const IfStmtGrammar=$.s('if_stmt',
+    'if',
+    '(',$.u('cond','expr'),')',
+    $.u('then','stmt'),
+    $.c('else','else',$.u('else','stmt'))
+)
+const SwitchCaseStmtGrammar=$.s('switch_case_stmt', 
+    'case',$.u('value','expr'),'=>',
+    $.u('stmt','stmt')
+)
+const SwitchStmtGrammar=$.s('switch_stmt', 
+    'switch','(',$.u('expr','expr'),')',
+    $.r('case',SwitchCaseStmtGrammar),
+    $.c('default','default','=>',$.u('stmt','stmt'))
+)
+const DoWhileStmtGrammar=$.s('do_while_stmt',
+        'do',
+        $.u('stmt','stmt'),
+        'while','(',$.u('cond','expr'),')'
+    )
+const WhileStmtGrammar=$.s('while_stmt',
+    'while','(',$.u('cond','expr'),')',
+    $.u('stmt','stmt')
+)
+const ForStmtGrammar=$.s('for_stmt',
+    'for','(',
+    $.s('init',VarDeclStmtGrammar),
+    ';',
+    $.s('cond',$.u('cond','expr')),
+    ';',
+    $.s('step',$.u('step','stmt')),
+    ')',
+    $.u('stmt','stmt')
+)
+const ForeachStmtGrammar=$.s('foreach_stmt',
+    'foreach','(',$.t('name',TokenType.IDENTIFIER),':',$.u('expr','expr'),')',
+    $.u('stmt','stmt')
+)
+const TryStmtGrammar=$.s('try_stmt',
+    'try',$.u('try','stmt'),
+    $.c('catch',
+        'catch','(',TokenType.IDENTIFIER,':',$.u('type','type'),')',
+        $.u('catch','stmt')
+    ),
+    $.c('finally','finally',$.u('finally','stmt'))
+)
+const ListStmtGrammar=$.s('list_stmt','{',$.u('stmt','stmt'),'}')
+export const StmtGrammar=
+     $.o('stmt',
         $.s('stmt_line',
             $.o('stmt_data',
-                GotoStmtGrammar(),
-                DeleteStmtGrammar(),
-                VarDeclStmtGrammar(),
-                AssignStmtGrammar(),
-                ExprStmtGrammar(),
-                AwaitStmtGrammar(),
-                ReturnStmtGrammar(),
-                ThrowStmtGrammar(),
-                BreakStmtGrammar(),
-                ContinueStmtGrammar()
+                GotoStmtGrammar,
+                DeleteStmtGrammar,
+                VarDeclStmtGrammar,
+                AssignStmtGrammar,
+                ExprStmtGrammar,
+                AwaitStmtGrammar,
+                $.u('stmt','stmt'),
+                ThrowStmtGrammar,
+                BreakStmtGrammar,
+                ContinueStmtGrammar
             ),';'),
-        LabelStmtGrammar(),
+        LabelStmtGrammar,
         $.o('stmt_block',
-            SwitchStmtGrammar(),
-            IfStmtGrammar(),
-            DoWhileStmtGrammar(),
-            WhileStmtGrammar(),
-            ForStmtGrammar(),
-            ForeachStmtGrammar(),
-            TryStmtGrammar(),
-            ListStmtGrammar()
+            SwitchStmtGrammar,
+            IfStmtGrammar,
+            DoWhileStmtGrammar,
+            WhileStmtGrammar,
+            ForStmtGrammar,
+            ForeachStmtGrammar,
+            TryStmtGrammar,
+            ListStmtGrammar
         )
     )
-}
