@@ -1,4 +1,4 @@
-import {$} from '../../utils/grammar'
+import {$, CallGrammar} from '../../utils/grammar'
 import {TokenType} from '../../../lex/tokenizer/model'
 import {GenericIden, ParamIden} from '../shared'
 
@@ -60,7 +60,7 @@ const CastGrammar=$.s('cast',
     ParamIden,
     $.u('stmt','stmt')
 )
-export const BlockGrammar=$.o('block',
+const BlockGrammar=$.o('block',
     ModuleGrammar,
     InterfaceGrammar,
     ClassGrammar,
@@ -72,3 +72,7 @@ export const BlockGrammar=$.o('block',
     CastGrammar
 )
 export const FileGrammar=$.s('file',$.r('link',LinkGrammar),$.r('children',$.u('children','block')))
+export function block_rule_register(rule:CallGrammar){
+    return rule.set_rule('block',BlockGrammar)
+        .set_rule('file',FileGrammar)
+}

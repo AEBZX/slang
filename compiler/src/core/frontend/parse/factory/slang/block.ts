@@ -4,202 +4,172 @@ import {Cast, Class, Enum, Function, Interface, Module, Operation, Using, Variab
 import {location} from '../../utils/location'
 import {Block, Expr, Link, Modifier, Stmt, Type,SlangFile} from '../../../ast/decl'
 import {NullLiteralExpr} from '../../../ast/slang/expr'
-import {AutoType} from '../../../ast/type'
+import {AnyType, AutoType} from '../../../ast/type'
 import {SlangFactory} from '../../utils/factory'
+import {child_get, each_child, generate, has_child, token_get} from '../util'
+import {DoGenericData, DoGenericIden, DoParamIden} from '../shared'
 
 const LinkFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const alias=(data.index[1] as Token).value
-    const as_list=(data.index[3] as MatchResult)?.index as Token[]
-    const as=as_list.map(i=>i.value)
-    return new Link(location(data),alias,as)
+    const alias=token_get(data,'name')
+    const name_chain=child_get<MatchResult>(data,'as')
+    let name:string[]=[]
+    each_child(name_chain,(index,item)=>{
+        name.push(token_get(item,'name'))
+    })
+    return new Link(location(data),alias,name)
 }
 const ModifierFactory:SlangASTFactory=(data, logger, build)=>{
-    if(data==null)return null
     const modifier_list:string[]=[]
-    for(const modifier of data.index as MatchResult[])
-        modifier_list.push((modifier?.index[0] as Token).value)
-    if(modifier_list.length!=new Set(modifier_list).size)
-        logger.auto({
-            location:location(data),
-            message:'修饰符重复了哥们',
-            level:'warn'
-        })
-    //矛盾修饰符
+    each_child(data,(index,item)=>{
+        modifier_list.push(token_get(item,'name'))
+    })
+    if(modifier_list.length==new Set(modifier_list).size)
+        logger.auto({location:location(data),message:'修饰符重复出现了',level:'warn'})
     if(
         (modifier_list.includes('public')&&modifier_list.includes('private'))||
         (modifier_list.includes('static')&&modifier_list.includes('instance'))
     )
         logger.auto({
             location:location(data),
-            message:'修饰符矛盾了,编译器无法占卜出你所希望的修饰符',
+            message:'有互斥的修饰符,编译器无法占卜出你想要的修饰符',
             level:'error'
         })
-    return new Modifier(location(data),modifier_list.includes('public'),modifier_list.includes('static'))
+    const static_:boolean|null=
+        modifier_list.includes('instance')?false:
+            modifier_list.includes('instance')?true:
+                null
+    const public_=modifier_list.includes('public')?true:
+        modifier_list.includes('private')?false:
+            null
+    return new Modifier(location(data),public_,static_)
 }
 const ModuleFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const modifier=build(data.index[0] as MatchResult) as Modifier
-    const name=(data.index[1] as Token).value
-    const children=(data.key.get('children') as MatchResult)?.index as MatchResult[]
-    return new Module(location(data),name,modifier,children.map(i=>build(i) as Block))
+    const modifier=generate<Modifier>(data,'modifier',build)!
+    const name=token_get(data,'name')
+    let block:Block[]=[]
+    each_child(child_get<MatchResult>(data,'children'),(index,item)=>{
+        block.push(build(item) as Block)
+    })
+    return new Module(location(data),name,modifier,block)
 }
 const InterfaceFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const modifier=build(data.index[0] as MatchResult) as Modifier
-    const name=(data.index[1] as Token).value
-    const generic:Map<string,Type>=new Map()
-    const children=((data.key.get('children') as MatchResult)?.index as MatchResult[]).map(i=>build(i) as Block)
-    const has_generic=data.key.has('generic')
-    if(has_generic){
-        const generic_list=(data.key.get('generic') as MatchResult)?.index as MatchResult[]
-        for(const generic_item of generic_list){
-            const name=(generic_item?.index[0] as Token).value
-            const type=build(generic_item?.index[2] as MatchResult) as Type
-            generic.set(name,type)
-        }
-    }
-    for(const item of children)
-        if(item instanceof Module||item instanceof Class||item instanceof Interface||item instanceof Using||item instanceof Enum)
+    const modifier=generate<Modifier>(data,'modifier',build)!
+    const name=token_get(data,'name')
+    const generic=DoGenericIden(data,build)
+    let block:Block[]=[]
+    each_child(child_get<MatchResult>(data,'children'),(index,item)=>{
+        block.push(build(item) as Block)
+    })
+    for(const i of block)
+        if(!(i instanceof Variable||i instanceof Function||i instanceof Operation||i instanceof Cast))
             logger.auto({
-                location:item.location,
-                message:'接口中出现模块,类,接口,枚举和类型别名你何意味啊',
+                location:location(data),
+                message:`接口${name}中包含了编译器不让你包含的成员${i.name}`,
                 level:'error'
             })
-    return new Interface(location(data),name,modifier,generic,children as (Variable|Function|Operation|Cast)[])
+    return new Interface(location(data),name,modifier,generic,block as (Variable | Function | Operation | Cast)[])
 }
 const ClassFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const modifier=build(data.index[0] as MatchResult) as Modifier
-    const name=(data.index[1] as Token).value
-    const generic:Map<string,Type>=new Map()
-    const children=((data.key.get('children') as MatchResult)?.index as MatchResult[]).map(i=>build(i) as Block)
-    const has_generic=data.key.has('generic')
-    if(has_generic){
-        const generic_list=(data.key.get('generic') as MatchResult)?.index as MatchResult[]
-        for(const generic_item of generic_list){
-            const name=(generic_item?.index[0] as Token).value
-            const type=build(generic_item?.index[2] as MatchResult) as Type
-            generic.set(name,type)
-        }
-    }
-    for(const item of children)
-        if(item instanceof Module||item instanceof Interface||item instanceof Using||item instanceof Enum)
+    const modifier=generate<Modifier>(data,'modifier',build)!
+    const name=token_get(data,'name')
+    const generic=DoGenericIden(data,build)
+    let block:Block[]=[]
+    each_child(child_get<MatchResult>(data,'children'),(index,item)=>{
+        block.push(build(item) as Block)
+    })
+    const has_extends=has_child(data,'extends')
+    const has_implements=has_child(data,'implements')
+    const extends_=has_extends?generate<Type>(child_get(data,'extends'),'extends',build)!:
+        new AnyType(location(data))
+    const implements_=has_implements?generate<Type>(child_get(data,'implements'),'implements',build)!:
+        new AnyType(location(data))
+    for(const i of block)
+        if(!(i instanceof Variable||i instanceof Function||i instanceof Operation||i instanceof Cast))
             logger.auto({
-                location:item.location,
-                message:'类中出现模块,接口,枚举和类型别名你何意味啊',
+                location:location(data),
+                message:`类${name}中包含了编译器不让你包含的成员${i.name}`,
                 level:'error'
             })
-    const extends_=build(data.key.get('extends') as MatchResult) as Type
-    const implement_=build(data.key.get('implements') as MatchResult) as Type
-    return new Class(location(data),name,modifier,generic,children as (Variable|Function|Operation|Cast)[],extends_,implement_)
+    return new Class(location(data),name,modifier,generic,block as (Variable | Function | Operation | Cast)[],extends_,implements_)
 }
 const FunctionFactory:SlangASTFactory=(data,logger,build)=> {
-    if (data == null) return null
-    const modifier = build(data.index[0] as MatchResult) as Modifier
-    const name = (data.index[1] as Token).value
-    const generic: Map<string, Type> = new Map()
-    const param: Map<string, Type> = new Map()
-    const ret = build(data.index[5] as MatchResult) as Type
-    const body = build(data.index[9] as MatchResult) as Stmt
-    const has_generic = data.key.has('generic')
-    if (has_generic) {
-        const generic_list = (data.key.get('generic') as MatchResult)?.index as MatchResult[]
-        for (const generic_item of generic_list) {
-            const name = (generic_item?.index[0] as Token).value
-            const type = build(generic_item?.index[2] as MatchResult) as Type
-            generic.set(name, type)
-        }
-    }
-    const param_list=(data.key.get('param') as MatchResult)?.index as MatchResult[]
-    for(const param_item of param_list){
-        const name=(param_item?.index[0] as Token).value
-        const type=build(param_item?.index[2] as MatchResult) as Type
-        param.set(name,type)
-    }
-    return new Function(location(data),name,modifier,generic,param,ret,body)
+    const name=token_get(data,'name')
+    const modifier=generate<Modifier>(data,'modifier',build)!
+    const generic=DoGenericIden(data,build)
+    const param=DoParamIden(data,build)
+    const ret_type=generate<Type>(data,'type',build)!
+    const body=generate<Stmt>(data,'stmt',build)!
+    return new Function(location(data),name,modifier,generic,param,ret_type,body)
 }
 const UsingFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const modifier=build(data.index[0] as MatchResult) as Modifier
-    const name=(data.index[1] as Token).value
-    const using=build(data.index[5] as MatchResult) as Type
-    const generic:Map<string,Type>=new Map()
-    const has_generic=data.key.has('generic')
-    if(has_generic){
-        const generic_list=(data.key.get('generic') as MatchResult)?.index as MatchResult[]
-        for(const generic_item of generic_list){
-            const name=(generic_item?.index[0] as Token).value
-            const type=build(generic_item?.index[2] as MatchResult) as Type
-            generic.set(name,type)
-        }
-    }
-    return new Using(location(data),name,modifier,using,generic)
+    const name=token_get(data,'name')
+    const modifier=generate<Modifier>(data,'modifier',build)!
+    const type=generate<Type>(data,'type',build)!
+    const generic=DoGenericIden(data,build)
+    return new Using(location(data),name,modifier,type,generic)
 }
 const EnumFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const modifier=build(data.index[0] as MatchResult) as Modifier
-    const name=(data.index[1] as Token).value
-    const children=(data.key.get('children') as MatchResult)?.index as MatchResult[]
-    return new Enum(location(data),name,modifier,children.map(i=>(i?.index[0] as Token).value))
-}
-const VariableFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const modifier=build(data.index[0] as MatchResult) as Modifier
-    const name=(data.index[1] as Token).value
-    const type=build(data.index[3] as MatchResult) as Type
-    const has_value=data.key.has('value')
-    const value=has_value?build(data.key.get('value') as MatchResult) as Expr:new NullLiteralExpr(location(data))
-    if(type instanceof AutoType&&!has_value)
+    const name=token_get(data,'name')
+    const modifier=generate<Modifier>(data,'modifier',build)!
+    const children=child_get<MatchResult>(data,'children')
+    let block:string[]=[]
+    each_child(children,(index,item)=>{
+        block.push(token_get(item,'name'))
+    })
+    if(block.length!=new Set(block).size)
         logger.auto({
             location:location(data),
-            message:'在此处使用了auto类型,但是没有初始化,编译器无法占卜出你想要的类型',
+            message:`枚举${name}中包含了重复的成员`,
             level:'error'
         })
+    return new Enum(location(data),name,modifier,block)
+}
+const VariableFactory:SlangASTFactory=(data,logger,build)=>{
+    const name=token_get(data,'name')
+    const modifier=generate<Modifier>(data,'modifier',build)!
+    const type=generate<Type>(data,'type',build)!
+    const has_value=has_child(data,'value')
+    const value=has_value?generate<Expr>(child_get(data,'value'),'expr',build)!:
+        new NullLiteralExpr(location(data))
     return new Variable(location(data),name,modifier,type,value)
 }
 const OperationFactory:SlangASTFactory=(data,logger,build)=> {
-    if (data == null) return null
-    const modifier = build(data.index[0] as MatchResult) as Modifier
-    const name = (data.index[1] as Token).value
-    const op = ((data.index[4] as MatchResult)!.index[0] as Token).value
-    const param: Map<string, Type> = new Map()
-    const ret = build(data.index[8] as MatchResult) as Type
-    const body = build(data.index[9] as MatchResult) as Stmt
-    const param_list = (data.key.get('param') as MatchResult)?.index as MatchResult[]
-    for (const param_item of param_list) {
-        const name = (param_item?.index[0] as Token).value
-        const type = build(param_item?.index[2] as MatchResult) as Type
-        param.set(name, type)
-    }
-    return new Operation(location(data),name,modifier,op,param,ret,body)
+    const name=token_get(data,'name')
+    const modifier=generate<Modifier>(data,'modifier',build)!
+    const param=DoParamIden(data,build)
+    const ret_type=generate<Type>(data,'type',build)!
+    const op=token_get(data,'op')
+    const body=generate<Stmt>(data,'stmt',build)!
+    return new Operation(location(data),name,modifier,op,param,ret_type,body)
 }
 const CastFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const modifier=build(data.index[0] as MatchResult) as Modifier
-    const name=(data.index[1] as Token).value
-    const cast=build(data.index[4] as MatchResult) as Type
-    const body=build(data.index[8] as MatchResult) as Stmt
-    const param_list=(data.key.get('param') as MatchResult)?.index as MatchResult[]
-    const param:Map<string,Type>=new Map()
-    for(const param_item of param_list){
-        const name=(param_item?.index[0] as Token).value
-        const type=build(param_item?.index[2] as MatchResult) as Type
-        param.set(name,type)
-    }
-    return new Cast(location(data),name,modifier,param,cast,body)
+    const name=token_get(data,'name')
+    const modifier=generate<Modifier>(data,'modifier',build)!
+    const ret_type=generate<Type>(data,'type',build)!
+    const param=DoParamIden(data,build)
+    const body=generate<Stmt>(data,'stmt',build)!
+    return new Cast(location(data),name,modifier,param,ret_type,body)
 }
 const FileFactory:SlangASTFactory=(data,logger,build)=>{
-    const link=(data?.key.get('link')?.index as MatchResult[]).map(i=>build(i) as Link)
-    const children=(data?.key.get('children')?.index as MatchResult[]).map(i=>build(i) as Block)
-    for(const item of children)
-        if(!(item instanceof Module))
+    const links=child_get<MatchResult>(data,'link')
+    let link:Link[]=[]
+    each_child(links,(index,item)=>{
+        link.push(build(item) as Link)
+    })
+    const blocks=child_get<MatchResult>(data,'block')
+    let block:Block[]=[]
+    each_child(blocks,(index,item)=>{
+        block.push(build(item) as Block)
+    })
+    for(const i of block)
+        if(!(i instanceof Module||i instanceof Interface||i instanceof Class||i instanceof Function))
             logger.auto({
-                location:item.location,
-                message:'文件顶层只能有模块',
+                location:location(data),
+                message:`文件中包含了编译器不让你包含的成员${i.name}`,
                 level:'error'
             })
-    return new SlangFile(location(data),'',link,children.filter(i=>i instanceof Module))
+    //文件名让driver着色
+    return new SlangFile(location(data),'',link,block as Module[])
 }
 export function BlockFactory(factory:SlangFactory){
     return factory.Register('link',LinkFactory)

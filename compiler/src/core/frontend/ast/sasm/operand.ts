@@ -36,6 +36,7 @@ export class PostIncOperand extends UnaryOperand{}
 export class PostDecOperand extends UnaryOperand{}
 export class PreIncOperand extends UnaryOperand{}
 export class PreDecOperand extends UnaryOperand{}
+export class PopOperand extends CommandOperand{}
 export class TypeCastOperand extends CommandOperand{
     constructor(location:SourceLocation,public value:Operand,public cast_type:Type) {
         super(location)

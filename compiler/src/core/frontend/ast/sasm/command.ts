@@ -1,7 +1,7 @@
 import {Command, Operand, Type} from '../decl'
 import {SourceLocation} from '../../../infrastructure/logger'
 export class DeclCommand extends Command{
-    constructor(location:SourceLocation,public name:string,public type:Type,operand:Operand) {
+    constructor(location:SourceLocation,public name:string,public type:Type,public operand:Operand) {
         super(location)
     }
 }
@@ -20,6 +20,17 @@ export class RetCommand extends Command{
         super(location)
     }
 }
+export class PushCommand extends Command{
+    constructor(location:SourceLocation,public operand:Operand) {
+        super(location)
+    }
+}
+export class LockCommand extends Command{
+    constructor(location:SourceLocation,public operand:Operand) {
+        super(location)
+    }
+}
+export class UnlockCommand extends Command{}
 export class IntCommand extends Command{
     constructor(location:SourceLocation,public operand:Operand) {
         super(location)

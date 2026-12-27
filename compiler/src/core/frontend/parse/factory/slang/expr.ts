@@ -3,183 +3,148 @@ import {
     ArgPostfixExpr,
     ArrayExpr, BinaryExpr, BitNotPrefixExpr,
     BoolLiteralExpr, CastPrefixExpr, DecPostfixExpr,
-    IdentifierExpr, IncPostfixExpr, IndexPostfixExpr, LambdaExpr, MemberPostfixExpr, MinusPrefixExpr, NotPrefixExpr,
+    IdentifierExpr, IncPostfixExpr, IndexPostfixExpr, LambdaExpr, MemberPostfixExpr, MinusPrefixExpr,
+    NewPrefixExpr, NotPrefixExpr,
     NullLiteralExpr,
-    NumberLiteralExpr, PlusPrefixExpr, PostfixExpr,
+    NumberLiteralExpr, PlusPrefixExpr,
     StringLiteralExpr, TernaryExpr
 } from '../../../ast/slang/expr'
-import {Token, TokenType} from '../../../lex/tokenizer/model'
-import {Expr, Stmt, Type} from '../../../ast/decl'
 import {location} from '../../utils/location'
-import {SourceLocation} from '../../../../infrastructure/logger'
-import {SlangFactory} from '../../utils/factory'
+import {child_get, each_child, generate, token_get} from '../util'
+import {Expr, Stmt, Type} from '../../../ast/decl'
+import {DoGenericData, DoGenericIden, DoParamIden} from '../shared'
 import {AnyType} from '../../../ast/type'
+import {DoParamData} from './shared'
+import {SlangFactory} from '../../utils/factory'
 
-const NumberLiteralFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const number=data.index[0] as Token
-    return new NumberLiteralExpr(location(data),number.value)
+const NumberLiteralFactory:SlangASTFactory=(data, logger, build)=>{
+    return new NumberLiteralExpr(location(data),data?.data!.value)
 }
-const StringLiteralFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const string=data.index[0] as Token
-    return new StringLiteralExpr(location(data),string.value)
+const StringLiteralFactory:SlangASTFactory=(data, logger, build)=>{
+    return new StringLiteralExpr(location(data),data?.data!.value)
 }
-const BooleanLiteralFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const boolean=data.index[0] as Token
-    return new BoolLiteralExpr(location(data),boolean.value)
+const BooleanLiteralFactory:SlangASTFactory=(data, logger, build)=>{
+    return new BoolLiteralExpr(location(data),data?.data!.value)
 }
-const NullLiteralFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const null_=data.index[0] as Token
+const NullLiteralFactory:SlangASTFactory=(data, logger, build)=>{
     return new NullLiteralExpr(location(data))
 }
-const IdentifierExprFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const identifier=data.index[0] as Token
-    return new IdentifierExpr(location(data),identifier.value)
+const IdentifierFactory:SlangASTFactory=(data, logger, build)=>{
+    return new IdentifierExpr(location(data),child_get<MatchResult>(data,'name')?.data?.value!)
 }
-const ParenthesizedExprFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const ret=build(data.key.get('expr')!) as Expr
-    ret.location=location(data)
-    return ret
+const ParenthesizedFactory:SlangASTFactory=(data, logger, build)=>{
+    const expr=generate<Expr>(child_get(data,'expr'),'expr',build)!
+    expr.location=location(data)
+    return expr
 }
-const ArrayLiteralFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const array_item=data.key.get('array_data')?.index
-    if(array_item==undefined)return null
-    const expr:Expr[]=array_item.map(item=>build(item as MatchResult) as Expr)
-    return new ArrayExpr(location(data),expr)
+const ArrayFactory:SlangASTFactory=(data, logger, build)=>{
+    const elements=child_get<MatchResult>(data,'array_data')
+    let items:Expr[]=[]
+    each_child(elements,(index,item)=>{
+        const expr=generate<Expr>(item,'expr',build)!
+        expr.location=location(data)
+        items.push(expr)
+    })
+    return new ArrayExpr(location(data),items)
 }
-const LambdaExprFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const generic=data.key.get('generic')?.key.get('generic_list')?.index as MatchResult[]|undefined
-    const param=data.key.get('param')?.index as MatchResult[]|undefined
-    if(generic==undefined||param==undefined)return null
-    const Generic:Map<string,Type>=new Map()
-    for(const item of generic){
-        const data=item
-        const name=data?.index[0] as Token
-        const type=build(data?.key.get('extends')?.index[1] as MatchResult) as Type|null
-        Generic.set(name.value,type||new AnyType(name.location))
-    }
-    const Param:Map<string,Type>=new Map()
-    for(const item of param){
-        const data=item
-        const name=data?.index[0] as Token
-        const type=build(data?.key.get('type') as MatchResult) as Type
-        Param.set(name.value,type)
-    }
-    const Ret=build(data.index[5] as MatchResult) as Type
-    const Body=build(data.index[6] as MatchResult) as Stmt
-    return new LambdaExpr(location(data),Generic,Param,Ret,Body)
+const LambdaFactory:SlangASTFactory=(data, logger, build)=>{
+    const param=DoParamIden(data,build)
+    const generic=DoGenericIden(data,build)
+    const ret_type=generate<Type>(data,'type',build)!
+    const body=generate<Stmt>(data,'stmt',build)!
+    return new LambdaExpr(location(data),param,generic,ret_type,body)
 }
-const IncPostfixFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const expr=build(data.index[0] as MatchResult) as Expr
+const PostIncFactory:SlangASTFactory=(data, logger, build)=>{
+    const expr=generate<Expr>(data,'expr',build)!
     return new IncPostfixExpr(location(data),expr)
 }
-const DecPostfixFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const expr=build(data.index[0] as MatchResult) as Expr
+const PostDecFactory:SlangASTFactory=(data, logger, build)=>{
+    const expr=generate<Expr>(data,'expr',build)!
     return new DecPostfixExpr(location(data),expr)
 }
-const IndexPostfixFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const expr=build(data.index[0] as MatchResult) as Expr
-    const index=build(data.index[2] as MatchResult) as Expr
+const IndexFactory:SlangASTFactory=(data, logger, build)=>{
+    const expr=generate<Expr>(data,'expr',build)!
+    const index=generate<Expr>(data,'index',build)!
     return new IndexPostfixExpr(location(data),expr,index)
 }
-const MemberPostfixFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const expr=build(data.index[0] as MatchResult) as Expr
-    const member= (data.index[2] as Token).value
+const MemberFactory:SlangASTFactory=(data, logger, build)=>{
+    const expr=generate<Expr>(data,'expr',build)!
+    const member=token_get(data,'name')
     return new MemberPostfixExpr(location(data),expr,member)
 }
-const ArgPostfixFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const expr=build(data.index[0] as MatchResult) as Expr
-    const arg:Expr[]=[]
-    const generic:Type[]=[]
-    for(const generic_item of (data.key.get('generic') as MatchResult)!.index as MatchResult[])
-        generic.push(build(generic_item) as Type)
-    for(const arg_item of (data.key.get('param') as MatchResult)!.index as MatchResult[])
-        arg.push(build(arg_item) as Expr)
-    return new ArgPostfixExpr(location(data),expr,generic,arg)
+const ArgFactory:SlangASTFactory=(data, logger, build)=>{
+    const expr=generate<Expr>(data,'expr',build)!
+    const generic=DoGenericData(data,build)
+    const param=DoParamData(data,build)
+    return new ArgPostfixExpr(location(data),expr,generic,param)
 }
-const IncPrefixFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const expr=build(data.index[1] as MatchResult) as Expr
+const PreIncFactory:SlangASTFactory=(data, logger, build)=>{
+    const expr=generate<Expr>(data,'expr',build)!
     return new IncPostfixExpr(location(data),expr)
 }
-const DecPrefixFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const expr=build(data.index[1] as MatchResult) as Expr
+const PreDecFactory:SlangASTFactory=(data, logger, build)=>{
+    const expr=generate<Expr>(data,'expr',build)!
     return new DecPostfixExpr(location(data),expr)
 }
-const CastPrefixFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const expr=build(data.index[3] as MatchResult) as Expr
-    const type=build(data.index[1] as MatchResult) as Type
+const CastFactory:SlangASTFactory=(data, logger, build)=>{
+    const expr=generate<Expr>(data,'expr',build)!
+    const type=generate<Type>(data,'type',build)!
     return new CastPrefixExpr(location(data),expr,type)
 }
-const NotPrefixFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const expr=build(data.index[1] as MatchResult) as Expr
+const NotFactory:SlangASTFactory=(data, logger, build)=>{
+    const expr=generate<Expr>(data,'expr',build)!
     return new NotPrefixExpr(location(data),expr)
 }
-const BitNotPrefixFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const expr=build(data.index[1] as MatchResult) as Expr
+const BitNotFactory:SlangASTFactory=(data, logger, build)=>{
+    const expr=generate<Expr>(data,'expr',build)!
     return new BitNotPrefixExpr(location(data),expr)
 }
-const PlusPrefixFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const expr=build(data.index[1] as MatchResult) as Expr
+const PlusFactory:SlangASTFactory=(data, logger, build)=>{
+    const expr=generate<Expr>(data,'expr',build)!
     return new PlusPrefixExpr(location(data),expr)
 }
-const MinusPrefixFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const expr=build(data.index[1] as MatchResult) as Expr
+const MinusFactory:SlangASTFactory=(data, logger, build)=>{
+    const expr=generate<Expr>(data,'expr',build)!
     return new MinusPrefixExpr(location(data),expr)
 }
-const BinaryExprFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const left=build(data.index[0] as MatchResult) as Expr
-    const right=build(data.index[2] as MatchResult) as Expr
-    const op=(data.index[1] as Token).value
+const NewFactory:SlangASTFactory=(data, logger, build)=>{
+    const expr=generate<Expr>(data,'expr',build)!
+    return new NewPrefixExpr(location(data),expr)
+}
+const BinaryFactory:SlangASTFactory=(data, logger, build)=>{
+    const left=generate<Expr>(data,'left',build)!
+    const right=generate<Expr>(data,'right',build)!
+    const op=token_get(data,'op')
     return new BinaryExpr(location(data),left,right,op)
 }
-const TernaryExprFactory:SlangASTFactory=(data,logger,build)=>{
-    if(data==null)return null
-    const cond=build(data.index[0] as MatchResult) as Expr
-    const left=build(data.index[2] as MatchResult) as Expr
-    const right=build(data.index[4] as MatchResult) as Expr
+const TernaryFactory:SlangASTFactory=(data, logger, build)=>{
+    const cond=generate<Expr>(data,'cond',build)!
+    const left=generate<Expr>(data,'left',build)!
+    const right=generate<Expr>(data,'right',build)!
     return new TernaryExpr(location(data),cond,left,right)
 }
-export function ExprFactory(factory:SlangFactory){
-    return factory.Register('ternary',TernaryExprFactory)
-        .Register('binary',BinaryExprFactory)
-        .Register('minus',MinusPrefixFactory)
-        .Register('plus',PlusPrefixFactory)
-        .Register('bit_not',BitNotPrefixFactory)
-        .Register('not',NotPrefixFactory)
-        .Register('cast_prefix',CastPrefixFactory)
-        .Register('dec_prefix',DecPrefixFactory)
-        .Register('inc_prefix',IncPrefixFactory)
-        .Register('arg_postfix',ArgPostfixFactory)
-        .Register('member_postfix',MemberPostfixFactory)
-        .Register('index_postfix',IndexPostfixFactory)
-        .Register('dec_postfix',DecPostfixFactory)
-        .Register('inc_postfix',IncPostfixFactory)
-        .Register('lambda',LambdaExprFactory)
-        .Register('array',ArrayLiteralFactory)
-        .Register('parenthesized',ParenthesizedExprFactory)
-        .Register('identifier',IdentifierExprFactory)
-        .Register('null',NullLiteralFactory)
-        .Register('boolean',BooleanLiteralFactory)
-        .Register('string',StringLiteralFactory)
+export function expr_factory_register(factory:SlangFactory){
+    return factory.Register('ternary',TernaryFactory)
+        .Register('binary',BinaryFactory)
+        .Register('new',NewFactory)
+        .Register('minus',MinusFactory)
+        .Register('plus',PlusFactory)
+        .Register('bit_not',BitNotFactory)
+        .Register('not',NotFactory)
+        .Register('cast_prefix',CastFactory)
+        .Register('arg',ArgFactory)
+        .Register('member',MemberFactory)
+        .Register('index',IndexFactory)
+        .Register('lambda',LambdaFactory)
+        .Register('array',ArrayFactory)
+        .Register('parenthesized',ParenthesizedFactory)
+        .Register('identifier',IdentifierFactory)
         .Register('number',NumberLiteralFactory)
+        .Register('string',StringLiteralFactory)
+        .Register('boolean',BooleanLiteralFactory)
+        .Register('null',NullLiteralFactory)
+        .Register('inc_prefix',PreIncFactory)
+        .Register('dec_prefix',PreDecFactory)
+        .Register('inc_postfix',PostIncFactory)
+        .Register('dec_postfix',PostDecFactory)
 }

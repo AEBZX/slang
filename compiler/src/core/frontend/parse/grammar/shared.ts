@@ -1,7 +1,5 @@
 import {$} from '../utils/grammar'
 import {TokenType} from '../../lex/tokenizer/model'
-import {TypeGrammar} from './type'
-import {ExprGrammar} from './slang/expr'
 
 export const GenericIden=$.c('generic',
     '<',
@@ -23,6 +21,6 @@ export const ParamIden=$.s('param',
 )
 export const GenericData=$.c('generic',
     '<',
-    $.w('generic_list',$.u('type','type'),$.s('',',')),
+    $.w('generic_list',$.u('type','type'),','),
     '>'
 )

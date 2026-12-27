@@ -85,6 +85,11 @@ export class TryStmt extends Stmt{
         super(location)
     }
 }
+export class LockStmt extends Stmt{
+    constructor(location:SourceLocation,public expr:Expr,public body:Stmt) {
+        super(location)
+    }
+}
 export class ListStmt extends Stmt{
     constructor(location:SourceLocation,public stmts:Stmt[]) {
         super(location)

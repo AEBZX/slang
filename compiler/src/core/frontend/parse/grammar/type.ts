@@ -1,4 +1,4 @@
-import {$, SeqGrammar} from '../utils/grammar'
+import {$, CallGrammar} from '../utils/grammar'
 import {TokenType} from '../../lex/tokenizer/model'
 import {GenericData, GenericIden, ParamIden} from './shared'
 
@@ -18,7 +18,7 @@ const CustomTypeGrammar=$.s('custom_type',
     GenericData
 )
 const AutoTypeGrammar=$.s('auto_type','auto')
-export const TypeGrammar=$.o('type',
+const TypeGrammar=$.o('type',
     NumberTypeGrammar,
     BooleanTypeGrammar,
     VoidTypeGrammar,
@@ -29,3 +29,6 @@ export const TypeGrammar=$.o('type',
     CustomTypeGrammar,
     AutoTypeGrammar
 )
+export function type_rule_register(rule:CallGrammar){
+    return rule.set_rule('type',TypeGrammar)
+}

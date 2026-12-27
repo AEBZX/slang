@@ -1,4 +1,4 @@
-import {$} from '../../utils/grammar'
+import {$, CallGrammar} from '../../utils/grammar'
 import {TokenType} from '../../../lex/tokenizer/model'
 import {GenericIden, ParamIden} from '../shared'
 
@@ -13,3 +13,6 @@ const DefineGrammar=$.s('define',
     '{',$.r('zones',ZoneGrammar),'}'
 )
 export const FileGrammar=$.s('file',$.r('defines',DefineGrammar))
+export function zone_rule_register(rule:CallGrammar){
+    return rule.set_rule('file',FileGrammar)
+}

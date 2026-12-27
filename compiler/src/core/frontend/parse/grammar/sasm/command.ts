@@ -1,4 +1,4 @@
-import {$} from '../../utils/grammar'
+import {$, CallGrammar} from '../../utils/grammar'
 import {TokenType} from '../../../lex/tokenizer/model'
 
 const DeclGrammar=$.s('decl','decl',
@@ -16,6 +16,9 @@ const OperandGrammar=$.o('operand_command',
     AssignGrammar
 )
 const RetGrammar=$.s('ret','ret',$.u('operand','operand'))
+const PushGrammar=$.s('push','push',$.u('operand','operand'))
+const LockGrammar=$.s('lock','lock',$.u('operand','operand'))
+const UnlockGrammar=$.s('unlock','unlock')
 const IntGrammar=$.s('int','int',$.u('operand','operand'))
 const IntSetGrammar=$.s('int_set','int_set',$.u('operand','operand'))
 const IntGetGrammar=$.s('int_get','int_get',$.u('operand','operand'))
@@ -29,9 +32,12 @@ const JzGrammar=$.s('jz',
 const AwaitGrammar=$.s('await','await',TokenType.IDENTIFIER)
 const AllocGrammar=$.s('alloc','alloc',$.u('operand','operand'),$.u('size','operand'))
 const DeleteGrammar=$.s('delete','delete',$.u('operand','operand'),$.u('size','operand'))
-export const CommandGrammar=$.o('command',
+const CommandGrammar=$.o('command',
     OperandGrammar,
     RetGrammar,
+    PushGrammar,
+    LockGrammar,
+    UnlockGrammar,
     IntGrammar,
     IntSetGrammar,
     IntGetGrammar,
@@ -41,3 +47,6 @@ export const CommandGrammar=$.o('command',
     AllocGrammar,
     DeleteGrammar
 )
+export function command_rule_register(rule:CallGrammar){
+    return rule.set_rule('command',CommandGrammar)
+}

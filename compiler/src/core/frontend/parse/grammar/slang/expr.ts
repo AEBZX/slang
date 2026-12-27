@@ -1,13 +1,13 @@
-import {$} from '../../utils/grammar'
+import {$, CallGrammar} from '../../utils/grammar'
 import {TokenType} from '../../../lex/tokenizer/model'
-import {GenericData, GenericIden,ParamIden} from '../shared'
+import {GenericData, GenericIden, ParamIden} from '../shared'
 import {ParamData} from './shared'
 
 const NumberLiteralGrammar=$.t('number',TokenType.NUMBER)
 const StringLiteralGrammar=$.t('string',TokenType.STRING)
 const BooleanLiteralGrammar=$.o('boolean',
-    $.t('value','true'),
-    $.t('value','false')
+    $.t('boolean','true'),
+    $.t('boolean','false')
 )
 const NullLiteralGrammar=$.s('null','null')
 const IdentifierExprGrammar=$.s('identifier',$.t('name',TokenType.IDENTIFIER))
@@ -36,12 +36,12 @@ const PrimaryExprGrammar=$.o('primary',
 )
 const IncPostfixExprGrammar=$.s('inc_postfix',$.u('expr','postfix'),'++')
 const DecPostfixExprGrammar=$.s('dec_postfix',$.u('expr','postfix'),'--')
-const IndexPostfixExprGrammar=$.s('index_postfix',
+const IndexPostfixExprGrammar=$.s('index',
     $.u('expr','postfix'),
     '[',$.u('index','expr'),']'
 )
-const MemberPostfixExprGrammar=$.s('member_postfix',$.u('expr','postfix'),'.',$.t('name',TokenType.IDENTIFIER))
-const ArgPostfixExprGrammar=$.s('arg_postfix',
+const MemberPostfixExprGrammar=$.s('member',$.u('expr','postfix'),'.',$.t('name',TokenType.IDENTIFIER))
+const ArgPostfixExprGrammar=$.s('arg',
     $.u('expr','postfix'),
     GenericData,
     ParamData
@@ -56,11 +56,12 @@ const PostfixExprGrammar=$.o('postfix',
 )
 const IncPrefixExprGrammar=$.s('inc_prefix','++',$.u('expr','prefix'))
 const DecPrefixExprGrammar=$.s('dec_prefix','--',$.u('expr','prefix'))
-const CastPrefixExprGrammar=$.s('cast_prefix','(',$.u('type','type'),')',$.u('expr','prefix'))
+const CastPrefixExprGrammar=$.s('cast_prefix',$.u('type','type'),'(',$.u('expr','prefix'),')')
 const NotExprGrammar=$.s('not','!',$.u('expr','prefix'))
 const BitNotExprGrammar=$.s('bit_not','~',$.u('expr','prefix'))
 const PlusExprGrammar=$.s('plus','+',$.u('expr','prefix'))
 const MinusExprGrammar=$.s('minus','-',$.u('expr','prefix'))
+const NewPrefixGrammar=$.s('new','new',$.u('expr','prefix'))
 const PrefixExprGrammar=$.o('prefix',
     IncPrefixExprGrammar,
     DecPrefixExprGrammar,
@@ -69,50 +70,66 @@ const PrefixExprGrammar=$.o('prefix',
     BitNotExprGrammar,
     PlusExprGrammar,
     MinusExprGrammar,
+    NewPrefixGrammar,
     PostfixExprGrammar
 )
-const MulExprGrammar=$.o('mul',
-    $.s('binary',PrefixExprGrammar,$.t('op','*'),PrefixExprGrammar),
-    $.s('binary',PrefixExprGrammar,$.t('op','/'),PrefixExprGrammar),
-    $.s('binary',PrefixExprGrammar,$.t('op','%'),PrefixExprGrammar)
-)
-const AddExprGrammar=$.o('add',
-    $.s('binary',MulExprGrammar,$.t('op','+'),MulExprGrammar),
-    $.s('binary',MulExprGrammar,$.t('op','-'),MulExprGrammar)
-)
-const ShiftExprGrammar=$.o('shift',
-    $.s('binary',AddExprGrammar,$.t('op','<<'),AddExprGrammar),
-    $.s('binary',AddExprGrammar,$.t('op','>>'),AddExprGrammar)
-)
-const RelationalExprGrammar=$.o('relational',
-    $.s('binary',ShiftExprGrammar,$.t('op','<'),ShiftExprGrammar),
-    $.s('binary',ShiftExprGrammar,$.t('op','>'),ShiftExprGrammar),
-    $.s('binary',ShiftExprGrammar,$.t('op','<='),ShiftExprGrammar),
-    $.s('binary',ShiftExprGrammar,$.t('op','>='),ShiftExprGrammar)
-)
-const EqualityExprGrammar=$.o('equality',
-    $.s('binary',RelationalExprGrammar,$.t('op','=='),RelationalExprGrammar),
-    $.s('binary',RelationalExprGrammar,$.t('op','!='),RelationalExprGrammar)
-)
-const AndExprGrammar=$.s('binary',EqualityExprGrammar,$.t('op','&'),EqualityExprGrammar)
-const XorExprGrammar=$.s('binary',AndExprGrammar,$.t('op','^'),AndExprGrammar)
-const OrExprGrammar=$.s('binary',XorExprGrammar,$.t('op','|'),XorExprGrammar)
-const LogicAndExprGrammar=$.s('binary',OrExprGrammar,$.t('op','&&'),OrExprGrammar)
-const LogicOrExprGrammar=$.s('binary',LogicAndExprGrammar,$.t('op','||'),LogicAndExprGrammar)
-const TernaryExprGrammar=$.s('ternary',
-    LogicOrExprGrammar,'?',$.u('then','expr'),':',$.u('else','expr')
-)
-export const ExprGrammar=$.o('expr',
-    TernaryExprGrammar,
-    LogicOrExprGrammar,
-    LogicAndExprGrammar,
-    OrExprGrammar,
-    XorExprGrammar,
-    AndExprGrammar,
-    EqualityExprGrammar,
-    RelationalExprGrammar,
-    ShiftExprGrammar,
-    AddExprGrammar,
-    MulExprGrammar,
+const MulExprGrammar=$.o('binary',
+    $.s('binary',$.a('left',PrefixExprGrammar),$.t('op','*'),$.a('right',PrefixExprGrammar)),
+    $.s('binary',$.a('left',PrefixExprGrammar),$.t('op','/'),$.a('right',PrefixExprGrammar)),
+    $.s('binary',$.a('left',PrefixExprGrammar),$.t('op','%'),$.a('right',PrefixExprGrammar)),
     PrefixExprGrammar
 )
+const AddExprGrammar=$.o('binary',
+    $.s('binary',$.a('left',MulExprGrammar),$.t('op','+'),$.a('right',MulExprGrammar)),
+    $.s('binary',$.a('left',MulExprGrammar),$.t('op','-'),$.a('right',MulExprGrammar)),
+    MulExprGrammar
+)
+const ShiftExprGrammar=$.o('binary',
+    $.s('binary',$.a('left',AddExprGrammar),$.t('op','<<'),$.a('right',AddExprGrammar)),
+    $.s('binary',$.a('left',AddExprGrammar),$.t('op','>>'),$.a('right',AddExprGrammar)),
+    AddExprGrammar
+)
+const RelationalExprGrammar=$.o('binary',
+    $.s('binary',$.a('left',ShiftExprGrammar),$.t('op','<'),$.a('right',ShiftExprGrammar)),
+    $.s('binary',$.a('left',ShiftExprGrammar),$.t('op','>'),$.a('right',ShiftExprGrammar)),
+    $.s('binary',$.a('left',ShiftExprGrammar),$.t('op','<='),$.a('right',ShiftExprGrammar)),
+    $.s('binary',$.a('left',ShiftExprGrammar),$.t('op','>='),$.a('right',ShiftExprGrammar)),
+    ShiftExprGrammar
+)
+const EqualityExprGrammar=$.o('binary',
+    $.s('binary',$.a('left',RelationalExprGrammar),$.t('op','=='),$.a('right',RelationalExprGrammar)),
+    $.s('binary',$.a('left',RelationalExprGrammar),$.t('op','!='),$.a('right',RelationalExprGrammar)),
+    RelationalExprGrammar
+)
+const AndExprGrammar=$.o('binary',
+    $.s('binary',$.a('left',EqualityExprGrammar),$.t('op','&'),$.a('right',EqualityExprGrammar)),
+    EqualityExprGrammar
+)
+const XorExprGrammar=$.o('binary',
+    $.s('binary',$.a('left',AndExprGrammar),$.t('op','^'),$.a('right',AndExprGrammar)),
+    AndExprGrammar
+)
+const OrExprGrammar=$.o('binary',
+    $.s('binary',$.a('left',XorExprGrammar),$.t('op','|'),$.a('right',XorExprGrammar)),
+    XorExprGrammar
+)
+const LogicAndExprGrammar=$.o('binary',
+    $.s('binary',$.a('left',OrExprGrammar),$.t('op','&&'),$.a('right',OrExprGrammar)),
+    OrExprGrammar
+)
+const LogicOrExprGrammar=$.o('binary',
+    $.s('binary',$.a('left',LogicAndExprGrammar),$.t('op','||'),$.a('right',LogicAndExprGrammar)),
+    LogicAndExprGrammar
+)
+const TernaryExprGrammar=$.s('ternary',
+    $.a('cond',LogicOrExprGrammar),'?',$.u('left','expr'),':',$.u('right','expr')
+)
+const ExprGrammar=$.o('expr',
+    TernaryExprGrammar,
+    LogicOrExprGrammar
+)
+export function expr_rule_register(rule:CallGrammar){
+    return rule.set_rule('expr',ExprGrammar)
+        .set_rule('postfix',PostfixExprGrammar)
+        .set_rule('prefix',PrefixExprGrammar)
+}

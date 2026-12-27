@@ -1,8 +1,5 @@
-import {$, OrGrammar} from '../../utils/grammar'
+import {$, CallGrammar} from '../../utils/grammar'
 import {TokenType} from '../../../lex/tokenizer/model'
-import {TypeGrammar} from '../type'
-import {ExprGrammar} from './expr'
-import {Expr} from '../../../ast/decl'
 
 const VarDeclStmtGrammar=$.s('var_decl',
     'var',$.t('name',TokenType.IDENTIFIER),':',$.t('type','type'),
@@ -24,40 +21,41 @@ const AssignStmtGrammar=$.s('assign',
         $.t('op','|='),
         $.t('op','&&=')
     ),
-    $.u('right','expr'))
+    $.u('right','expr')
+)
 const ExprStmtGrammar=$.s('expr_stmt',$.u('expr','expr'))
-const AwaitStmtGrammar=$.s('await_stmt','await',$.u('stmt','stmt'))
-const ThrowStmtGrammar=$.s('throw_stmt','throw',$.u('expr','expr'))
-const BreakStmtGrammar=$.s('break_stmt','break')
-const ContinueStmtGrammar=$.s('continue_stmt','continue')
-const LabelStmtGrammar=$.s('label_stmt',$.t('name',TokenType.IDENTIFIER),':')
-const GotoStmtGrammar=$.s('goto_stmt','goto',$.t('name',TokenType.IDENTIFIER))
-const DeleteStmtGrammar=$.s('delete_stmt','delete',$.u('expr','expr'))
-const IfStmtGrammar=$.s('if_stmt',
+const AwaitStmtGrammar=$.s('await','await',$.u('stmt','stmt'))
+const ThrowStmtGrammar=$.s('throw','throw',$.u('expr','expr'))
+const BreakStmtGrammar=$.s('break','break')
+const ContinueStmtGrammar=$.s('continue','continue')
+const LabelStmtGrammar=$.s('label',$.t('name',TokenType.IDENTIFIER),':')
+const GotoStmtGrammar=$.s('goto','goto',$.t('name',TokenType.IDENTIFIER))
+const DeleteStmtGrammar=$.s('delete','delete',$.u('expr','expr'))
+const IfStmtGrammar=$.s('if',
     'if',
     '(',$.u('cond','expr'),')',
     $.u('then','stmt'),
     $.c('else','else',$.u('else','stmt'))
 )
-const SwitchCaseStmtGrammar=$.s('switch_case_stmt', 
+const SwitchCaseStmtGrammar=$.s('switch_case',
     'case',$.u('value','expr'),'=>',
     $.u('stmt','stmt')
 )
-const SwitchStmtGrammar=$.s('switch_stmt', 
+const SwitchStmtGrammar=$.s('switch',
     'switch','(',$.u('expr','expr'),')',
     $.r('case',SwitchCaseStmtGrammar),
     $.c('default','default','=>',$.u('stmt','stmt'))
 )
-const DoWhileStmtGrammar=$.s('do_while_stmt',
+const DoWhileStmtGrammar=$.s('do_while',
         'do',
         $.u('stmt','stmt'),
         'while','(',$.u('cond','expr'),')'
     )
-const WhileStmtGrammar=$.s('while_stmt',
+const WhileStmtGrammar=$.s('while',
     'while','(',$.u('cond','expr'),')',
     $.u('stmt','stmt')
 )
-const ForStmtGrammar=$.s('for_stmt',
+const ForStmtGrammar=$.s('for',
     'for','(',
     $.s('init',VarDeclStmtGrammar),
     ';',
@@ -67,20 +65,22 @@ const ForStmtGrammar=$.s('for_stmt',
     ')',
     $.u('stmt','stmt')
 )
-const ForeachStmtGrammar=$.s('foreach_stmt',
+const ForeachStmtGrammar=$.s('foreach',
     'foreach','(',$.t('name',TokenType.IDENTIFIER),':',$.u('expr','expr'),')',
     $.u('stmt','stmt')
 )
-const TryStmtGrammar=$.s('try_stmt',
+const TryStmtGrammar=$.s('try',
     'try',$.u('try','stmt'),
-    $.c('catch',
-        'catch','(',TokenType.IDENTIFIER,':',$.u('type','type'),')',
-        $.u('catch','stmt')
-    ),
-    $.c('finally','finally',$.u('finally','stmt'))
+    'catch','(',$.t('name',TokenType.IDENTIFIER),':',$.u('type','type'),')',
+    $.u('catch','stmt'),
+    'finally',$.u('finally','stmt')
 )
-const ListStmtGrammar=$.s('list_stmt','{',$.u('stmt','stmt'),'}')
-export const StmtGrammar=
+const LockStmtGrammar=$.s('lock',
+    'lock','(',$.u('expr','expr'),')',
+    $.u('stmt','stmt')
+)
+const ListStmtGrammar=$.s('list','{',$.u('stmt','stmt'),'}')
+const StmtGrammar=
      $.o('stmt',
         $.s('stmt_line',
             $.o('stmt_data',
@@ -104,6 +104,10 @@ export const StmtGrammar=
             ForStmtGrammar,
             ForeachStmtGrammar,
             TryStmtGrammar,
+            LockStmtGrammar,
             ListStmtGrammar
         )
     )
+export function stmt_rule_register(rule:CallGrammar){
+    return rule.set_rule('stmt',StmtGrammar)
+}

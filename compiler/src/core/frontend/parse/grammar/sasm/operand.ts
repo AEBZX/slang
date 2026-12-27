@@ -1,4 +1,4 @@
-import {$} from '../../utils/grammar'
+import {$, CallGrammar} from '../../utils/grammar'
 import {TokenType} from '../../../lex/tokenizer/model'
 import {GenericData} from '../shared'
 import {ParamData} from './shared'
@@ -22,8 +22,9 @@ const PostDecGrammar=$.s('post_dec','post_dec',$.u('operand','operand'))
 const PreIncGrammar=$.s('pre_inc','pre_inc',$.u('operand','operand'))
 const PreDecGrammar=$.s('pre_dec','pre_dec',$.u('operand','operand'))
 const CastGrammar=$.s('cast','cast',$.u('type','type'),$.u('operand','operand'))
+const PopGrammar=$.s('pop','pop')
 const IndexGrammar=$.s('index','index',$.u('operand','operand'),$.u('index','operand'))
-const CallGrammar=$.s('call',
+const ArgGrammar=$.s('call',
     'call',
     $.u('operand','operand'),
     GenericData,
@@ -51,7 +52,7 @@ const BinaryGrammar=$.s('binary',
     $.u('left','operand'),
     $.u('right','operand')
 )
-export const OperandGrammar=$.o('operand',
+const OperandGrammar=$.o('operand',
     NumberLiteralGrammar,
     StringLiteralGrammar,
     BooleanLiteralGrammar,
@@ -68,6 +69,11 @@ export const OperandGrammar=$.o('operand',
     PreIncGrammar,
     PreDecGrammar,
     CastGrammar,
-
+    PopGrammar,
+    IndexGrammar,
+    ArgGrammar,
     BinaryGrammar
 )
+export function operand_rule_register(rule:CallGrammar){
+    return rule.set_rule('operand',OperandGrammar)
+}

@@ -32,7 +32,7 @@ export class Link implements SlangASTNode{
     }
 }
 export class Modifier implements SlangASTNode{
-    constructor(location:SourceLocation,public public_:boolean,public static_:boolean) {
+    constructor(location:SourceLocation,public public_:boolean|null,public static_:boolean|null) {
         this.location=location
     }
     type: Type | null=null

@@ -21,6 +21,6 @@ export const STRING_SYMBOL='"'
 export const NUMBER_REGEX=/^(?:0[xX][0-9a-fA-F]*|0[oO][0-7]*|0[bB][01]*|\d+\.?\d*|\.\d+)$/
 export const IDENTIFIER_REGEX=/^[\p{XID_Start}$_][\p{XID_Continue}$_]*$/u
 export const SYMBOL_LIST=[
-    '{','}','[',']','(',')',',',';',
+    '{','}','[',']','(',')',',',';','.','\\','"',
     '+','-','*','/','=','%','&','|','^','~','!','<','>','?',':','@','`','\'','#'
 ]

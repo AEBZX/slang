@@ -197,7 +197,20 @@ export class CallGrammar implements Grammar{
         return data
     }
 }
+export class AliasGrammar implements Grammar{
+    rules: GrammarParam[]=[]
+    error: boolean=true
+    name:string=''
+    constructor(public alias:string,public rule:Grammar) {}
+    match(tool: ParseStream): MatchResult {
+        const data=this.rule.match(tool)
+        if(data==null)return null
+        data.alias=this.alias
+        return data
+    }
+}
 export const $={
+    a:(alias:string,rule:Grammar)=>new AliasGrammar(alias,rule),
     t:(name:string,data:TokenType|string)=>new TokenGrammar(name,data),
     s:(name:string,...rules:GrammarParam[])=>new SeqGrammar(name,...rules),
     o:(name:string,...rules:Grammar[])=>new OrGrammar(name,...rules),
