@@ -1,12 +1,13 @@
 import {describe, expect, test, vi} from 'vitest'
 import {SlangFactory} from '../factory'
 import {MatchResult} from '../../model'
-import {Token} from '../../../lex/tokenizer/model'
 import {IdentifierExpr} from '../../../ast/slang/expr'
 import {token} from './helper'
 
-function matchOf(name: string, index: (Token|MatchResult)[] = [], key: [string, MatchResult][] = []): MatchResult {
-    return {name, index, key: new Map(key)}
+function matchOf(name: string, child: MatchResult | null = null): MatchResult {
+    const map = new Map<string, MatchResult>()
+    if (child != null) map.set('child', child)
+    return {name, alias: name, data: null, token: new Map(), child: map}
 }
 
 function mockExit() {
@@ -39,10 +40,11 @@ describe('SlangFactory 构建', () => {
     test('按注册名递归构建子节点', () => {
         const factory = new SlangFactory()
         factory.Register('identifier', (data, _logger, _build) =>
-            new IdentifierExpr({file: 'test', line: [1], text: 'x'}, (data.index[0] as Token).value))
-        const child = matchOf('identifier', [token('x')])
-        const entry = matchOf('root', [], [['child', child]])
-        factory.EntrySet((data, _logger, build) => build(data.key.get('child')!))
+            new IdentifierExpr({file: 'test', line: [1], text: 'x'}, data?.token.get('name')?.value ?? ''))
+        const child = matchOf('identifier')
+        child.token.set('name', token('x'))
+        const entry = matchOf('root', child)
+        factory.EntrySet((data, _logger, build) => build(data?.child.get('child') ?? null))
         const result = factory.Build(entry)
         expect(result).toBeInstanceOf(IdentifierExpr)
         expect((result as IdentifierExpr).name).toBe('x')

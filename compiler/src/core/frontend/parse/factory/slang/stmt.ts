@@ -1,4 +1,4 @@
-import {MatchResult, SlangASTFactory} from '../../model'
+import {Factory, MatchResult, SlangASTFactory} from '../../model'
 import {child_get, each_child, generate, has_child, token_get} from '../util'
 import {Expr, Stmt, Type} from '../../../ast/decl'
 import {AutoType} from '../../../ast/type'
@@ -20,10 +20,10 @@ import {
     ThrowStmt, TryStmt,
     VarDeclStmt, WhileStmt
 } from '../../../ast/slang/stmt'
-import {SlangFactory} from '../../utils/factory'
+import {SFactory} from '../../utils/factory'
 
 const VarDeclFactory:SlangASTFactory=(data, logger, build)=>{
-    const name=token_get(data,'name')
+    const name=token_get(data,'name')!
     const type=generate<Type>(data,'type',build)!
     const has_value=has_child(data,'value')
     const value=has_value?generate<Expr>(child_get(data,'value'),'init',build)!:
@@ -39,7 +39,7 @@ const VarDeclFactory:SlangASTFactory=(data, logger, build)=>{
 const AssignFactory:SlangASTFactory=(data, logger, build)=>{
     const left=generate<Expr>(data,'left',build)!
     const right=generate<Expr>(data,'right',build)!
-    const op=token_get(data,'op')
+    const op=token_get(data,'op')!
     return new AssignStmt(location(data),left,right,op)
 }
 const ExprStmtFactory:SlangASTFactory=(data, logger, build)=>{
@@ -61,11 +61,11 @@ const ContinueFactory:SlangASTFactory=(data, logger, build)=>{
     return new ContinueStmt(location(data))
 }
 const LabelFactory:SlangASTFactory=(data, logger, build)=>{
-    const name=token_get(data,'name')
+    const name=token_get(data,'name')!
     return new LabelStmt(location(data),name)
 }
 const GotoFactory:SlangASTFactory=(data, logger, build)=>{
-    const name=token_get(data,'name')
+    const name=token_get(data,'name')!
     return new GotoStmt(location(data),name)
 }
 const DeleteFactory:SlangASTFactory=(data, logger, build)=>{
@@ -87,9 +87,9 @@ const SwitchCaseFactory:SlangASTFactory=(data, logger, build)=>{
 }
 const SwitchFactory:SlangASTFactory=(data, logger, build)=>{
     const expr=generate<Expr>(data,'expr',build)!
-    const cast_list=child_get<MatchResult>(data,'case')
+    const case_list=child_get<MatchResult>(data,'case')
     let cases:SwitchCaseStmt[]=[]
-    each_child(cast_list,(index,item)=>{
+    each_child(case_list,(index,item)=>{
         const case_stmt=build(item) as SwitchCaseStmt
         cases.push(case_stmt)
     })
@@ -125,7 +125,7 @@ const ForFactory:SlangASTFactory=(data, logger, build)=>{
     return new ForStmt(location(data),init as VarDeclStmt,cond,step,stmt)
 }
 const ForeachFactory:SlangASTFactory=(data, logger, build)=>{
-    const name=token_get(data,'name')
+    const name=token_get(data,'name')!
     const expr=generate<Expr>(data,'expr',build)!
     const stmt=generate<Stmt>(data,'stmt',build)!
     //foreach(a:b){...}脱糖为
@@ -161,7 +161,7 @@ const ForeachFactory:SlangASTFactory=(data, logger, build)=>{
 }
 const TryFactory:SlangASTFactory=(data, logger, build)=>{
     const try_stmt=generate<Stmt>(data,'try',build)!
-    const catch_name=token_get(data,'name')
+    const catch_name=token_get(data,'name')!
     const catch_type=generate<Type>(data,'type',build)!
     const catch_stmt=generate<Stmt>(data,'catch',build)!
     const finally_stmt=generate<Stmt>(data,'finally',build)!
@@ -180,7 +180,7 @@ const StmtLineFactory:SlangASTFactory=(data, logger, build)=>{
     const stmt=generate<Stmt>(data,'stmt_data',build)!
     return new ListStmt(location(data),[stmt])
 }
-export function stmt_factory_register(factory:SlangFactory){
+export function stmt_factory_register(factory:Factory){
     return factory.Register('var_decl',VarDeclFactory)
         .Register('assign',AssignFactory)
         .Register('expr_stmt',ExprStmtFactory)
@@ -195,7 +195,6 @@ export function stmt_factory_register(factory:SlangFactory){
         .Register('switch',SwitchFactory)
         .Register('stmt_line',StmtLineFactory)
         .Register('switch_case',SwitchCaseFactory)
-        .Register('switch',ForFactory)
         .Register('if',IfFactory)
         .Register('while',WhileFactory)
         .Register('for',ForFactory)

@@ -4,8 +4,10 @@ import {ToolError} from './tool'
 function match(data:GrammarParam,tool:ParseStream){
     if(typeof data=='object')
         return data.match(tool)
-    if(typeof data=='string')return tool.now().value==data?tool.next():null
-    return tool.now().type==data?tool.next():null
+    const now=tool.now()
+    if(now==null)return null
+    if(typeof data=='string')return now.value==data?tool.next():null
+    return now.type==data?tool.next():null
 }
 export class TokenGrammar implements Grammar{
     rules:GrammarParam[]=[]
@@ -49,6 +51,8 @@ export class SeqGrammar implements Grammar{
                 token_list.set(res.name,res.data)
                 if(res.alias!='')
                     token_list.set(res.alias,res.data)
+                if(res.alias!=''&&res.alias!=res.name)
+                    child_list.set(res.alias,res)
             }else{
                 child_list.set(res.name,res)
                 if(res.alias!='')
@@ -56,7 +60,13 @@ export class SeqGrammar implements Grammar{
             }
         }
         tool.clean()
-        return null
+        return {
+            name:this.name,
+            alias:this.name,
+            data:null,
+            token:token_list,
+            child:child_list
+        }
     }
 }
 export class OrGrammar implements Grammar{
@@ -112,7 +122,10 @@ export class RepeatGrammar extends SeqGrammar{
         let index=0
         let child_list:Map<string,MatchResult> =new Map()
         while(true){
-            let data=super.match(tool)
+            const rule=this.rules[0]
+            let data=this.rules.length==1&&typeof rule=='object'
+                ?(rule as Grammar).match(tool)
+                :super.match(tool)
             if(data==null)break
             child_list.set(''+index++,data)
             child_list.set(data.alias,data)

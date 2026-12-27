@@ -1,44 +1,110 @@
-function strip(x: string){
-    return x.replace(/^0+(?=\d)/, '')
-}
-function cmp(a: string, b: string){
-    a = strip(a)
-    b = strip(b)
-    if (a.length !== b.length) return a.length - b.length
-    return a < b ? -1 : a > b ? 1 : 0
-}
-function sub (a: string, b: string){
-    const r: number[] = []
-    let i = a.length - 1, j = b.length - 1, borrow = 0
-    while (i >= 0) {
-        let d = +a[i] - borrow - (j >= 0 ? +b[j] : 0)
-        if (d < 0) { d += 10; borrow = 1 } else borrow = 0
-        r.push(d); i--; j--
+const number_start=['0x','0o','0b']
+function add(a: string, b: string): string {
+    let i = a.length - 1
+    let j = b.length - 1
+    let carry = 0
+    let res = ''
+    while (i >= 0 || j >= 0 || carry > 0) {
+        const da = i >= 0 ? a.charCodeAt(i) - 48 : 0
+        const db = j >= 0 ? b.charCodeAt(j) - 48 : 0
+        const sum = da + db + carry
+        res = String.fromCharCode(48 + (sum % 10)) + res
+        carry = sum > 9 ? 1 : 0
+        i--
+        j--
     }
-    while (r.length > 1 && r[r.length - 1] === 0) r.pop()
-    return r.reverse().join('')
+    return res
 }
-function divmod (a: string, b: string): [string, string] {
-    a = strip(a)
-    if (cmp(a, b) < 0) return ['0', a]
-    let q = '', rem = ''
-    for (const c of a) {
-        rem = strip(rem + c)
-        if (rem === '') continue
-        let d = 0
-        while (cmp(rem, b) >= 0) { rem = sub(rem, b); d++ }
-        q += d
+function mul(a: string, b: string): string {
+    if (a === '0' || b === '0') {
+        return '0'
     }
-    q = strip(q) === '' ? '0' : strip(q)
-    return [q, rem]
+    const n = a.length
+    const m = b.length
+    const arr = new Array<number>(n + m).fill(0)
+    for (let i = n - 1; i >= 0; i--) {
+        const da = a.charCodeAt(i) - 48
+        for (let j = m - 1; j >= 0; j--) {
+            const db = b.charCodeAt(j) - 48
+            const sum = arr[i + j + 1] + da * db
+            arr[i + j + 1] = sum % 10
+            arr[i + j] += Math.floor(sum / 10)
+        }
+    }
+    return arr.join('').replace(/^0+/, '') || '0'
 }
-export default function convert(s: string): string | string[][] {
-    const int_max = '4294967296'
-    const dot = s.indexOf('.')
-    const int_raw = dot == -1 ? s : s.slice(0, dot)
-    const frac_raw = dot == -1 ? '' : s.slice(dot + 1).replace(/0+$/, '')
-    const int_num = strip(int_raw) === '' ? '0' : int_raw
-    const [intQuot, intRem] = divmod(int_num, int_max)
-    const [fracQuot, fracRem] = divmod(frac_raw === '' ? '0' : frac_raw, int_max)
-    return [[intQuot, intRem], [fracQuot, fracRem]]
+function pow(a:string,b:number){
+    let ret='1'
+    for(let i=0;i<b;i++)
+        ret=mul(ret,a)
+    return ret
+}
+function to(str:string,num:number){
+    let ret:string='0'
+    let index=0
+    for(const i of str.split('.').reverse())
+        ret=add(ret,pow(''+num,index++)+i)
+    return ret
+}
+//转换为方便处理的标准形式
+function to_decimal(str:string){
+    //直接是0x,0b,0o,返回0
+    const str_data=str.toLocaleLowerCase()
+    if(number_start.includes(str_data))return '0'
+    //是否是非10进制,如果不是那么按整数处理就行
+    if(number_start.some(i=>str_data.startsWith(i))){
+        if(str_data.startsWith('0x'))return to(str_data.slice(8),16)+'.0'
+        if(str_data.startsWith('0b'))return to(str_data.slice(8),2)+'.0'
+        if(str_data.startsWith('0o'))return to(str_data.slice(8),8)+'.0'
+    }
+    //考虑是number.的情况
+    if(str.endsWith('.'))return str+'0'
+    //否则就是标准十进制
+    return str
+}
+//将输入的decimal.decimal形式转换为二进制字符串
+//辅助函数:decimal->binary
+function decimalStringToBinary(input: string) {
+    let bits = ''
+    while (input.length > 0) {
+        let carry = 0
+        let quotient = ''
+        for (let i = 0; i < input.length; i++) {
+            const cur = carry * 10 + JSON.parse(input.charAt(i))
+            const digit = Math.floor(cur / 2)
+            carry = cur % 2
+            if (quotient.length > 0 || digit !== 0)
+                quotient += String(digit)
+        }
+        bits += String(carry)
+        input= quotient
+    }
+    return bits.split('').reverse().join('')
+}
+function integerToStd(input:string){
+    input=decimalStringToBinary(input)
+    //length<31直接当数字返回
+    if(input.length<31)return input
+    //否则分成若干份
+    const length=Math.ceil(input.length/31)
+    let ret:string[]=[]
+    for(let i=0;i<length;i++)
+        ret.push(input.slice(i*31,i*31+31))
+    return ret
+}
+function to_array(data:string|string[]){
+    if(typeof data=='string')return [data]
+    return data
+}
+export default function convert(number:string){
+    number=to_decimal(number)
+    if(number.includes('.')){
+        const [integer,decimal]=number.split('.')
+        const std_int=integerToStd(integer)
+        const std_dec=integerToStd(decimal)
+        return [to_array(std_int),to_array(std_dec)]
+    }
+    const std=integerToStd(number)
+    if(Array.isArray(std))return [std]
+    return std
 }

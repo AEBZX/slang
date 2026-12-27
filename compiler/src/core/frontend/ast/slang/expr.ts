@@ -7,8 +7,7 @@ export class LiteralExpr extends PrimaryExpr{
     }
 }
 export class NumberLiteralExpr extends LiteralExpr{}
-export class StringLiteralExpr extends LiteralExpr{}
-export class BoolLiteralExpr extends LiteralExpr{}
+export class BooleanLiteralExpr extends LiteralExpr{}
 export class NullLiteralExpr extends LiteralExpr{}
 export class IdentifierExpr extends PrimaryExpr{
     constructor(location:SourceLocation,public name:string) {

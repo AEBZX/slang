@@ -9,7 +9,9 @@ export function child_get<T extends Token|MatchResult>(data:MatchResult,name:str
     return null
 }
 export function token_get(data:MatchResult,name:string){
-    return child_get<MatchResult>(data,name)?.data?.value!
+    const found=child_get<Token|MatchResult>(data,name)
+    if(found==null)return undefined
+    return 'value' in found?found.value:found.data?.value
 }
 export function call<T extends ASTNode>(data:MatchResult,build:(result:MatchResult)=>ASTNode|null):T|null{
     if(data==null)return null
@@ -24,7 +26,11 @@ export function has_child(data:MatchResult,name:string):boolean{
     return !(child.child.size==0&&child.token.size==0&&child.data==null)
 }
 export function each_child(data:MatchResult,foreach:(index:number,child:MatchResult)=>void){
-    const list=data?.child!
-    for(let index=0;index<list.size;index++)
-        foreach(index,list.get(''+index)!)
+    const list=data?.child
+    if(list==null)return
+    for(let index=0;;index++){
+        const item=list.get(''+index)
+        if(item==null)break
+        foreach(index,item)
+    }
 }

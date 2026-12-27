@@ -1,4 +1,4 @@
-import {ASTFactory, Factory, MatchResult, SlangASTFactory} from '../model'
+import {ASTFactory, Factory, MatchResult} from '../model'
 import {location} from '../utils/location'
 import {
     AnyType,
@@ -11,9 +11,8 @@ import {
     VoidType
 } from '../../ast/type'
 import {Type} from '../../ast/decl'
-import {Token} from '../../lex/tokenizer/model'
-import {SlangFactory} from '../utils/factory'
-import {child_get, generate} from './util'
+import {child_get, each_child, generate, has_child} from './util'
+import {DoGenericIden, DoParamIden} from './shared'
 const NumberTypeFactory:ASTFactory=(data, logger, build)=>{
     return new NumberType(location(data))
 }
@@ -38,6 +37,31 @@ const RefTypeFactory:ASTFactory=(data, logger, build)=>{
     if(element==null)return null
     return new RefType(location(data),element)
 }
+const LambdaTypeFactory:ASTFactory=(data, logger, build)=>{
+    const generic=DoGenericIden(data,build)
+    const param=DoParamIden(data,build)
+    const ret=generate<Type>(data,'ret_type',build)
+    if(ret==null)return null
+    return new LambdaType(location(data),generic,param,ret)
+}
+const CustomTypeFactory:ASTFactory=(data, logger, build)=>{
+    let name=''
+    each_child(child_get<MatchResult>(data,'custom_name'),(index,item)=>{
+        name+=item?.data?.value??''
+    })
+    const generic=new Map<string,Type>()
+    if(has_child(data,'generic')){
+        const generic_list=child_get<MatchResult>(child_get(data,'generic'),'generic_list')
+        each_child(generic_list,(index,item)=>{
+            const type=build(item) as Type
+            if(type!=null)generic.set(type instanceof CustomType?type.name:'',type)
+        })
+    }
+    return new CustomType(location(data),name,generic)
+}
+const AutoTypeFactory:ASTFactory=(data, logger, build)=>{
+    return new AutoType(location(data))
+}
 export function type_factory_register(factory:Factory){
     factory.Register('number_type',NumberTypeFactory)
         .Register('boolean_type',BooleanTypeFactory)
@@ -45,4 +69,7 @@ export function type_factory_register(factory:Factory){
         .Register('array_type',ArrayTypeFactory)
         .Register('pointer_type',PointerTypeFactory)
         .Register('ref_type',RefTypeFactory)
+        .Register('lambda_type',LambdaTypeFactory)
+        .Register('custom_type',CustomTypeFactory)
+        .Register('auto_type',AutoTypeFactory)
 }

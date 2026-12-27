@@ -4,7 +4,7 @@ import {GenericIden, ParamIden} from '../shared'
 
 const ZoneGrammar=$.s('zone',
     $.t('name',TokenType.IDENTIFIER),':',
-    $.u('body','command')
+    $.r('body',$.u('command','command'))
 )
 const DefineGrammar=$.s('define',
     $.w('name',$.t('chain',TokenType.IDENTIFIER),'.'),

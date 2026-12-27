@@ -2,7 +2,7 @@ import {ASTFactory, Factory, MatchResult, SlangASTFactory} from '../model'
 import {ParseLogger} from './logger'
 import {ASTNode, SlangASTNode} from '../../ast/decl'
 
-export class SlangFactory implements Factory{
+export class SFactory implements Factory{
     private readonly logger:ParseLogger
     private entry:SlangASTFactory|null=null
     private build:Map<string,ASTFactory>
@@ -11,11 +11,11 @@ export class SlangFactory implements Factory{
         this.build=new Map<string,ASTFactory>()
         this.logger=new ParseLogger()
     }
-    EntrySet(factory:SlangASTFactory):SlangFactory{
+    EntrySet(factory:SlangASTFactory):SFactory{
         this.entry=factory
         return this
     }
-    Register(name:string,factory:ASTFactory):SlangFactory{
+    Register(name:string,factory:ASTFactory):SFactory{
         this.build.set(name,factory)
         return this
     }

@@ -84,7 +84,7 @@ export class Link implements SlangASTNode{
 
 ```ts
 export class Modifier implements SlangASTNode{
-    constructor(location:SourceLocation,public public_:boolean,public static_:boolean) {
+    constructor(location:SourceLocation,public public_:boolean|null,public static_:boolean|null) {
         this.location=location
     }
     type: Type | null=null
@@ -92,7 +92,7 @@ export class Modifier implements SlangASTNode{
 }
 ```
 
-**输入**：`location`；`public_`、`static_` —— 两个修饰符布尔位。**输出**：`Modifier` 实例。**行为**：记录声明修饰符；节点只保留 public 与 static 两个比特，private/instance 等其它修饰符在工厂层仅参与告警，不进入节点。
+**输入**：`location`；`public_`、`static_` —— 两个修饰符位，类型为 `boolean|null` 三态。**输出**：`Modifier` 实例。**行为**：记录声明修饰符；`public`/`private` 归入 `public_`（无声明为 null），`static`/`instance` 归入 `static_`（无声明为 null）；互斥/重复修饰符在工厂层仅告警，不进入节点。
 
 ### Block（类）
 
@@ -409,7 +409,7 @@ export class DerefPrefixExpr extends PrefixExpr{}
 export class NewPrefixExpr extends PrefixExpr{}
 ```
 
-**输入/输出/行为**：`++x`、`--x`、`!x`、`-x`、`~x`、`+x`、取地址、解引用、new 的节点。除 `CastPrefixExpr`（`cast_type` 存目标类型，表示 `(Type)expr`）外均为空标记类；`AddrOf`/`Deref`/`New` 目前没有对应语法与工厂，仅预留类型。
+**输入/输出/行为**：`++x`、`--x`、`!x`、`-x`、`~x`、`+x`、取地址、解引用、new 的节点。除 `CastPrefixExpr`（`cast_type` 存目标类型，表示 `Type(expr)`(提交 93bbd18 起的新转型语法)）外均为空标记类；`New` 自提交 93bbd18 起有对应语法（`new` 前缀产生式）与工厂；`AddrOf`/`Deref` 仍无对应语法与工厂，仅预留类型。
 
 ### BinaryExpr（类）
 
@@ -636,7 +636,19 @@ export class TryStmt extends Stmt{
 }
 ```
 
-**输入**：`try_body` try 体、`catch_name`/`catch_type`/`catch_body` 捕获的异常名/类型/处理体、`finally_body` finally 体。**输出**：`TryStmt` 实例。**行为**：try/catch/finally 节点；无 catch 时 `catch_type` 由工厂填 `AnyType`、缺失部分填空 `ListStmt`；两者皆无时工厂直接返回 try 体，不包装本节点。
+**输入**：`try_body` try 体、`catch_name`/`catch_type`/`catch_body` 捕获的异常名/类型/处理体、`finally_body` finally 体。**输出**：`TryStmt` 实例。**行为**：try/catch/finally 节点；catch 与 finally 均为强制段（作者确认，提交 93bbd18 起），文法保证两段存在，工厂按键直接读取。
+
+### LockStmt（类）
+
+```ts
+export class LockStmt extends Stmt{
+    constructor(location:SourceLocation,public expr:Expr,public body:Stmt) {
+        super(location)
+    }
+}
+```
+
+**输入**：`expr` 锁对象表达式、`body` 持锁执行体。**输出**：`LockStmt` 实例。**行为**：`lock (expr) body` 语句节点（提交 93bbd18 新增；并发语义由后端阶段落地）。
 
 ### ListStmt（类）
 
@@ -651,6 +663,38 @@ export class ListStmt extends Stmt{
 **输入**：`stmts` 语句列表。**输出**：`ListStmt` 实例。**行为**：语句序列节点，用作块体、if/switch 缺省分支、do-while 脱糖结果等的容器。
 
 ---
+
+## ast/sasm/command.ts 与 ast/sasm/operand.ts —— SASM 命令与操作数节点
+
+### Command / Operand（基类）
+
+`Command`/`Operand` 均实现 `SAsmASTNode`，仅携带 `location` 与 `type`。命令子类按助记符一一对应（Decl/Ret/Int/IntSet/IntGet/Await/Alloc/Delete/Push/Lock/Unlock 等），操作数子类见 operand.ts（字面量、一元/二元、类型转换、索引、调用等）。
+
+### PushCommand / LockCommand / UnlockCommand（类，提交 93bbd18 新增）
+
+```ts
+export class PushCommand extends Command{
+    constructor(location:SourceLocation,public operand:Operand) { super(location) }
+}
+export class LockCommand extends Command{
+    constructor(location:SourceLocation,public operand:Operand) { super(location) }
+}
+export class UnlockCommand extends Command{}
+```
+
+**输入**：`operand` 操作数（Unlock 无操作数）。**输出**：对应命令节点。**行为**：栈推送、加锁与解锁命令；与文法层 `push/lock/unlock` 产生式对应。
+
+### PopOperand（类，提交 93bbd18 新增）
+
+```ts
+export class PopOperand extends CommandOperand{}
+```
+
+**行为**：`pop` 操作数空标记类；对应文法 `pop` 产生式。
+
+### DeclCommand
+
+构造参数 `operand` 补充 `public` 修饰（提交 93bbd18），decl 命令的操作数自此可从节点读取。
 
 ## 已知行为注意点
 

@@ -1,95 +1,105 @@
-import {describe, expect, test, vi} from 'vitest'
-import {$, SeqGrammar} from '../grammar'
-import {Grammar, MatchResult, ParseStream} from '../../model'
+import {describe, expect, test} from 'vitest'
+import {$} from '../grammar'
+import {Grammar, ParseStream} from '../../model'
 import {createStream, token} from './helper'
 import {TokenType} from '../../../lex/tokenizer/model'
 
-function makeRule(name:string,accept:(value:string)=>boolean):Grammar{
+function makeRule(name: string, accept: (value: string) => boolean): Grammar {
     return {
         name,
-        rules:[],
-        error:true,
-        match(stream){
-            const now=stream.now()
-            if(now==null||!accept(now.value))return null
-            return {name,index:[stream.next()],key:new Map()}
+        rules: [],
+        error: true,
+        match(stream) {
+            const now = stream.now()
+            if (now == null || !accept(now.value)) return null
+            return {name, alias: name, data: null, token: new Map([[name, stream.next()]]), child: new Map()}
         }
     }
 }
 
-describe('语法组合子测试',()=>{
-    test('SeqGrammar按序匹配并将字面量收入index',()=>{
-        const tokens=[token('var'),token('x'),token('=',TokenType.SYMBOL)]
-        const {stream}=createStream(tokens)
-        const result=$.s('decl','var',TokenType.IDENTIFIER,TokenType.SYMBOL).match(stream)
-        expect(result).toMatchObject({name:'decl',index:tokens})
+describe('语法组合子测试', () => {
+    test('SeqGrammar按序匹配并返回命名节点', () => {
+        const tokens = [token('var'), token('x'), token('=', TokenType.SYMBOL)]
+        const {stream} = createStream(tokens)
+        const result = $.s('decl', 'var', TokenType.IDENTIFIER, TokenType.SYMBOL).match(stream)
+        expect(result).toMatchObject({name: 'decl', alias: 'decl', data: null})
         expect(stream.index).toBe(3)
     })
 
-    test('SeqGrammar子规则结果按名写入key',()=>{
-        const tokens=[token('a'),token('b')]
-        const {stream}=createStream(tokens)
-        const inner=makeRule('inner',value=>value==='b')
-        const result=$.s('outer','a',inner).match(stream)
-        expect(result?.index).toHaveLength(2)
-        expect(result?.key.get('inner')?.index).toMatchObject([tokens[1]])
+    test('SeqGrammar命名token子规则按名收入token映射', () => {
+        const {stream} = createStream([token('x')])
+        const result = $.s('decl', $.t('name', TokenType.IDENTIFIER)).match(stream)
+        expect(result?.token.get('name')?.value).toBe('x')
+        expect(result?.alias).toBe('decl')
+        expect(stream.index).toBe(1)
     })
 
-    test('SeqGrammar字面量失配时记录错误并返回部分结果',()=>{
-        const tokens=[token('a'),token('x')]
-        const {stream,logger}=createStream(tokens)
-        const result=$.s('pair','a','b').match(stream)
-        expect(result?.index).toMatchObject([tokens[0]])
+    test('SeqGrammar子规则结果按名写入child', () => {
+        const {stream} = createStream([token('a'), token('b')])
+        const inner = makeRule('inner', value => value === 'b')
+        const result = $.s('outer', 'a', inner).match(stream)
+        expect(result?.child.get('inner')?.name).toBe('inner')
+        expect(result?.child.get('inner')?.token.get('inner')?.value).toBe('b')
+        expect(stream.index).toBe(2)
+    })
+
+    test('SeqGrammar字面量失配时记录错误并回滚游标', () => {
+        const tokens = [token('a'), token('x')]
+        const {stream, logger} = createStream(tokens)
+        const result = $.s('pair', 'a', 'b').match(stream)
+        expect(result).toBeNull()
         expect(stream.index).toBe(0)
         expect(logger.auto).toHaveBeenCalledTimes(1)
     })
 
-    test('OrGrammar在首个分支失配时尝试后续分支',()=>{
-        const {stream,logger}=createStream([token('b')])
-        const matched=token('b')
-        const grammar=$.o('choice',
-            $.s('first','a'),
-            $.s('second','b')
+    test('OrGrammar在首个分支失配时尝试后续分支', () => {
+        const {stream, logger} = createStream([token('b')])
+        const grammar = $.o('choice',
+            $.s('first', 'a'),
+            $.s('second', 'b')
         )
-        const result=grammar.match(stream)
-        expect(result).toMatchObject({name:'second',index:[matched]})
+        const result = grammar.match(stream)
+        expect(result).toMatchObject({name: 'second'})
+        expect(result?.alias).toBe('choice')
         expect(stream.index).toBe(1)
         expect(logger.auto).not.toHaveBeenCalled()
     })
 
-    test('OptionalGrammar失配时应返回空结果',()=>{
-        const {stream}=createStream([token('x')])
-        const result=$.c('opt',$.s('inner','a')).match(stream)
-        expect(result?.name).toBe('')
-        expect(result?.index).toHaveLength(0)
+    test('OptionalGrammar失配时应返回空结果', () => {
+        const {stream} = createStream([token('x')])
+        const result = $.c('opt', $.s('inner', 'a')).match(stream)
+        expect(result?.name).toBe('opt')
+        expect(result?.child.size).toBe(0)
+        expect(result?.token.size).toBe(0)
+        expect(result?.data).toBeNull()
     })
 
-    test('WhileGrammar按分隔符重复捕获',()=>{
-        const {stream}=createStream([token('a'),token(','),token('a'),token(','),token('a')])
-        const grammar=$.w('list',makeRule('item',value=>value==='a'),makeRule('split',value=>value===','))
-        const result=grammar.match(stream)
-        expect(result?.index).toHaveLength(3)
+    test('WhileGrammar按分隔符重复捕获', () => {
+        const {stream} = createStream([token('a'), token(','), token('a'), token(','), token('a')])
+        const grammar = $.w('list', makeRule('item', value => value === 'a'), makeRule('split', value => value === ','))
+        const result = grammar.match(stream)
+        expect(result?.child.get('0')).toBeDefined()
+        expect(result?.child.get('2')).toBeDefined()
         expect(stream.index).toBe(5)
     })
 
-    test('RepeatGrammar持续匹配至失配并返回空结果兜底',()=>{
-        //注:当前SeqGrammar失配时返回部分MatchResult而非null,RepeatGrammar的终止依赖此mock行为
-        const matchSpy=vi.spyOn(SeqGrammar.prototype,'match').mockImplementation(function(this:SeqGrammar,tool:ParseStream):MatchResult|null{
-            const now=tool.now()
-            if(now==null||now.value!=='a')return null
-            return {name:this.name,index:[tool.next()],key:new Map()}
-        })
-        try{
-            const {stream}=createStream([token('a'),token('a'),token('b')])
-            const grammar=$.r('items',$.s('item','a'))
-            const result=grammar.match(stream)
-            expect(result?.name).toBe('items')
-            expect(result?.index).toHaveLength(2)
-            const empty=createStream([token('b')])
-            const emptyGrammar=$.r('items',$.s('item','a'))
-            expect(emptyGrammar.match(empty.stream)?.index).toHaveLength(0)
-        }finally{
-            matchSpy.mockRestore()
-        }
+    test('RepeatGrammar持续匹配至失配并返回空结果兜底', () => {
+        const {stream} = createStream([token('a'), token('a'), token('b')])
+        const grammar = $.r('items', $.s('item', 'a'))
+        const result = grammar.match(stream)
+        expect(result?.name).toBe('items')
+        expect(result?.child.get('0')).toBeDefined()
+        expect(result?.child.get('1')).toBeDefined()
+        const empty = createStream([token('b')])
+        const emptyGrammar = $.r('items', $.s('item', 'a'))
+        const emptyResult = emptyGrammar.match(empty.stream)
+        expect(emptyResult?.name).toBe('items')
+        expect(emptyResult?.child.size).toBe(0)
+    })
+
+    test('AliasGrammar把别名写入子结果供父级按键捕获', () => {
+        const {stream} = createStream([token('b')])
+        const result = $.s('pair', $.a('left', makeRule('inner', value => value === 'b'))).match(stream)
+        expect(result?.child.get('left')?.name).toBe('inner')
     })
 })

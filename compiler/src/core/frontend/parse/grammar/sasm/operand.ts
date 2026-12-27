@@ -6,27 +6,37 @@ import {ParamData} from './shared'
 const NumberLiteralGrammar=$.t('number',TokenType.NUMBER)
 const StringLiteralGrammar=$.t('string',TokenType.STRING)
 const BooleanLiteralGrammar=$.o('boolean',
-    $.t('value','true'),
-    $.t('value','false')
+    $.t('boolean','true'),
+    $.t('boolean','false')
 )
 const NullLiteralGrammar=$.s('null','null')
 const IdentifierGrammar=$.s('identifier','%',$.t('name',TokenType.IDENTIFIER))
-const AddressOfGrammar=$.s('address','address',$.u('operand','operand'))
-const DerefOfGrammar=$.s('deref','deref',$.u('operand','operand'))
-const PlusGrammar=$.s('plus','plus',$.u('operand','operand'))
-const MinusGrammar=$.s('minus','minus',$.u('operand','operand'))
-const NotGrammar=$.s('not','not',$.u('operand','operand'))
-const BitNotGrammar=$.s('bit_not','bit_not',$.u('operand','operand'))
-const PostIncGrammar=$.s('post_inc','post_inc',$.u('operand','operand'))
-const PostDecGrammar=$.s('post_dec','post_dec',$.u('operand','operand'))
-const PreIncGrammar=$.s('pre_inc','pre_inc',$.u('operand','operand'))
-const PreDecGrammar=$.s('pre_dec','pre_dec',$.u('operand','operand'))
-const CastGrammar=$.s('cast','cast',$.u('type','type'),$.u('operand','operand'))
+const LiteralGrammar=$.o('literal',
+    NumberLiteralGrammar,
+    StringLiteralGrammar,
+    BooleanLiteralGrammar,
+    NullLiteralGrammar,
+    IdentifierGrammar
+)
+const AddressOfGrammar=$.s('address','address',$.a('operand',LiteralGrammar))
+const DerefOfGrammar=$.s('deref','deref',$.a('operand',LiteralGrammar))
+const PlusGrammar=$.s('plus','plus',$.a('operand',LiteralGrammar))
+const MinusGrammar=$.s('minus','minus',$.a('operand',LiteralGrammar))
+const NotGrammar=$.s('not','not',$.a('operand',LiteralGrammar))
+const BitNotGrammar=$.s('bit_not','bit_not',$.a('operand',LiteralGrammar))
+const PostIncGrammar=$.s('post_inc','post_inc',$.a('operand',LiteralGrammar))
+const PostDecGrammar=$.s('post_dec','post_dec',$.a('operand',LiteralGrammar))
+const PreIncGrammar=$.s('pre_inc','pre_inc',$.a('operand',LiteralGrammar))
+const PreDecGrammar=$.s('pre_dec','pre_dec',$.a('operand',LiteralGrammar))
+const CastGrammar=$.s('cast','cast',$.u('type','type'),$.a('operand',LiteralGrammar))
 const PopGrammar=$.s('pop','pop')
-const IndexGrammar=$.s('index','index',$.u('operand','operand'),$.u('index','operand'))
+const OutGrammar=$.s('out','out')
+const IntGetGrammar=$.s('int_get','int_get')
+const AllocGrammar=$.s('alloc','alloc',$.u('size','literal_operand'))
+const IndexGrammar=$.s('index','index',$.a('operand',LiteralGrammar),$.u('index','operand'))
 const ArgGrammar=$.s('call',
     'call',
-    $.u('operand','operand'),
+    $.a('operand',LiteralGrammar),
     GenericData,
     ParamData
 )
@@ -70,10 +80,14 @@ const OperandGrammar=$.o('operand',
     PreDecGrammar,
     CastGrammar,
     PopGrammar,
+    OutGrammar,
+    IntGetGrammar,
+    AllocGrammar,
     IndexGrammar,
     ArgGrammar,
     BinaryGrammar
 )
 export function operand_rule_register(rule:CallGrammar){
     return rule.set_rule('operand',OperandGrammar)
+        .set_rule('literal_operand',LiteralGrammar)
 }

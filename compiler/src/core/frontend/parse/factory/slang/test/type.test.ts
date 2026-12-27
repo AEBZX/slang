@@ -1,75 +1,79 @@
 import {describe, expect, test} from 'vitest'
 import {MatchResult} from '../../../model'
-import {SlangASTNode, Type} from '../../../../ast/decl'
+import {Type} from '../../../../ast/decl'
 import {
-    AnyType,
-    ArrayType,
-    AutoType,
-    BooleanType,
-    CustomType,
-    LambdaType,
-    NumberType,
-    PointerType,
-    RefType,
-    VoidType
+    AnyType, ArrayType, AutoType, BooleanType, CustomType,
+    LambdaType, NumberType, PointerType, RefType, VoidType
 } from '../../../../ast/type'
-import {makeFactory, matchOf, token} from './helper'
+import {aliasOf, buildDirect, nodeOf, numberType, repeatOf, token, tokNode} from './helper'
 
-function entry(data:MatchResult){
-    const factory=makeFactory()
-    factory.EntrySet((_data,_logger,build)=>build(data))
-    return factory.Build(data)
+function entry(data: MatchResult) {
+    return buildDirect(data)
 }
-const numberType=matchOf('number_type',[token('number')])
 
-describe('slang type 工厂',()=>{
-    test('基础类型工厂构建对应类型',()=>{
-        expect(entry(matchOf('number_type',[token('number')]))).toBeInstanceOf(NumberType)
-        expect(entry(matchOf('boolean_type',[token('boolean')]))).toBeInstanceOf(BooleanType)
-        expect(entry(matchOf('void_type',[token('void')]))).toBeInstanceOf(VoidType)
-        expect(entry(matchOf('auto_type',[token('auto')]))).toBeInstanceOf(AutoType)
+describe('slang type 工厂', () => {
+    test('基础类型工厂构建对应类型', () => {
+        expect(entry(nodeOf('number_type', []))).toBeInstanceOf(NumberType)
+        expect(entry(nodeOf('boolean_type', []))).toBeInstanceOf(BooleanType)
+        expect(entry(nodeOf('void_type', []))).toBeInstanceOf(VoidType)
+        expect(entry(nodeOf('auto_type', []))).toBeInstanceOf(AutoType)
     })
 
-    test('pointer_ref_array类型包裹内层类型',()=>{
-        const pointer=entry(matchOf('pointer_type',[numberType,token('*')])) as PointerType
+    test('pointer_ref_array类型包裹内层类型', () => {
+        const pointer = entry(nodeOf('pointer_type', [aliasOf(numberType(), 'type')])) as PointerType
         expect(pointer).toBeInstanceOf(PointerType)
         expect(pointer.element).toBeInstanceOf(NumberType)
-        const ref=entry(matchOf('ref_type',[numberType,token('&')])) as RefType
+        const ref = entry(nodeOf('ref_type', [aliasOf(numberType(), 'type')])) as RefType
         expect(ref.element).toBeInstanceOf(NumberType)
-        const array=entry(matchOf('array_type',[numberType,token('[]')])) as ArrayType
+        const array = entry(nodeOf('array_type', [aliasOf(numberType(), 'type')])) as ArrayType
         expect(array.element).toBeInstanceOf(NumberType)
     })
 
-    test('lambda_type工厂构建参数映射与返回类型',()=>{
-        const paramData=matchOf('param_data',[token('a'),token(':'),numberType],[['type',numberType]])
-        const paramList=matchOf('param_list',[paramData])
-        const paramSeq=matchOf('param',[token('('),paramList,token(')')],[['param_list',paramList]])
-        const genericList=matchOf('generic_list',[])
-        const genericSeq=matchOf('generic',[token('<'),genericList,token('>')],[['generic_list',genericList]])
-        const data=matchOf('lambda_type',[genericSeq,paramSeq,token('=>'),numberType],
-            [['generic',genericSeq],['param',paramSeq]])
-        const result=entry(data) as LambdaType
+    test('lambda_type工厂构建参数映射与返回类型', () => {
+        const generic = nodeOf('generic', [
+            repeatOf('generic', [nodeOf('generic_item', [tokNode('name', token('T'))])])
+        ])
+        const param = nodeOf('param', [
+            repeatOf('param_list', [nodeOf('param_item', [
+                tokNode('name', token('a')),
+                aliasOf(numberType(), 'type')
+            ])])
+        ])
+        const data = nodeOf('lambda_type', [
+            aliasOf(generic, 'generic'),
+            aliasOf(param, 'param'),
+            aliasOf(numberType(), 'ret_type')
+        ])
+        const result = entry(data) as LambdaType
         expect(result).toBeInstanceOf(LambdaType)
         expect(result.params.get('a')).toBeInstanceOf(NumberType)
         expect(result.ret).toBeInstanceOf(NumberType)
+        expect(result.generic.get('T')).toBeInstanceOf(AnyType)
     })
 
-    test('lambda_type泛型约束取自extends捕获',()=>{
-        const extendsOpt=matchOf('extends',[token('extends'),numberType],[['type',numberType]])
-        const genericData=matchOf('generic_data',[token('T'),extendsOpt],[['extends',extendsOpt]])
-        const genericList=matchOf('generic_list',[genericData])
-        const genericSeq=matchOf('generic',[token('<'),genericList,token('>')],[['generic_list',genericList]])
-        const paramSeq=matchOf('param',[token('('),matchOf('param_list',[]),token(')')],[['param_list',matchOf('param_list',[])]])
-        const data=matchOf('lambda_type',[genericSeq,paramSeq,token('=>'),numberType],
-            [['generic',genericSeq],['param',paramSeq]])
-        const result=entry(data) as LambdaType
+    test('lambda_type泛型约束取自extends捕获', () => {
+        const generic = nodeOf('generic', [
+            repeatOf('generic', [nodeOf('generic_item', [
+                tokNode('name', token('T')),
+                nodeOf('extends', [aliasOf(numberType(), 'type')])
+            ])])
+        ])
+        const param = nodeOf('param', [repeatOf('param_list', [])])
+        const data = nodeOf('lambda_type', [
+            aliasOf(generic, 'generic'),
+            aliasOf(param, 'param'),
+            aliasOf(numberType(), 'ret_type')
+        ])
+        const result = entry(data) as LambdaType
         expect(result.generic.get('T')).toBeInstanceOf(NumberType)
     })
 
-    test('custom_type无泛型时应构建空泛型映射',()=>{
-        const chains=[matchOf('chain',[token('Foo')])]
-        const data=matchOf('custom_type',[matchOf('custom_name',chains)],[['custom_name',matchOf('custom_name',chains)]])
-        const result=entry(data) as CustomType
+    test('custom_type无泛型时应构建空泛型映射', () => {
+        const data = nodeOf('custom_type', [
+            repeatOf('custom_name', [tokNode('chain', token('Foo'))]),
+            nodeOf('generic', [])
+        ])
+        const result = entry(data) as CustomType
         expect(result).toBeInstanceOf(CustomType)
         expect(result.name).toBe('Foo')
         expect(result.generic.size).toBe(0)

@@ -22,7 +22,7 @@ export class CommandOperand extends Operand{
     }
 }
 export class UnaryOperand extends CommandOperand{
-    constructor(location:SourceLocation,public value:Operand) {
+    constructor(location:SourceLocation,public value:LiteralOperand) {
         super(location)
     }
 }
@@ -37,13 +37,20 @@ export class PostDecOperand extends UnaryOperand{}
 export class PreIncOperand extends UnaryOperand{}
 export class PreDecOperand extends UnaryOperand{}
 export class PopOperand extends CommandOperand{}
+export class OutOperand extends CommandOperand{}
+export class IntGetOperand extends CommandOperand{}
+export class AllocOperand extends CommandOperand{
+    constructor(location:SourceLocation,public size:LiteralOperand) {
+        super(location)
+    }
+}
 export class TypeCastOperand extends CommandOperand{
-    constructor(location:SourceLocation,public value:Operand,public cast_type:Type) {
+    constructor(location:SourceLocation,public value:LiteralOperand,public cast_type:Type) {
         super(location)
     }
 }
 export class IndexOperand extends CommandOperand{
-    constructor(location:SourceLocation,public value:Operand,public index:LiteralOperand) {
+    constructor(location:SourceLocation,public value:LiteralOperand,public index:LiteralOperand) {
         super(location)
     }
 }
@@ -53,12 +60,12 @@ export class MemberOperand extends CommandOperand{
     }
 }
 export class CallOperand extends CommandOperand{
-    constructor(location:SourceLocation,public value:Operand,public generic:Type[],public args:Operand[]) {
+    constructor(location:SourceLocation,public value:LiteralOperand,public generic:Type[],public args:LiteralOperand[]) {
         super(location)
     }
 }
 export class BinaryOperand extends Operand{
-    constructor(location:SourceLocation,public left:Operand,public right:Operand,public op:string) {
+    constructor(location:SourceLocation,public left:LiteralOperand,public right:LiteralOperand,public op:string) {
         super(location)
     }
 }

@@ -1,9 +1,10 @@
 import {Token, TokenType} from '../lex/tokenizer/model'
 import {Diagnostic, Logger, SourceLocation} from '../../infrastructure/logger'
-import {ASTNode, SlangASTNode} from '../ast/decl'
+import {ASTNode, SAsmASTNode, SlangASTNode} from '../ast/decl'
 import {ParseLogger} from './utils/logger'
 export type ASTFactory=(data:MatchResult,logger:ParseLogger,build:(result:MatchResult)=>ASTNode|null)=>ASTNode|null
 export type SlangASTFactory=(data:MatchResult,logger:ParseLogger,build:(result:MatchResult)=>ASTNode|null)=>SlangASTNode|null
+export type SAsmASTFactory=(data:MatchResult,logger:ParseLogger,build:(result:MatchResult)=>ASTNode|null)=>SAsmASTNode|null
 export type MatchResult={
     readonly name:string
     alias:string

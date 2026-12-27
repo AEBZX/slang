@@ -1,8 +1,8 @@
 import {describe, expect, test, vi} from 'vitest'
 import {Link, Modifier, SlangFile} from '../../../../ast/decl'
 import {Class, Variable} from '../../../../ast/slang/block'
-import {AutoType, CustomType} from '../../../../ast/type'
-import {buildDirect, makeFactory, matchOf, modifierMatch, repeatOf, token} from './helper'
+import {AutoType, CustomType, NumberType} from '../../../../ast/type'
+import {aliasOf, buildDirect, customType, makeFactory, modifierMatch, nodeOf, numberType, repeatOf, token, tokNode} from './helper'
 
 function captureConsole() {
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -15,10 +15,10 @@ function captureConsole() {
 
 describe('slang block 工厂', () => {
     test('link工厂提取别名与导入链', () => {
-        const chain = matchOf('name_chain', [token('print')])
-        const item = matchOf('name_chain', [token('print')], [['name_chain', chain]])
-        const wrapper = matchOf('as', [item])
-        const data = matchOf('link', [token('link'), token('io'), token('as'), wrapper])
+        const data = nodeOf('link', [
+            tokNode('name', token('io')),
+            repeatOf('as', [nodeOf('name_chain', [tokNode('name', token('print'))])])
+        ])
         const result = buildDirect(data)
         expect(result).toBeInstanceOf(Link)
         expect((result as Link).alias).toBe('io')
@@ -27,8 +27,11 @@ describe('slang block 工厂', () => {
 
     test('variable工厂auto类型未初始化报错', () => {
         const restore = captureConsole()
-        const data = matchOf('variable',
-            [modifierMatch(['private']), token('x'), token(':'), matchOf('auto_type', [token('auto')])], [])
+        const data = nodeOf('variable', [
+            modifierMatch(['private']),
+            tokNode('name', token('x')),
+            aliasOf(nodeOf('auto_type', []), 'type')
+        ])
         const result = buildDirect(data)
         const logs = restore()
         expect(result).toBeInstanceOf(Variable)
@@ -36,36 +39,36 @@ describe('slang block 工厂', () => {
         expect(logs.some(line => line.includes('无法占卜'))).toBe(true)
     })
 
-    test('file工厂过滤顶层非module节点', () => {
+    test('file工厂过滤顶层非module节点并报错', () => {
         const restore = captureConsole()
-        const variable = matchOf('variable',
-            [modifierMatch(['private']), token('x'), token(':'), matchOf('auto_type', [token('auto')])], [])
-        const data = matchOf('file', [repeatOf('children', [variable])], [
-            ['link', repeatOf('link', [])],
-            ['children', repeatOf('children', [variable])]
+        const variable = nodeOf('variable', [
+            modifierMatch(['private']),
+            tokNode('name', token('x')),
+            nodeOf('auto_type', [])
+        ])
+        const data = nodeOf('file', [
+            repeatOf('link', []),
+            repeatOf('children', [variable])
         ])
         const result = makeFactory().Build(data)
         const logs = restore()
         expect(result).toBeInstanceOf(SlangFile)
         expect((result as SlangFile).children).toHaveLength(0)
-        expect(logs.some(line => line.includes('文件顶层只能有模块'))).toBe(true)
+        expect(logs.some(line => line.includes('不让你包含'))).toBe(true)
     })
 
     test('class工厂从extends捕获构建父类型', () => {
-        const chains = [matchOf('chain', [token('Base')])]
-        const genericEntry = matchOf('generic', [token('<'), repeatOf('generic_list', []), token('>')], [['generic_list', repeatOf('generic_list', [])]])
-        const customType = matchOf('custom_type', [repeatOf('custom_name', chains), genericEntry], [
-            ['custom_name', repeatOf('custom_name', chains)],
-            ['generic', genericEntry]
-        ])
-        const data = matchOf('class', [modifierMatch(['public']), token('A')], [
-            ['children', repeatOf('children', [])],
-            ['extends', customType]
+        const data = nodeOf('class', [
+            modifierMatch(['public']),
+            tokNode('name', token('A')),
+            nodeOf('extends', [aliasOf(customType('Base'), 'type')]),
+            repeatOf('children', [])
         ])
         const result = buildDirect(data)
         expect(result).toBeInstanceOf(Class)
         expect((result as Class).name).toBe('A')
-        expect((result as Class).extends_).not.toBeNull()
+        expect((result as Class).extends_).toBeInstanceOf(CustomType)
+        expect(((result as Class).extends_ as CustomType).name).toBe('Base')
     })
 
     test('modifier工厂报告重复与矛盾修饰符', () => {
@@ -73,25 +76,35 @@ describe('slang block 工厂', () => {
         const dup = buildDirect(modifierMatch(['public', 'public']))
         expect(dup).toBeInstanceOf(Modifier)
         expect((dup as Modifier).public_).toBe(true)
+        expect((dup as Modifier).static_).toBeNull()
         const conflict = buildDirect(modifierMatch(['public', 'private']))
         expect(conflict).toBeInstanceOf(Modifier)
         const logs = restore()
-        expect(logs.some(line => line.includes('重复'))).toBe(true)
-        expect(logs.some(line => line.includes('矛盾'))).toBe(true)
+        expect(logs.some(line => line.includes('修饰符重复出现了'))).toBe(true)
+        expect(logs.some(line => line.includes('互斥'))).toBe(true)
     })
 
-    test('type工厂拼接custom类型名称链', () => {
-        const chains = [matchOf('chain', [token('ns')]), matchOf('chain', [token('Type')])]
-        const genericItem = matchOf('', [token('T')], [['type', matchOf('number_type', [token('number')])]])
-        const genericList = repeatOf('generic_list', [genericItem])
-        const genericEntry = matchOf('generic', [token('<'), genericList, token('>')], [['generic_list', genericList]])
-        const customType = matchOf('custom_type', [repeatOf('custom_name', chains), genericEntry], [
-            ['custom_name', repeatOf('custom_name', chains)],
-            ['generic', genericEntry]
+    test('modifier工厂static与instance落为互斥布尔', () => {
+        const staticNode = buildDirect(modifierMatch(['static']))
+        expect((staticNode as Modifier).static_).toBe(true)
+        const instanceNode = buildDirect(modifierMatch(['instance']))
+        expect((instanceNode as Modifier).static_).toBe(false)
+        const plainNode = buildDirect(modifierMatch(['private']))
+        expect((plainNode as Modifier).public_).toBe(false)
+        expect((plainNode as Modifier).static_).toBeNull()
+    })
+
+    test('type工厂拼接custom类型名称链与泛型实参', () => {
+        const data = nodeOf('custom_type', [
+            repeatOf('custom_name', [tokNode('chain', token('ns')), tokNode('chain', token('Type'))]),
+            nodeOf('generic', [
+                repeatOf('generic_list', [aliasOf(numberType(), 'type')])
+            ])
         ])
-        const result = buildDirect(customType)
+        const result = buildDirect(data)
         expect(result).toBeInstanceOf(CustomType)
         expect((result as CustomType).name).toBe('nsType')
         expect((result as CustomType).location.file).toBe('test')
+        expect((result as CustomType).generic.size).toBe(1)
     })
 })

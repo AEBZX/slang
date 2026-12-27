@@ -1,23 +1,27 @@
-import {describe, expect, test} from 'vitest'
+import {describe, expect, test, vi} from 'vitest'
 import {Variable} from '../../../../ast/slang/block'
 import {VarDeclStmt} from '../../../../ast/slang/stmt'
 import {IdentifierExpr, NullLiteralExpr} from '../../../../ast/slang/expr'
-import {NumberType} from '../../../../ast/slang/type'
-import {buildDirect, matchOf, modifierMatch, token} from './helper'
+import {AutoType, NumberType} from '../../../../ast/type'
+import {aliasOf, buildDirect, ident, modifierMatch, nodeOf, numberType, tokNode, token} from './helper'
 
-const numberType = matchOf('number_type', [token('number')])
-const valueOpt = () => {
-    const eqSeq = matchOf('value', [token('=')])
-    const initExpr = matchOf('identifier', [token('init_val')])
-    return matchOf('value', [eqSeq, initExpr], [['value', eqSeq]])
+function captureConsole() {
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    return () => {
+        const calls = spy.mock.calls.map(call => String(call[0]))
+        spy.mockRestore()
+        return calls
+    }
 }
 
 describe('slang 变量工厂初值捕获', () => {
     test('variable工厂从可选value提取初值表达式', () => {
-        const opt = valueOpt()
-        const data = matchOf('variable',
-            [modifierMatch(['private']), token('x'), token(':'), numberType, opt],
-            [['value', opt]])
+        const data = nodeOf('variable', [
+            modifierMatch(['private']),
+            tokNode('name', token('x')),
+            aliasOf(numberType(), 'type'),
+            nodeOf('value', [aliasOf(ident('init_val'), 'expr')])
+        ])
         const result = buildDirect(data)
         expect(result).toBeInstanceOf(Variable)
         expect((result as Variable).value).toBeInstanceOf(IdentifierExpr)
@@ -25,21 +29,38 @@ describe('slang 变量工厂初值捕获', () => {
     })
 
     test('var_decl语句工厂同样提取初值表达式', () => {
-        const opt = valueOpt()
-        const data = matchOf('var_decl',
-            [token('var'), token('x'), token(':'), numberType, opt],
-            [['value', opt]])
+        const data = nodeOf('var_decl', [
+            tokNode('name', token('x')),
+            aliasOf(numberType(), 'type'),
+            nodeOf('value', [aliasOf(ident('init_val'), 'init')])
+        ])
         const result = buildDirect(data)
         expect(result).toBeInstanceOf(VarDeclStmt)
         expect((result as VarDeclStmt).value).toBeInstanceOf(IdentifierExpr)
     })
 
     test('variable无初值时回退null字面量', () => {
-        const data = matchOf('variable',
-            [modifierMatch(['private']), token('x'), token(':'), numberType])
+        const data = nodeOf('variable', [
+            modifierMatch(['private']),
+            tokNode('name', token('x')),
+            aliasOf(numberType(), 'type')
+        ])
         const result = buildDirect(data)
         expect(result).toBeInstanceOf(Variable)
         expect((result as Variable).value).toBeInstanceOf(NullLiteralExpr)
         expect((result as Variable).type).toBeInstanceOf(NumberType)
+    })
+
+    test('var_decl使用auto且无初值时报错', () => {
+        const restore = captureConsole()
+        const data = nodeOf('var_decl', [
+            tokNode('name', token('x')),
+            aliasOf(nodeOf('auto_type', []), 'type')
+        ])
+        const result = buildDirect(data)
+        const logs = restore()
+        expect(result).toBeInstanceOf(VarDeclStmt)
+        expect((result as VarDeclStmt).type).toBeInstanceOf(AutoType)
+        expect(logs.some(line => line.includes('无法占卜'))).toBe(true)
     })
 })

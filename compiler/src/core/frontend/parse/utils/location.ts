@@ -1,6 +1,6 @@
 import {SourceLocation} from '../../../infrastructure/logger'
 import {MatchResult} from '../model'
-import {TokenType} from '../../lex/tokenizer/model'
+import {Token} from '../../lex/tokenizer/model'
 
 function merge(loc1:SourceLocation,loc2:SourceLocation){
     const lines1 = loc1.text.split('\n')
@@ -22,15 +22,27 @@ function merge(loc1:SourceLocation,loc2:SourceLocation){
         text: mergedTextLines.join('\n')
     }
 }
-export function location(data:MatchResult):SourceLocation{
-    if(data==null||data.index.length==0)return {line:[],text:'',file:''}
-    let _location:SourceLocation
-    if('name' in data.index[0]!)_location=location(data.index[0])
-    else _location=data.index[0]!.location
-    for(const i of data.index){
-        if(i==null)continue
-        if('name' in i)_location=merge(_location,location(i))
-        else _location=merge(_location,i.location)
+function collect(data:MatchResult,tokens:Token[]){
+    if(data==null)return
+    if(data.data!=null){
+        tokens.push(data.data)
+        return
     }
-    return _location
+    for(const child of data.child.values())
+        collect(child,tokens)
+    for(const token of data.token.values())
+        tokens.push(token)
+}
+export function location(data:MatchResult):SourceLocation{
+    const tokens:Token[]=[]
+    collect(data,tokens)
+    if(tokens.length==0)return {file:'',line:[],text:''}
+    let merged:SourceLocation={
+        file:tokens[0].location.file,
+        line:[...tokens[0].location.line],
+        text:tokens[0].location.text
+    }
+    for(let index=1;index<tokens.length;index++)
+        merged=merge(merged,tokens[index].location)
+    return merged
 }

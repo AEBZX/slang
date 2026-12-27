@@ -26,8 +26,8 @@ const TypeGrammar=$.o('type',
     RefTypeGrammar,
     ArrayTypeGrammar,
     LambdaTypeGrammar,
-    CustomTypeGrammar,
-    AutoTypeGrammar
+    AutoTypeGrammar,
+    CustomTypeGrammar
 )
 export function type_rule_register(rule:CallGrammar){
     return rule.set_rule('type',TypeGrammar)

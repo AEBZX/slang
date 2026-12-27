@@ -1,19 +1,16 @@
 import {describe, expect, test} from 'vitest'
 import {Class} from '../../../../ast/slang/block'
-import {CustomType} from '../../../../ast/slang/type'
-import {buildDirect, matchOf, modifierMatch, token} from './helper'
-
-const customType = (name: string) => {
-    const chain = matchOf('chain', [token(name)])
-    return matchOf('custom_type', [chain], [['custom_name', matchOf('custom_name', [chain])]])
-}
+import {CustomType} from '../../../../ast/type'
+import {aliasOf, buildDirect, customType, modifierMatch, nodeOf, repeatOf, token, tokNode} from './helper'
 
 describe('slang class 工厂继承捕获', () => {
     test('class工厂把extends与implements都落到字段', () => {
-        const data = matchOf('class', [modifierMatch(['public']), token('A')], [
-            ['children', matchOf('children', [])],
-            ['extends', customType('Base')],
-            ['implements', customType('Mixin')],
+        const data = nodeOf('class', [
+            modifierMatch(['public']),
+            tokNode('name', token('A')),
+            nodeOf('extends', [aliasOf(customType('Base'), 'type')]),
+            nodeOf('implements', [aliasOf(customType('Mixin'), 'type')]),
+            repeatOf('children', [])
         ])
         const result = buildDirect(data)
         expect(result).toBeInstanceOf(Class)

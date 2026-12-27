@@ -1,4 +1,5 @@
 import {vi} from 'vitest'
+import {CallGrammar} from '../../../utils/grammar'
 import {ParseStream} from '../../../model'
 import {Token, TokenType} from '../../../../lex/tokenizer/model'
 import {Logger} from '../../../../../infrastructure/logger'
@@ -30,7 +31,7 @@ export class TestStream implements ParseStream {
     }
 
     now_line(): import('../../../../../infrastructure/logger').SourceLocation {
-        return this.now().location
+        return this.now()?.location ?? {file: TEST_FILE, line: [], text: ''}
     }
 
     backup(): void {
@@ -55,4 +56,11 @@ export function createStream(tokens: Token[]): {stream: TestStream, logger: Logg
         auto: vi.fn()
     }
     return {stream: new TestStream(tokens, logger), logger}
+}
+
+//按注册函数把规则挂到同一个CallGrammar上,模拟运行时规则表
+export function callOf(register: (rule: CallGrammar) => unknown, rule_name: string, name = 'root'): CallGrammar {
+    const call = new CallGrammar(name, rule_name)
+    register(call)
+    return call
 }

@@ -1,29 +1,29 @@
-import {MatchResult, SlangASTFactory} from '../../model'
+import {Factory, MatchResult, SlangASTFactory} from '../../model'
 import {Token} from '../../../lex/tokenizer/model'
 import {Cast, Class, Enum, Function, Interface, Module, Operation, Using, Variable} from '../../../ast/slang/block'
 import {location} from '../../utils/location'
 import {Block, Expr, Link, Modifier, Stmt, Type,SlangFile} from '../../../ast/decl'
 import {NullLiteralExpr} from '../../../ast/slang/expr'
 import {AnyType, AutoType} from '../../../ast/type'
-import {SlangFactory} from '../../utils/factory'
+import {SFactory} from '../../utils/factory'
 import {child_get, each_child, generate, has_child, token_get} from '../util'
 import {DoGenericData, DoGenericIden, DoParamIden} from '../shared'
 
 const LinkFactory:SlangASTFactory=(data,logger,build)=>{
-    const alias=token_get(data,'name')
+    const alias=token_get(data,'name')!
     const name_chain=child_get<MatchResult>(data,'as')
     let name:string[]=[]
     each_child(name_chain,(index,item)=>{
-        name.push(token_get(item,'name'))
+        name.push(token_get(item,'name')!)
     })
     return new Link(location(data),alias,name)
 }
 const ModifierFactory:SlangASTFactory=(data, logger, build)=>{
     const modifier_list:string[]=[]
     each_child(data,(index,item)=>{
-        modifier_list.push(token_get(item,'name'))
+        modifier_list.push(item?.data?.value??'')
     })
-    if(modifier_list.length==new Set(modifier_list).size)
+    if(modifier_list.length!=new Set(modifier_list).size)
         logger.auto({location:location(data),message:'修饰符重复出现了',level:'warn'})
     if(
         (modifier_list.includes('public')&&modifier_list.includes('private'))||
@@ -36,7 +36,7 @@ const ModifierFactory:SlangASTFactory=(data, logger, build)=>{
         })
     const static_:boolean|null=
         modifier_list.includes('instance')?false:
-            modifier_list.includes('instance')?true:
+            modifier_list.includes('static')?true:
                 null
     const public_=modifier_list.includes('public')?true:
         modifier_list.includes('private')?false:
@@ -45,7 +45,7 @@ const ModifierFactory:SlangASTFactory=(data, logger, build)=>{
 }
 const ModuleFactory:SlangASTFactory=(data,logger,build)=>{
     const modifier=generate<Modifier>(data,'modifier',build)!
-    const name=token_get(data,'name')
+    const name=token_get(data,'name')!
     let block:Block[]=[]
     each_child(child_get<MatchResult>(data,'children'),(index,item)=>{
         block.push(build(item) as Block)
@@ -54,7 +54,7 @@ const ModuleFactory:SlangASTFactory=(data,logger,build)=>{
 }
 const InterfaceFactory:SlangASTFactory=(data,logger,build)=>{
     const modifier=generate<Modifier>(data,'modifier',build)!
-    const name=token_get(data,'name')
+    const name=token_get(data,'name')!
     const generic=DoGenericIden(data,build)
     let block:Block[]=[]
     each_child(child_get<MatchResult>(data,'children'),(index,item)=>{
@@ -71,7 +71,7 @@ const InterfaceFactory:SlangASTFactory=(data,logger,build)=>{
 }
 const ClassFactory:SlangASTFactory=(data,logger,build)=>{
     const modifier=generate<Modifier>(data,'modifier',build)!
-    const name=token_get(data,'name')
+    const name=token_get(data,'name')!
     const generic=DoGenericIden(data,build)
     let block:Block[]=[]
     each_child(child_get<MatchResult>(data,'children'),(index,item)=>{
@@ -79,9 +79,9 @@ const ClassFactory:SlangASTFactory=(data,logger,build)=>{
     })
     const has_extends=has_child(data,'extends')
     const has_implements=has_child(data,'implements')
-    const extends_=has_extends?generate<Type>(child_get(data,'extends'),'extends',build)!:
+    const extends_=has_extends?generate<Type>(child_get(data,'extends'),'type',build)!:
         new AnyType(location(data))
-    const implements_=has_implements?generate<Type>(child_get(data,'implements'),'implements',build)!:
+    const implements_=has_implements?generate<Type>(child_get(data,'implements'),'type',build)!:
         new AnyType(location(data))
     for(const i of block)
         if(!(i instanceof Variable||i instanceof Function||i instanceof Operation||i instanceof Cast))
@@ -93,7 +93,7 @@ const ClassFactory:SlangASTFactory=(data,logger,build)=>{
     return new Class(location(data),name,modifier,generic,block as (Variable | Function | Operation | Cast)[],extends_,implements_)
 }
 const FunctionFactory:SlangASTFactory=(data,logger,build)=> {
-    const name=token_get(data,'name')
+    const name=token_get(data,'name')!
     const modifier=generate<Modifier>(data,'modifier',build)!
     const generic=DoGenericIden(data,build)
     const param=DoParamIden(data,build)
@@ -102,19 +102,19 @@ const FunctionFactory:SlangASTFactory=(data,logger,build)=> {
     return new Function(location(data),name,modifier,generic,param,ret_type,body)
 }
 const UsingFactory:SlangASTFactory=(data,logger,build)=>{
-    const name=token_get(data,'name')
+    const name=token_get(data,'name')!
     const modifier=generate<Modifier>(data,'modifier',build)!
     const type=generate<Type>(data,'type',build)!
     const generic=DoGenericIden(data,build)
     return new Using(location(data),name,modifier,type,generic)
 }
 const EnumFactory:SlangASTFactory=(data,logger,build)=>{
-    const name=token_get(data,'name')
+    const name=token_get(data,'name')!
     const modifier=generate<Modifier>(data,'modifier',build)!
     const children=child_get<MatchResult>(data,'children')
     let block:string[]=[]
     each_child(children,(index,item)=>{
-        block.push(token_get(item,'name'))
+        block.push(token_get(item,'name')!)
     })
     if(block.length!=new Set(block).size)
         logger.auto({
@@ -125,28 +125,34 @@ const EnumFactory:SlangASTFactory=(data,logger,build)=>{
     return new Enum(location(data),name,modifier,block)
 }
 const VariableFactory:SlangASTFactory=(data,logger,build)=>{
-    const name=token_get(data,'name')
+    const name=token_get(data,'name')!
     const modifier=generate<Modifier>(data,'modifier',build)!
     const type=generate<Type>(data,'type',build)!
     const has_value=has_child(data,'value')
     const value=has_value?generate<Expr>(child_get(data,'value'),'expr',build)!:
         new NullLiteralExpr(location(data))
+    if(type instanceof AutoType&&!has_value)
+        logger.auto({
+            location:location(data),
+            message:`变量${name}使用了auto类型,但是没有初始化,编译器无法占卜出你想要的类型`,
+            level:'error'
+        })
     return new Variable(location(data),name,modifier,type,value)
 }
 const OperationFactory:SlangASTFactory=(data,logger,build)=> {
-    const name=token_get(data,'name')
+    const name=token_get(data,'name')!
     const modifier=generate<Modifier>(data,'modifier',build)!
     const param=DoParamIden(data,build)
     const ret_type=generate<Type>(data,'type',build)!
-    const op=token_get(data,'op')
+    const op=token_get(data,'op')!
     const body=generate<Stmt>(data,'stmt',build)!
     return new Operation(location(data),name,modifier,op,param,ret_type,body)
 }
 const CastFactory:SlangASTFactory=(data,logger,build)=>{
-    const name=token_get(data,'name')
+    const name=token_get(data,'name')!
     const modifier=generate<Modifier>(data,'modifier',build)!
     const ret_type=generate<Type>(data,'type',build)!
-    const param=DoParamIden(data,build)
+    const param=DoParamIden(data,build)!
     const body=generate<Stmt>(data,'stmt',build)!
     return new Cast(location(data),name,modifier,param,ret_type,body)
 }
@@ -156,7 +162,7 @@ const FileFactory:SlangASTFactory=(data,logger,build)=>{
     each_child(links,(index,item)=>{
         link.push(build(item) as Link)
     })
-    const blocks=child_get<MatchResult>(data,'block')
+    const blocks=child_get<MatchResult>(data,'children')
     let block:Block[]=[]
     each_child(blocks,(index,item)=>{
         block.push(build(item) as Block)
@@ -169,9 +175,9 @@ const FileFactory:SlangASTFactory=(data,logger,build)=>{
                 level:'error'
             })
     //文件名让driver着色
-    return new SlangFile(location(data),'',link,block as Module[])
+    return new SlangFile(location(data),'',link,block.filter(i=>i instanceof Module) as Module[])
 }
-export function BlockFactory(factory:SlangFactory){
+export function block_factory_register(factory:Factory){
     return factory.Register('link',LinkFactory)
         .Register('modifier',ModifierFactory)
         .Register('module',ModuleFactory)

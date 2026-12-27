@@ -13,7 +13,7 @@ export class Interface extends Block{
     }
 }
 export class Class extends Block{
-    constructor(location: SourceLocation,name:string,modifier:Modifier,public generic:Map<string,Type>,public children:(Variable|Function|Operation|Cast)[],public extends_:Type,implement_:Type) {
+    constructor(location: SourceLocation,name:string,modifier:Modifier,public generic:Map<string,Type>,public children:(Variable|Function|Operation|Cast)[],public extends_:Type,public implement_:Type) {
         super(location,name,modifier)
     }
 }

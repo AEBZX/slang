@@ -33,7 +33,7 @@ export class TestStream implements ParseStream {
     }
 
     now_line(): SourceLocation {
-        return this.now().location
+        return this.now()?.location ?? {file: TEST_FILE, line: [], text: ''}
     }
 
     backup(): void {

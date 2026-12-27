@@ -18,7 +18,7 @@ export class ParseTool implements ParseStream{
         return this.token_list[this.index]
     }
     next(): Token {
-        return this.token_list[++this.index]
+        return this.token_list[this.index++]
     }
     peek(): Token {
         return this.token_list[this.index + 1]
@@ -36,5 +36,5 @@ export class ParseTool implements ParseStream{
     }
 }
 export function ToolError(tool:ParseStream,error:boolean){
-    if(error)tool.logger.auto(ParseError(tool.now_line(),tool.now().value))
+    if(error)tool.logger.auto(ParseError(tool.now_line(),tool.now()?.value??''))
 }

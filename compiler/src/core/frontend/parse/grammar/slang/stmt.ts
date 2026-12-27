@@ -2,7 +2,7 @@ import {$, CallGrammar} from '../../utils/grammar'
 import {TokenType} from '../../../lex/tokenizer/model'
 
 const VarDeclStmtGrammar=$.s('var_decl',
-    'var',$.t('name',TokenType.IDENTIFIER),':',$.t('type','type'),
+    'var',$.t('name',TokenType.IDENTIFIER),':',$.u('type','type'),
     $.c('value','=',$.u('init','expr'))
 )
 const AssignStmtGrammar=$.s('assign',
@@ -44,7 +44,7 @@ const SwitchCaseStmtGrammar=$.s('switch_case',
 const SwitchStmtGrammar=$.s('switch',
     'switch','(',$.u('expr','expr'),')',
     $.r('case',SwitchCaseStmtGrammar),
-    $.c('default','default','=>',$.u('stmt','stmt'))
+    $.c('default','default','=>',$.u('default','stmt'))
 )
 const DoWhileStmtGrammar=$.s('do_while',
         'do',
@@ -57,11 +57,11 @@ const WhileStmtGrammar=$.s('while',
 )
 const ForStmtGrammar=$.s('for',
     'for','(',
-    $.s('init',VarDeclStmtGrammar),
+    $.a('init',VarDeclStmtGrammar),
     ';',
-    $.s('cond',$.u('cond','expr')),
+    $.u('cond','expr'),
     ';',
-    $.s('step',$.u('step','stmt')),
+    $.u('step','stmt'),
     ')',
     $.u('stmt','stmt')
 )
