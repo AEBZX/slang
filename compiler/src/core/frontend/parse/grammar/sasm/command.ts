@@ -13,7 +13,7 @@ const AssignGrammar=$.s('assign',
     '=',
     $.u('right','operand')
 )
-const OperandGrammar=$.u('operand_command','operand')
+const OperandGrammar=$.s('operand_command',$.u('operand','operand'))
 const RetGrammar=$.s('ret','ret',$.u('operand','literal_operand'))
 const PushGrammar=$.s('push','push',$.u('operand','literal_operand'))
 const LockGrammar=$.s('lock','lock',$.u('operand','literal_operand'))

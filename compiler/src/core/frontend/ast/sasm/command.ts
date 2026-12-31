@@ -7,7 +7,7 @@ export class DeclCommand extends Command{
     }
 }
 export class AssignCommand extends Command{
-    constructor(location:SourceLocation,public name:Operand,public operand:Operand,public operation:boolean) {
+    constructor(location:SourceLocation,public left:Operand,public right:Operand,public operation:boolean) {
         super(location)
     }
 }

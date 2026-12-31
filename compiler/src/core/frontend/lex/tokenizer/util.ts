@@ -36,9 +36,7 @@ export class TokenizerTool {
     }
 
     now_line(): string | null {
-        if (this.peek() == null)
-            return null
-        return this.code.split('\n')[this.line - 1]
+        return this.code.split('\n')[this.line - 1] ?? null
     }
 
     backup() {

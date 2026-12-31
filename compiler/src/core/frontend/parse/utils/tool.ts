@@ -7,12 +7,13 @@ export class ParseTool implements ParseStream{
     token_list:Token[]
     index:number=0
     _backup:number[]=[]
-    constructor(token_list:Token[]) {
+    logger:ParseLogger
+    constructor(token_list:Token[], logger:ParseLogger=new ParseLogger()) {
         this.token_list=token_list
+        this.logger=logger
     }
-    logger:ParseLogger=new ParseLogger()
     now_line(): SourceLocation {
-        return this.now().location
+        return this.now()?.location ?? {file:'',line:[],text:''}
     }
     now(): Token {
         return this.token_list[this.index]

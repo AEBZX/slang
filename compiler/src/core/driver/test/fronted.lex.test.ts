@@ -166,7 +166,7 @@ describe('LexDriver 集成测试',()=>{
             ]))
             expect(result.slib_data.get('native.slib')).toMatchObject({
                 lib:Buffer.alloc(16,0),
-                symbol:'add',
+                symbol:[{type:TokenType.IDENTIFIER,value:'add'}],
                 mapping
             })
         })

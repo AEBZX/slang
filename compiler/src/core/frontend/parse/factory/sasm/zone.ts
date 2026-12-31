@@ -17,7 +17,7 @@ const DefineFactory:SAsmASTFactory=(data, logger, build)=>{
     const name_list=child_get<MatchResult>(data,'name')
     let name:string[]=[]
     each_child(name_list,(index,item)=>{
-        name.push(token_get(item,'name')!)
+        name.push(item.data!.value)
     })
     const generic=DoGenericIden(data,build)
     const param=DoParamIden(data,build)
@@ -29,7 +29,7 @@ const DefineFactory:SAsmASTFactory=(data, logger, build)=>{
     return new Define(location(data),name,generic,param,zone)
 }
 const FileFactory:SAsmASTFactory=(data, logger, build)=>{
-    const define_list=child_get<MatchResult>(data,'define')
+    const define_list=child_get<MatchResult>(data,'defines')
     let define:Define[]=[]
     each_child(define_list,(index,item)=>{
         define.push(build(item) as Define)

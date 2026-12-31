@@ -196,6 +196,7 @@ export class CallGrammar implements Grammar{
     error: boolean=true
     rule_list:Map<string,Grammar>
     static std:CallGrammar|null
+    private static readonly active:WeakMap<ParseStream,Set<string>> =new WeakMap()
     constructor(public name:string,public rule_name:string) {
         this.rule_list=new Map()
     }
@@ -207,10 +208,22 @@ export class CallGrammar implements Grammar{
         if(CallGrammar.std!=null)this.rule_list=CallGrammar.std.rule_list
         const rule=this.rule_list.get(this.rule_name)
         if(rule==undefined)return null
-        let data=rule.match(tool)
-        if(data==null)return null
-        data.alias=this.name
-        return data
+        let active=CallGrammar.active.get(tool)
+        if(active==null){
+            active=new Set()
+            CallGrammar.active.set(tool,active)
+        }
+        const key=`${this.rule_name}:${tool.index}`
+        if(active.has(key))return null
+        active.add(key)
+        try{
+            const data=rule.match(tool)
+            if(data==null)return null
+            data.alias=this.name
+            return data
+        }finally{
+            active.delete(key)
+        }
     }
 }
 export class AliasGrammar implements Grammar{

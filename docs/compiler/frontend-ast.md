@@ -32,15 +32,13 @@ export interface SlangASTNode extends ASTNode{
 
 ```ts
 export class Expr implements SlangASTNode{
-    operation:string=''
-    cast:string=''
-    constructor(public location:SourceLocation) {
+    constructor(public location:SourceLocation,public operation:boolean) {
     }
     type: Type|null=null
 }
 ```
 
-**输入**：`location` —— 节点源码位置。**输出**：`Expr` 实例。**行为**：表达式节点基类；构造时仅设置 `location`；`operation`、`cast` 为预留字符串字段（默认 `''`，当前语法/工厂层无人写入）；`type` 默认 `null`。
+**输入**：`location` —— 节点源码位置；`operation` —— 该表达式是否为操作（由文法可选的 `no_operation` 标记决定，工厂层默认传 `true`，命中 `operator` 关键字标记时传 `false`）。**输出**：`Expr` 实例。**行为**：表达式节点基类；构造时设置 `location` 与 `operation`；`type` 默认 `null`。本提交移除了旧预留字符串字段 `cast`。
 
 ### Type（类）
 
@@ -250,7 +248,7 @@ export class Using extends Block{
 
 ## ast/slang/expr.ts —— 表达式节点
 
-除标记类外均直接或间接继承 `decl.Expr`，并保留其 `operation`/`cast`/`type` 字段。`location` 均在构造时设置。
+除标记类外均直接或间接继承 `decl.Expr`，并保留其 `operation`/`type` 字段。`location` 均在构造时设置。字面量、标识符、数组、lambda、成员访问、强制转型、三目等不参与 `operator` 标记的节点固定传 `operation=false`；自增/自减、下标、调用、前缀运算、二元运算的节点由工厂依据 `no_operation` 节点传入布尔值。
 
 ### PrimaryExpr（类）
 
@@ -265,71 +263,70 @@ export class PrimaryExpr extends Expr{}
 ```ts
 export class LiteralExpr extends PrimaryExpr{
     constructor(location:SourceLocation,public value:string='') {
-        super(location)
+        super(location,false)
     }
 }
 ```
 
-**输入**：`value` —— 字面量 token 原文（默认 `''`）。**输出**：`LiteralExpr` 实例。**行为**：字面量基类；`value` 存 token 原文，不做类型转换（字符串字面量带引号、布尔为 `'true'/'false'` 字符串）。
+**输入**：`value` —— 字面量 token 原文（默认 `''`）。**输出**：`LiteralExpr` 实例。**行为**：字面量基类；`value` 存 token 原文，不做类型转换（字符串字面量带引号、布尔为 `'true'/'false'` 字符串）；`operation` 固定 `false`。
 
-### NumberLiteralExpr / StringLiteralExpr / BooleanLiteralExpr / NullLiteralExpr（类）
+### NumberLiteralExpr / BooleanLiteralExpr / NullLiteralExpr（类）
 
 ```ts
 export class NumberLiteralExpr extends LiteralExpr{}
-export class StringLiteralExpr extends LiteralExpr{}
 export class BooleanLiteralExpr extends LiteralExpr{}
 export class NullLiteralExpr extends LiteralExpr{}
 ```
 
-**输入**：继承 `LiteralExpr` 构造。**输出**：对应标记类实例。**行为**：四类字面量的空标记类；`NullLiteralExpr` 亦被工厂层复用为“缺省值”占位（无初始化的变量、无返回值的 return 等）。本提交把 `BoolLiteralExpr` 更名为 `BooleanLiteralExpr`；工厂层语义随本审查轮更新——`number` 的 `value` 存进制归一后的二进制串或 31 位分段，`string` 字面量不再产出 `StringLiteralExpr` 而是脱糖为字符码 `ArrayExpr`（详见 `frontend-parse-factory.md`）。
+**输入**：继承 `LiteralExpr` 构造。**输出**：对应标记类实例。**行为**：字面量的空标记类；`NullLiteralExpr` 亦被工厂层复用为“缺省值”占位（无初始化的变量、无返回值的 return 等）。`BoolLiteralExpr` 已更名为 `BooleanLiteralExpr`；字符串字面量不产出独立节点，而是经工厂脱糖为字符码 `ArrayExpr`（详见 `frontend-parse-factory.md`）。
 
 ### IdentifierExpr（类）
 
 ```ts
 export class IdentifierExpr extends PrimaryExpr{
     constructor(location:SourceLocation,public name:string) {
-        super(location)
+        super(location,false)
     }
 }
 ```
 
-**输入**：`name` —— 标识符原文。**输出**：`IdentifierExpr` 实例。**行为**：标识符引用节点。
+**输入**：`name` —— 标识符原文。**输出**：`IdentifierExpr` 实例。**行为**：标识符引用节点；`operation` 固定 `false`。
 
 ### ArrayExpr（类）
 
 ```ts
 export class ArrayExpr extends PrimaryExpr{
     constructor(location:SourceLocation,public elements:Expr[]) {
-        super(location)
+        super(location,false)
     }
 }
 ```
 
-**输入**：`elements` —— 数组元素表达式列表。**输出**：`ArrayExpr` 实例。**行为**：数组字面量节点。
+**输入**：`elements` —— 数组元素表达式列表。**输出**：`ArrayExpr` 实例。**行为**：数组字面量节点；`operation` 固定 `false`。
 
 ### LambdaExpr（类）
 
 ```ts
 export class LambdaExpr extends PrimaryExpr{
     constructor(location:SourceLocation,public generic:Map<string,Type>,public params:Map<string,Type>,public ret:Type,public body:Stmt) {
-        super(location)
+        super(location,false)
     }
 }
 ```
 
-**输入**：`generic`/`params` 泛型与参数表、`ret` 返回类型、`body` 函数体。**输出**：`LambdaExpr` 实例。**行为**：lambda 表达式节点，结构镜像 `Function` 声明。
+**输入**：`generic`/`params` 泛型与参数表、`ret` 返回类型、`body` 函数体。**输出**：`LambdaExpr` 实例。**行为**：lambda 表达式节点，结构镜像 `Function` 声明；`operation` 固定 `false`。
 
 ### PostfixExpr（类）
 
 ```ts
 export class PostfixExpr extends Expr{
-    constructor(location:SourceLocation,public expr:Expr) {
-        super(location)
+    constructor(location:SourceLocation,public expr:Expr,operation:boolean) {
+        super(location,operation)
     }
 }
 ```
 
-**输入**：`expr` —— 被作用的后缀操作数。**输出**：`PostfixExpr` 实例。**行为**：后缀运算基类。
+**输入**：`expr` —— 被作用的后缀操作数；`operation` —— 操作标记。**输出**：`PostfixExpr` 实例。**行为**：后缀运算基类。
 
 #### IncPostfixExpr / DecPostfixExpr（类）
 
@@ -338,57 +335,55 @@ export class IncPostfixExpr extends PostfixExpr{}
 export class DecPostfixExpr extends PostfixExpr{}
 ```
 
-**输入/输出/行为**：`expr++`、`expr--` 的空标记类。注意：前缀 `++x`/`--x` 的工厂当前也产出这两个节点（见工厂文档）。
+**输入/输出/行为**：`expr++`、`expr--` 的空标记类，`operation` 由工厂传入。注意：前缀 `++x`/`--x` 的工厂当前也产出这两个节点（见工厂文档）。
 
 #### MemberPostfixExpr（类）
 
 ```ts
 export class MemberPostfixExpr extends PostfixExpr{
     constructor(location:SourceLocation,expr:Expr,public member:string) {
-        super(location,expr)
+        super(location,expr,false)
     }
 }
 ```
 
-**输入**：`expr` 基础表达式、`member` 成员名。**输出**：`MemberPostfixExpr` 实例。**行为**：`expr.member` 成员访问节点。
+**输入**：`expr` 基础表达式、`member` 成员名。**输出**：`MemberPostfixExpr` 实例。**行为**：`expr.member` 成员访问节点；`operation` 固定 `false`。
 
 #### IndexPostfixExpr（类）
 
 ```ts
 export class IndexPostfixExpr extends PostfixExpr{
-    constructor(location:SourceLocation,expr:Expr,public index:Expr) {
-        super(location,expr)
+    constructor(location:SourceLocation,expr:Expr,public index:Expr,operation:boolean) {
+        super(location,expr,operation)
     }
 }
 ```
 
-**输入**：`expr` 基础表达式、`index` 下标表达式。**输出**：`IndexPostfixExpr` 实例。**行为**：`expr[index]` 下标访问节点。
+**输入**：`expr` 基础表达式、`index` 下标表达式、`operation` 操作标记。**输出**：`IndexPostfixExpr` 实例。**行为**：`expr[index]` 下标访问节点。
 
 #### ArgPostfixExpr（类）
 
 ```ts
 export class ArgPostfixExpr extends PostfixExpr {
-    call_target:string=''
-    add_this:string=''
-    constructor(location: SourceLocation, expr: Expr,public generic:Type[], public args: Expr[]) {
-        super(location, expr)
+    constructor(location: SourceLocation, expr: Expr,public generic:Type[], public args: Expr[],operation:boolean) {
+        super(location, expr,operation)
     }
 }
 ```
 
-**输入**：`expr` 被调表达式、`generic` 显式泛型实参列表、`args` 调用实参列表。**输出**：`ArgPostfixExpr` 实例。**行为**：`expr<泛型>(实参)` 调用节点；`call_target`、`add_this` 是两个占位字段（默认 `''`），当前无写入方。
+**输入**：`expr` 被调表达式、`generic` 显式泛型实参列表、`args` 调用实参列表、`operation` 操作标记。**输出**：`ArgPostfixExpr` 实例。**行为**：`expr<泛型>(实参)` 调用节点；本提交移除了旧占位字段 `call_target`、`add_this`。
 
 ### PrefixExpr（类）
 
 ```ts
 export class PrefixExpr extends Expr{
-    constructor(location:SourceLocation,public expr:Expr) {
-        super(location)
+    constructor(location:SourceLocation,public expr:Expr,operation:boolean) {
+        super(location,operation)
     }
 }
 ```
 
-**输入**：`expr` —— 被作用的前缀操作数。**输出**：`PrefixExpr` 实例。**行为**：前缀运算基类。
+**输入**：`expr` —— 被作用的前缀操作数；`operation` —— 操作标记。**输出**：`PrefixExpr` 实例。**行为**：前缀运算基类。
 
 #### 前缀标记类
 
@@ -397,7 +392,7 @@ export class IncPrefixExpr extends PrefixExpr{}
 export class DecPrefixExpr extends PrefixExpr{}
 export class CastPrefixExpr extends PrefixExpr{
     constructor(location:SourceLocation,expr:Expr,public cast_type:Type) {
-        super(location,expr)
+        super(location,expr,false)
     }
 }
 export class NotPrefixExpr extends PrefixExpr{}
@@ -409,31 +404,31 @@ export class DerefPrefixExpr extends PrefixExpr{}
 export class NewPrefixExpr extends PrefixExpr{}
 ```
 
-**输入/输出/行为**：`++x`、`--x`、`!x`、`-x`、`~x`、`+x`、取地址、解引用、new 的节点。除 `CastPrefixExpr`（`cast_type` 存目标类型，表示 `Type(expr)`(提交 93bbd18 起的新转型语法)）外均为空标记类；`New` 自提交 93bbd18 起有对应语法（`new` 前缀产生式）与工厂；`AddrOf`/`Deref` 仍无对应语法与工厂，仅预留类型。
+**输入/输出/行为**：`++x`、`--x`、`!x`、`-x`、`~x`、`+x`、取地址、解引用、new 的节点。除 `CastPrefixExpr`（`cast_type` 存目标类型，表示 `Type(expr)`，`operation` 固定 `false`）外均为空标记类，`operation` 由工厂传入；`New` 有对应语法与工厂；`AddrOf`/`Deref` 仍无对应语法与工厂，仅预留类型。
 
 ### BinaryExpr（类）
 
 ```ts
 export class BinaryExpr extends Expr{
-    constructor(location:SourceLocation,public left:Expr,public right:Expr,public op:string) {
-        super(location)
+    constructor(location:SourceLocation,public left:Expr,public right:Expr,public op:string,operation:boolean) {
+        super(location,operation)
     }
 }
 ```
 
-**输入**：`left`/`right` 两侧操作数、`op` 运算符原文。**输出**：`BinaryExpr` 实例。**行为**：二元运算节点；全部算术/位/逻辑/关系/相等运算共用此类，运算种类由 `op` 区分。
+**输入**：`left`/`right` 两侧操作数、`op` 运算符原文、`operation` 操作标记。**输出**：`BinaryExpr` 实例。**行为**：二元运算节点；全部算术/位/逻辑/关系/相等运算共用此类，运算种类由 `op` 区分。
 
 ### TernaryExpr（类）
 
 ```ts
 export class TernaryExpr extends Expr{
     constructor(location:SourceLocation,public cond:Expr,public left:Expr,public right:Expr) {
-        super(location)
+        super(location,false)
     }
 }
 ```
 
-**输入**：`cond` 条件、`left`/`right` 两个分支。**输出**：`TernaryExpr` 实例。**行为**：`cond ? left : right` 三目运算节点。
+**输入**：`cond` 条件、`left`/`right` 两个分支。**输出**：`TernaryExpr` 实例。**行为**：`cond ? left : right` 三目运算节点；`operation` 固定 `false`。
 
 ---
 
@@ -445,25 +440,25 @@ export class TernaryExpr extends Expr{
 
 ```ts
 export class VarDeclStmt extends Stmt{
-    constructor(location:SourceLocation,public name:string,public type:Type,public value:Expr) {
+    constructor(location:SourceLocation,public name:string,public type:Type,public value:Expr,public operation:boolean) {
         super(location)
     }
 }
 ```
 
-**输入**：`name` 变量名、`type` 声明类型、`value` 初始化表达式（缺省时工厂填 `NullLiteralExpr`）。**输出**：`VarDeclStmt` 实例。**行为**：局部变量声明语句；也是 for 循环 init 位与 foreach 脱糖产物的载体。
+**输入**：`name` 变量名、`type` 声明类型、`value` 初始化表达式（缺省时工厂填 `NullLiteralExpr`）、`operation` 操作标记。**输出**：`VarDeclStmt` 实例。**行为**：局部变量声明语句；也是 for 循环 init 位与 foreach 脱糖产物的载体；`operation` 由工厂按 `no_operation` 节点计算。
 
 ### AssignStmt（类）
 
 ```ts
 export class AssignStmt extends Stmt{
-    constructor(location:SourceLocation,public left:Expr,public right:Expr,public op:string) {
+    constructor(location:SourceLocation,public left:Expr,public right:Expr,public op:string,public operation:boolean) {
         super(location)
     }
 }
 ```
 
-**输入**：`left`/`right` 两侧表达式、`op` 赋值运算符原文（`=`、`+=`、`<<=` 等）。**输出**：`AssignStmt` 实例。**行为**：赋值语句节点。
+**输入**：`left`/`right` 两侧表达式、`op` 赋值运算符原文（`=`、`+=`、`<<=` 等）、`operation` 操作标记。**输出**：`AssignStmt` 实例。**行为**：赋值语句节点。
 
 ### ExprStmt（类）
 
@@ -668,7 +663,7 @@ export class ListStmt extends Stmt{
 
 ### Command / Operand（基类）
 
-`Command`/`Operand` 均实现 `SAsmASTNode`，仅携带 `location` 与 `type`。命令子类按助记符一一对应（Decl/Ret/Int/IntSet/IntGet/Await/Alloc/Delete/Push/Lock/Unlock 等），操作数子类见 operand.ts（字面量、一元/二元、类型转换、索引、调用等）。
+`Command`/`Operand` 均实现 `SAsmASTNode`，携带 `location` 与 `type`（`Operand` 旧字段 `left_value` 已移除）。命令子类按助记符一一对应（Decl/Ret/Int/IntSet/IntGet/Await/Alloc/Delete/Push/Lock/Unlock 等），操作数子类见 operand.ts（字面量、一元/二元、类型转换、索引、调用等）。
 
 ### PushCommand / LockCommand / UnlockCommand（类，提交 93bbd18 新增）
 
@@ -684,6 +679,19 @@ export class UnlockCommand extends Command{}
 
 **输入**：`operand` 操作数（Unlock 无操作数）。**输出**：对应命令节点。**行为**：栈推送、加锁与解锁命令；与文法层 `push/lock/unlock` 产生式对应。
 
+### DeclCommand / AssignCommand
+
+```ts
+export class DeclCommand extends Command{
+    constructor(location:SourceLocation,public name:string,public type:Type,public operand:LiteralOperand,public operation:boolean) {...}
+}
+export class AssignCommand extends Command{
+    constructor(location:SourceLocation,public left:Operand,public right:Operand,public operation:boolean) {...}
+}
+```
+
+**行为**：`operation` 为本提交新增的操作标记；`DeclCommand` 的 `operand` 已公共可读（93bbd18 起）；`AssignCommand` 的左右操作数字段本轮由旧的 `name`/`operand` 更名为 `left`/`right`，与文法 `left/right` 及工厂语义一致。
+
 ### PopOperand（类，提交 93bbd18 新增）
 
 ```ts
@@ -692,15 +700,20 @@ export class PopOperand extends CommandOperand{}
 
 **行为**：`pop` 操作数空标记类；对应文法 `pop` 产生式。
 
-### DeclCommand
+### 操作数 operation 字段
 
-构造参数 `operand` 补充 `public` 修饰（提交 93bbd18），decl 命令的操作数自此可从节点读取。
+`CommandOperand` 新增 `public operation:boolean` 构造参数，子类按需传递：
+
+- **可通过文法标记切换**：`UnaryOperand` 及其子类（`AddrOf/DerefOf/Minus/Not/Plus/BitNot/PostInc/PostDec/PreInc/PreDec`）构造参数带 `operation`；`IndexOperand`、`CallOperand`、`BinaryOperand` 构造参数带 `operation`。`BinaryOperand` 自本提交起改为继承 `CommandOperand`。
+- **固定 `false`**：`AllocOperand`、`TypeCastOperand`、`MemberOperand`（文法未提供 `operator` 标记入口）。
+- `LiteralOperand` 子类不携带 `operation` 字段。
 
 ## 已知行为注意点
 
-1. **已修复（本轮补丁）**：Class 构造参数 `implement_` 已声明为公共属性字段，实现类型信息可经 `implement_` 访问（回归测试见 `factory/slang/test/class_implements.test.ts`）。
+1. **已修复**：Class 构造参数 `implement_` 已声明为公共属性字段，实现类型信息可经 `implement_` 访问（回归测试见 `factory/slang/test/class_implements.test.ts`）。
 2. **字段同名异义**：`Variable`、`VarDeclStmt` 的 `type` 参数属性覆盖了 `SlangASTNode` 约定的“语义类型回填位”；这两个节点上 `type` 表示声明类型。后续阶段若向 `type` 回填，会覆盖声明类型。
-3. **预留字段无人写入**：`Expr.operation`、`Expr.cast`、`ArgPostfixExpr.call_target`、`ArgPostfixExpr.add_this` 默认空字符串，当前前端没有任何代码写入；`AddrOfPrefixExpr`、`DerefPrefixExpr`、`NewPrefixExpr` 只有节点定义，语法与工厂均未实现。
+3. **operation 已启用**：`Expr.operation` 与 SASM `CommandOperand`/`DeclCommand`/`AssignCommand` 的 `operation` 均为布尔字段，由文法可选 `no_operation` 节点（`operator` 关键字标记）驱动工厂写入；旧字符串 `cast`、`ArgPostfixExpr.call_target`/`add_this`、`Operand.left_value` 已移除。`AddrOfPrefixExpr`、`DerefPrefixExpr` 仍只有节点定义，语法与工厂均未实现。
 4. **value 存原文**：`LiteralExpr.value` 保存 token 原文——字符串字面量带引号，布尔字面量为 `'true'/'false'` 字符串，数值不转数字；转换责任在使用方。
 5. **NullLiteralExpr 双重身份**：既是 `null` 字面量节点，又被工厂用作“缺失初始化/返回值/分支”的占位，下游不能仅凭该节点类型断定源码里写过 `null`。
 6. **File.children 只装 Module**：类型标注为 `Module[]`，工厂层也只保留 Module（非模块成员报 error 后被过滤掉）。
+7. **SAsmFile.zones 实为 Define 列表**：`SAsmFile` 构造参数命名 `zones:Define[]`，工厂把 `file` 的 `defines` 结果填入该字段；`Define.command` 字段实际承载 `Zone[]`（命名沿用旧声明），读取时需注意层级。

@@ -1,5 +1,6 @@
-import {describe, expect, test} from 'vitest'
-import {ParseTool} from '../tool'
+import {describe, expect, test, vi} from 'vitest'
+import {ParseTool, ToolError} from '../tool'
+import {ParseLogger} from '../logger'
 import {token} from './helper'
 
 describe('ParseTool 游标', () => {
@@ -34,5 +35,21 @@ describe('ParseTool 游标', () => {
         tool.next()
         expect(tool.now()).toBeUndefined()
         expect(tool.peek()).toBeUndefined()
+    })
+
+    test('now_line在流末尾返回空位置不崩溃', () => {
+        const tool = new ParseTool([token('a')])
+        tool.next()
+        expect(tool.now_line()).toMatchObject({file: '', line: [], text: ''})
+    })
+
+    test('ParseTool使用注入的logger且ToolError写入该实例', () => {
+        const logger = new ParseLogger()
+        const auto = vi.spyOn(logger, 'auto').mockImplementation(() => {})
+        const tool = new ParseTool([token('a')], logger)
+        expect(tool.logger).toBe(logger)
+        ToolError(tool, true)
+        expect(auto).toHaveBeenCalledTimes(1)
+        auto.mockRestore()
     })
 })

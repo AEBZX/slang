@@ -18,7 +18,7 @@ import {
     TernaryExpr
 } from '../../../../ast/slang/expr'
 import {NumberType} from '../../../../ast/type'
-import {aliasOf, buildDirect, ident, nodeOf, numberType, repeatOf, token, tokNode} from './helper'
+import {aliasOf, buildDirect, ident, noOperationNode, nodeOf, numberType, repeatOf, token, tokNode} from './helper'
 
 function entry(data: MatchResult) {
     return buildDirect(data)
@@ -65,6 +65,21 @@ describe('slang expr 工厂', () => {
         expect(result.op).toBe('+')
         expect(result.left).toBeInstanceOf(IdentifierExpr)
         expect(result.right).toBeInstanceOf(IdentifierExpr)
+        expect(result.operation).toBe(true)
+    })
+
+    test('binary的operation标记由no_operation节点决定', () => {
+        const data = nodeOf('binary', [
+            noOperationNode(),
+            aliasOf(ident('a'), 'left'),
+            tokNode('op', token('+', TokenType.SYMBOL)),
+            aliasOf(ident('b'), 'right')
+        ])
+        const result = entry(data) as BinaryExpr
+        expect(result).toBeInstanceOf(BinaryExpr)
+        expect(result.operation).toBe(false)
+        expect((result.left as IdentifierExpr).name).toBe('a')
+        expect((result.right as IdentifierExpr).name).toBe('b')
     })
 
     test('ternary工厂按cond与left/right顺序构建三段', () => {

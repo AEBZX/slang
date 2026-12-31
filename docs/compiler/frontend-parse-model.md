@@ -3,7 +3,7 @@
 - 模块路径：`compiler/src/core/frontend/parse`（`model.ts` 与 `utils/`）
 - 职责：定义解析管线的公共数据契约（`MatchResult`/`Grammar`/`ParseStream`/`Factory`/`ASTFactory`），并提供组合子语法引擎、AST 工厂调度器、源码位置合并、解析日志器与 token 流游标。
 - 签名照抄自源码；`Token = { type, value, location }` 来自 `lex/tokenizer/model.ts`，`SourceLocation = { file, line:number[], text }` 来自 `core/infrastructure/logger.ts`。
-- 本文档对应已提交 HEAD（93bbd18）+ `cr_workspace/fix.patch` 之后的状态；文中「已知缺陷」小节记录引擎级、需作者决策的问题。
+- 本文档对应已提交 HEAD（fb269bc）+ 本轮 `cr_workspace/fix.patch` 之后的状态；文中「已知缺陷」小节记录引擎级、需作者决策的问题。
 
 ---
 
@@ -56,6 +56,7 @@ export interface Grammar{
 
 ```ts
 export interface ParseStream{
+    index:number
     now_line():SourceLocation
     now():Token
     next():Token
@@ -67,7 +68,7 @@ export interface ParseStream{
 }
 ```
 
-**输入**：无。**输出/行为**：token 流游标抽象——`now/next/peek` 读游标及后继，`backup/restore/clean` 为备份栈的压栈/回退/弹栈不回退，`now_line` 取当前 token 位置，`logger` 供失配报错。实现见 `ParseTool`（生产）与各测试目录 `TestStream`。
+**输入**：无。**输出/行为**：token 流游标抽象——`index` 为当前游标位置（供 `CallGrammar` 左递归活动保护按 `rule_name:index` 建键），`now/next/peek` 读游标及后继，`backup/restore/clean` 为备份栈的压栈/回退/弹栈不回退，`now_line` 取当前 token 位置，`logger` 供失配报错。实现见 `ParseTool`（生产）与各测试目录 `TestStream`。
 
 ### Factory（接口）
 
@@ -80,6 +81,18 @@ export interface Factory{
 ```
 
 **行为**：`EntrySet` 设定构建入口；`Register` 登记「语法名 → 工厂」；`Build` 自入口递归构建，子结果按其 `name` 分发到已注册工厂，未注册名返回 `null`。
+
+### ParseResult（类型，本提交新增）
+
+```ts
+export type ParseResult={
+    readonly slang_ast:SlangFile[]
+    readonly sasm_ast:SAsmFile[]
+    readonly slib_symbol:SlangFile[]
+}
+```
+
+**行为**：`ParseDriver`（`driver/frontend.parse.ts`）的输出契约——Slang 源文件 AST、SASM 源文件 AST、以及各 `.slib` 符号表分词后经 Slang 文法解析出的 `SlangFile` 列表。
 
 ---
 
@@ -111,13 +124,17 @@ export interface Factory{
 
 ### WhileGrammar（$.w）
 
-**签名**：`$.w(name:string,data:Grammar,split:GrammarParam)`。**行为**：`data (split data)*`；首项失配返回空节点，首项成功后循环消耗分隔符与后续项；项以索引键+名称/别名键登记，token 项与复合项都进 `child`。分隔符后项失配则整体返回 `null`。
+**签名**：`$.w(name:string,data:Grammar,split:GrammarParam)`。**行为**：`data (split data)*`；首项失配返回空节点，首项成功后循环消耗分隔符与后续项；复合项以索引键+名称/别名键登记进 `child`，裸 token 项只以 `'0'/'1'/...` 键登记进结果的 `token` 映射（不写名称/别名键，消费方如 sasm `DefineFactory` 直接从 token 节点 `data.value` 取值）。分隔符后项失配则整体返回 `null`。
 
 ### CallGrammar（$.u）
 
-**签名**：`$.u(name:string,rule_name:string)`；`set_rule(name,rule)` 登记规则。**行为**：按 `rule_name` 查表调用，命中后把结果 `alias` 覆写为自身 `name`。
+**签名**：`$.u(name:string,rule_name:string)`；`set_rule(name,rule)` 登记规则；`static std:CallGrammar|null`。**行为**：按 `rule_name` 查表调用，命中后把结果 `alias` 覆写为自身 `name`。
 
-**已知缺陷（引擎级，需作者决策，见审查报告）**：`rule_list` 是实例私有 Map，`$.u` 在文法声明期创建的每个实例各持空表——只有被 `*_rule_register` 直接注册的根实例能解析规则，文法内部相互引用（`$.u('type','type')`、`$.u('stmt','stmt')`、`$.u('children','block')` 等）恒返回 `null`。若改为共享规则表，又因 postfix/prefix/stmt/type 存在经 $.u 的左递归而无终止手段（栈溢出），需要引入带记忆化的左递归处理或改文法为直接嵌入/右递归。
+**本轮变化与修复**：
+
+- 新增静态规则表 `CallGrammar.std`：`match` 在 `std!=null` 时改用 `std.rule_list`，文法内部经 `$.u` 的相互引用（`$.u('type','type')`、`$.u('children','block')`、`$.u('command','command')` 等）由此可解析。`ParseDriver` 的 `GrammarDriver` 在每阶段保存/恢复旧 `std`，避免污染外部。
+- 共享规则表会激活 `postfix`/`prefix`/`stmt`/`type` 中的左递归。当前加入**左递归活动保护**：按 `ParseStream` 对象维护活动集合，键为 `` `${rule_name}:${tool.index}` ``；同一规则在同一位置重入时直接返回 `null`，并在 `finally` 中移除键，使解析失败后游标仍可回退到兜底分支，避免栈溢出。
+- **未修复（需作者决策，作者将自行处理）**：左递归产生式本身仍无法匹配左递归形式（如 `x++`、`x.y`、`a[i]`、`a(...)`、`Foo*` 后缀），只是不再无限递归；完整支持需要记忆化左递归算法或重写文法为迭代形式。`ParseStream` 类型因此新增 `index` 字段。
 
 ### AliasGrammar（$.a）
 
@@ -129,7 +146,7 @@ export interface Factory{
 
 ### SFactory
 
-**签名**：`new SFactory()`；`EntrySet(factory:SlangASTFactory)`；`Register(name,factory)`；`Build(data)`。**行为**：`Build` 自入口递归构建，内部 `build` 闭包按 `result.name` 查表分发，未注册返回 `null`；入口未设置时记错误日志并 `flush()`（`process.exit(114514)` 为刻意设计）。`EntrySet/Register` 返回自身支持链式注册（本提交由 `SlangFactory` 更名，各 `*_factory_register` 签名改为 `Factory` 接口）。
+**签名**：`new SFactory(logger:ParseLogger)`；`EntrySet(factory:SlangASTFactory)`；`Register(name,factory)`；`Build(data)`。**行为**：构造时注入 `ParseLogger`（本提交由无参构造改为外部注入，便于 driver 统一收集日志；各测试 helper 已适配）；`Build` 自入口递归构建，内部 `build` 闭包按 `result.name` 查表分发，未注册返回 `null`；入口未设置时记错误日志并 `flush()`（`process.exit(114514)` 为刻意设计）。`EntrySet/Register` 返回自身支持链式注册（各 `*_factory_register` 签名为 `Factory` 接口）。
 
 ---
 
@@ -145,11 +162,17 @@ export interface Factory{
 
 ### ParseTool
 
-**签名**：`new ParseTool(token_list:Token[])`，实现 `ParseStream`。**行为**：`now` 读当前、`next` 返回当前并后移（补丁修复：此前 `++this.index` 先移后取，消耗记录错位一个 token）、`backup/restore/clean` 维护 `_backup` 栈。
+**签名**：`new ParseTool(token_list:Token[], logger:ParseLogger=new ParseLogger())`，实现 `ParseStream`。**行为**：`now` 读当前、`next` 返回当前并后移（补丁修复：此前 `++this.index` 先移后取，消耗记录错位一个 token）、`backup/restore/clean` 维护 `_backup` 栈。`logger` 可注入（本轮修复：`GrammarDriver` 注入 `ParseDriver` 创建的共享 `ParseLogger`，文法失配日志不再落到独立的默认 logger）。
+
+**本轮修复**：`now_line()` 改为 `this.now()?.location ?? {file:'',line:[],text:''}`。此前在流末尾 `now()` 为 `undefined` 时调用 `now().location` 抛 TypeError，ParseDriver 解析到文件结束触发 `ToolError` 即崩溃（由 `utils/test/tool.test.ts` 与 `driver/test/frontend.parse.test.ts` 验证）。
 
 ### ToolError(tool,error:boolean)
 
-**行为**：`error` 为真时经 `tool.logger.auto(ParseError(tool.now_line(), tool.now()?.value ?? ''))` 记录「无法解析的token」（补丁修复：流末尾 `now()` 为 undefined 时的崩溃）。
+**行为**：`error` 为真时经 `tool.logger.auto(ParseError(tool.now_line(), tool.now()?.value ?? ''))` 记录「无法解析的token」。
+
+### 关联修复：TokenizerTool.now_line（`lex/tokenizer/util.ts`）
+
+**行为**：不再在 `peek()==null` 时返回 `null`，改为返回 `this.code.split('\n')[this.line - 1] ?? null`。此前文件末尾 token 的 `location.text` 为 `null`，使 `parse/utils/location.ts` 的 `merge` 调用 `text.split('\n')` 崩溃；修复后末尾 token 位置携带所在行文本（`driver/test/frontend.parse.test.ts`、`lex/preprocessing/test/slib.test.ts` 覆盖）。
 
 ---
 
@@ -163,7 +186,7 @@ export interface Factory{
 
 ## 已知行为注意点
 
-1. **CallGrammar 规则表未共享 + 左递归无终止**（引擎级）：见上文 CallGrammar 小节与审查报告。当前后果：文法内部经 `$.u` 的相互引用全部失效，依赖它的产生式（`var_decl` 的类型、`list/try/lock/if/while/for` 的子语句、模块 children、调用后缀 `arg`、泛型实参等）在真实 token 流上无法完整解析。
-2. **类型后缀文法被遮蔽**（文法级）：`TypeGrammar` 有序选择中 `number_type`/`boolean_type`/`void_type` 位于 `pointer_type`/`ref_type`/`array_type` 之前，`number *`/`number &`/`number []` 在顶层恒命中基础类型分支，后缀操作符被遗留。需把后缀形式改写为不回指自身的基础类型+循环折叠（涉及工厂折叠逻辑），归作者决策。
-3. `stmt` 的 `stmt_data` 内含 `$.u('stmt','stmt')` 自引用，配合缺陷 1 目前恒失败；`stmt_line` 的其他分支不受影响。
-4. 测试侧 `TestStream`（各 test/helper.ts）已实现与 `ParseTool` 一致的游标语义，且 `now_line` 对流末尾做了空位置兜底。
+1. **CallGrammar 共享规则表 + 左递归活动保护**（引擎级，作者自行处理）：`CallGrammar.std` 使文法内 `$.u` 引用可用，但活动保护让左递归规则直接失败而不是展开，因此 `postfix`/`prefix`/`stmt`/`type` 的左侧自引用形式（成员访问、下标、调用、前后缀自增、指针/引用/数组后缀类型）仍无法解析；需要记忆化左递归或迭代化改写。相关既有测试保持 `test.skip`。
+2. **表达式文法回溯开销**：十层二元优先级每层对每个运算符备选都重新解析左操作数，且所有备选都带 `no_operation` 可选段；真实驱动解析表达式仍可能存在指数级回溯（现有 `grammar/slang/test/expr.test.ts` 单项断言耗时百毫秒级），属文法结构问题，建议后续合并运算符集合或缓存。
+3. **ParseTool.logger 已支持注入共享**：`ParseTool` 构造可选注入 `ParseLogger`（缺省仍为独立 `new ParseLogger()`），`ParseDriver` 的 `GrammarDriver` 现把 driver 的 `ParseLogger` 注入 `ParseTool`，文法失配日志与工厂日志汇总到同一 logger。`ParseDriver` 本身仍未调用 `flush()`。
+4. 测试侧 `TestStream`（各 test/helper.ts）已实现与 `ParseTool` 一致的游标语义与 `index` 字段，且 `now_line` 对流末尾做了空位置兜底。

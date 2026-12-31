@@ -1,5 +1,6 @@
 import {describe, expect, test, vi} from 'vitest'
 import {SFactory} from '../factory'
+import {ParseLogger} from '../logger'
 import {SlangASTNode} from '../../../ast/decl'
 import {MatchResult} from '../../model'
 import {IdentifierExpr} from '../../../ast/slang/expr'
@@ -20,26 +21,26 @@ function mockExit() {
 describe('SFactory 构建', () => {
     test('未注册入口时build报错并返回null', () => {
         const exitMock = mockExit()
-        const factory = new SFactory()
+        const factory = new SFactory(new ParseLogger())
         expect(() => factory.Build(matchOf('file'))).toThrow('114514')
         expect(exitMock).toHaveBeenCalledWith(114514)
         exitMock.mockRestore()
     })
 
     test('未注册名字的match构建为null', () => {
-        const factory = new SFactory()
+        const factory = new SFactory(new ParseLogger())
         factory.EntrySet((data, _logger, build) => build(data) as SlangASTNode | null)
         expect(factory.Build(matchOf('unknown'))).toBeNull()
     })
 
     test('空名match无法命中工厂', () => {
-        const factory = new SFactory()
+        const factory = new SFactory(new ParseLogger())
         factory.EntrySet((data, _logger, build) => build(data) as SlangASTNode | null)
         expect(factory.Build(matchOf(''))).toBeNull()
     })
 
     test('按注册名递归构建子节点', () => {
-        const factory = new SFactory()
+        const factory = new SFactory(new ParseLogger())
         factory.Register('identifier', (data, _logger, _build) =>
             new IdentifierExpr({file: 'test', line: [1], text: 'x'}, data?.token.get('name')?.value ?? ''))
         const child = matchOf('identifier')

@@ -34,6 +34,7 @@ const OutGrammar=$.s('out','out')
 const IntGetGrammar=$.s('int_get','int_get')
 const AllocGrammar=$.s('alloc','alloc',$.u('size','literal_operand'))
 const IndexGrammar=$.s('index',$.c('no_operation',$.s('no_operator','operator')),'index',$.a('operand',LiteralGrammar),$.u('index','operand'))
+const MemberGrammar=$.s('member','member',$.u('operand','operand'),$.t('name',TokenType.IDENTIFIER))
 const ArgGrammar=$.s('call',
     $.c('no_operation',$.s('no_operator','operator')),
     'call',
@@ -86,6 +87,7 @@ const OperandGrammar=$.o('operand',
     IntGetGrammar,
     AllocGrammar,
     IndexGrammar,
+    MemberGrammar,
     ArgGrammar,
     BinaryGrammar
 )

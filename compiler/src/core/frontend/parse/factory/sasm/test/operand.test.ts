@@ -10,6 +10,7 @@ import {
     IdentifierOperand,
     IndexOperand,
     IntGetOperand,
+    MemberOperand,
     MinusOperand,
     NotOperand,
     NullLiteralOperand,
@@ -26,7 +27,7 @@ import {
 } from '../../../../ast/sasm/operand'
 import {NumberType} from '../../../../ast/type'
 import {TokenType} from '../../../../lex/tokenizer/model'
-import {aliasOf, buildDirect, ident, nodeOf, numberType, repeatOf, token, tokNode} from './helper'
+import {aliasOf, buildDirect, ident, noOperationNode, nodeOf, numberType, repeatOf, token, tokNode} from './helper'
 
 const NUM = TokenType.NUMBER
 const SYM = TokenType.SYMBOL
@@ -113,5 +114,25 @@ describe('sasm operand 工厂', () => {
         expect(result.generic[0]).toBeInstanceOf(NumberType)
         expect(result.args).toHaveLength(1)
         expect(result.args[0]).toBeInstanceOf(IdentifierOperand)
+    })
+
+    test('一元命令操作数的operation标记由no_operation节点决定', () => {
+        const address = (marker: boolean) => buildDirect(nodeOf('address', [
+            ...(marker ? [noOperationNode()] : []),
+            aliasOf(tokNode('number', token('1', NUM)), 'operand')
+        ])) as AddrOfOperand
+        expect(address(false).operation).toBe(true)
+        expect(address(true).operation).toBe(false)
+        expect((address(true).value as NumberLiteralOperand).data).toBe('1')
+    })
+
+    test('member工厂捕获值与成员名', () => {
+        const result = buildDirect(nodeOf('member', [
+            aliasOf(ident('x'), 'operand'),
+            tokNode('name', token('field'))
+        ])) as MemberOperand
+        expect(result).toBeInstanceOf(MemberOperand)
+        expect(result.value).toBeInstanceOf(IdentifierOperand)
+        expect(result.name).toBe('field')
     })
 })

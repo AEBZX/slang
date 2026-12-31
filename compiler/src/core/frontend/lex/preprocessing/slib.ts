@@ -2,6 +2,7 @@ import {SLibData} from './model'
 import {code} from 'rolldown/filter'
 import {LexLogger} from '../util'
 import {lexer} from '../tokenizer/lexer'
+import {TokenType} from '../tokenizer/model'
 //slib只释放定义和映射表
 export const SLIB_START = 'SLIB'
 const SLIB_START_SIZE=Buffer.byteLength(SLIB_START,'utf8')
@@ -46,6 +47,7 @@ export function slibDecode(filename:string,slib:Buffer, logger:LexLogger):SLibDa
     const code_start=symbol_start+symbol_length
     const mapping=slib.subarray(mapping_start,symbol_start).toString('utf-8')
     const symbol=lexer(filename,slib.subarray(symbol_start,code_start).toString('utf-8'))
+        .filter(token=>token.type!=TokenType.EOF&&token.type!=TokenType.COMMENT)
     const code=slib.subarray(code_start,slib.length)
     return {
         lib:code,

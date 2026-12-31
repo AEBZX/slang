@@ -18,7 +18,7 @@ import {
 import {IdentifierOperand, NullLiteralOperand, NumberLiteralOperand} from '../../../../ast/sasm/operand'
 import {AutoType, NumberType} from '../../../../ast/type'
 import {TokenType} from '../../../../lex/tokenizer/model'
-import {aliasOf, buildDirect, ident, nodeOf, numberType, numOperand, token, tokNode} from './helper'
+import {aliasOf, buildDirect, ident, noOperationNode, nodeOf, numberType, numOperand, token, tokNode} from './helper'
 
 const NUM = TokenType.NUMBER
 
@@ -74,9 +74,32 @@ describe('sasm command 工厂', () => {
         ])
         const result = buildDirect(data) as AssignCommand
         expect(result).toBeInstanceOf(AssignCommand)
-        //AssignCommand字段即name/operand(旧AST声明),分别承载左右操作数
-        expect(result.name).toBeInstanceOf(IdentifierOperand)
-        expect(result.operand).toBeInstanceOf(IdentifierOperand)
+        expect(result.left).toBeInstanceOf(IdentifierOperand)
+        expect(result.right).toBeInstanceOf(IdentifierOperand)
+        expect(result.operation).toBe(true)
+    })
+
+    test('decl与assign的operation标记由no_operation节点决定', () => {
+        const decl = (marker: boolean) => {
+            const data = nodeOf('decl', [
+                ...(marker ? [noOperationNode()] : []),
+                aliasOf(numberType(), 'type'),
+                tokNode('name', token('a')),
+                aliasOf(tokNode('number', token('1', NUM)), 'operand')
+            ])
+            return buildDirect(data) as DeclCommand
+        }
+        expect(decl(false).operation).toBe(true)
+        expect(decl(true).operation).toBe(false)
+        expect(decl(true).operand).toBeInstanceOf(NumberLiteralOperand)
+
+        const assign = (marker: boolean) => buildDirect(nodeOf('assign', [
+            ...(marker ? [noOperationNode()] : []),
+            aliasOf(ident('x'), 'left'),
+            aliasOf(ident('y'), 'right')
+        ])) as AssignCommand
+        expect(assign(false).operation).toBe(true)
+        expect(assign(true).operation).toBe(false)
     })
 
     test('operand_command工厂包裹单个操作数', () => {

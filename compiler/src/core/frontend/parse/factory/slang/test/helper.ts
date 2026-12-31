@@ -1,6 +1,7 @@
 import {MatchResult} from '../../../model'
 import {SlangASTNode} from '../../../../ast/decl'
 import {SFactory} from '../../../utils/factory'
+import {ParseLogger} from '../../../utils/logger'
 import {Token, TokenType} from '../../../../lex/tokenizer/model'
 import {block_factory_register} from '../block'
 import {expr_factory_register} from '../expr'
@@ -57,6 +58,10 @@ export function modifierMatch(values: string[]): MatchResult {
     return repeatOf('modifier', values.map(value => tokNode('modifier', token(value), 'modifier_data')))
 }
 
+export function noOperationNode(): MatchResult {
+    return nodeOf('no_operation', [nodeOf('no_operator', [tokNode('operator', token('operator'))])])
+}
+
 export function numberType(): MatchResult {
     return nodeOf('number_type', [])
 }
@@ -77,7 +82,7 @@ export function bodyList(): MatchResult {
 }
 
 export function makeFactory(): SFactory {
-    const factory = new SFactory()
+    const factory = new SFactory(new ParseLogger())
     block_factory_register(factory)
     expr_factory_register(factory)
     stmt_factory_register(factory)

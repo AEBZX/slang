@@ -1,6 +1,7 @@
 import {describe, expect, test} from 'vitest'
 import {operand_rule_register} from '../operand'
 import {TokenType} from '../../../../lex/tokenizer/model'
+import {CallGrammar} from '../../../utils/grammar'
 import {callOf, createStream, token} from './helper'
 
 describe('sasm operand 语法', () => {
@@ -33,6 +34,21 @@ describe('sasm operand 语法', () => {
             const result = callOf(rule => operand_rule_register(rule), 'operand').match(stream)
             expect(result).toMatchObject({name: word})
             expect(stream.index).toBe(1)
+        }
+    })
+
+    test('member捕获操作数与成员名', () => {
+        const {stream} = createStream([token('member'), token('%'), token('x'), token('field')])
+        const grammar = callOf(rule => operand_rule_register(rule), 'operand')
+        CallGrammar.std = grammar
+        try {
+            const result = grammar.match(stream)
+            expect(result).toMatchObject({name: 'member'})
+            expect(result?.child.get('operand')?.name).toBe('identifier')
+            expect(result?.token.get('name')?.value).toBe('field')
+            expect(stream.index).toBe(4)
+        } finally {
+            CallGrammar.std = null
         }
     })
 

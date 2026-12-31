@@ -43,6 +43,22 @@ describe('slang 表达式语法', () => {
         expect(stream.index).toBe(1)
     })
 
+    test('operator关键字在二元表达式上标记no_operation', () => {
+        const {stream} = createStream([
+            token('operator'),
+            token('1', TokenType.NUMBER),
+            token('+', SYM),
+            token('2', TokenType.NUMBER),
+        ])
+        const result = exprGrammar().match(stream)
+        expect(result).toMatchObject({name: 'binary'})
+        expect(result?.child.get('left')?.name).toBe('number')
+        expect(result?.child.get('right')?.name).toBe('number')
+        expect(result?.token.get('op')?.value).toBe('+')
+        expect(result?.child.get('no_operation')?.child.size).toBeGreaterThan(0)
+        expect(stream.index).toBe(4)
+    })
+
     test.skip('成员访问捕获成员名', () => {
         //skip原因:成员链经$.u('expr','postfix')引用规则,CallGrammar实例规则表未共享,引用恒为null(引擎级缺陷,见审查报告)
         const {stream} = createStream([token('a'), token('.', SYM), token('b')])

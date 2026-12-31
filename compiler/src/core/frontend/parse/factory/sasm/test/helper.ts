@@ -1,10 +1,12 @@
 import {MatchResult} from '../../../model'
 import {SlangASTNode} from '../../../../ast/decl'
 import {SFactory} from '../../../utils/factory'
+import {ParseLogger} from '../../../utils/logger'
 import {Token, TokenType} from '../../../../lex/tokenizer/model'
 import {command_factory_register} from '../command'
 import {operand_factory_register} from '../operand'
 import {type_factory_register} from '../../type'
+import {zone_factory_register} from '../zone'
 
 export const TEST_FILE = 'test'
 export function token(value: string, type: TokenType = TokenType.IDENTIFIER, line: number = 1): Token {
@@ -66,11 +68,16 @@ export function numOperand(): MatchResult {
     return aliasOf(tokNode('number', token('1', TokenType.NUMBER)), 'operand')
 }
 
+export function noOperationNode(): MatchResult {
+    return nodeOf('no_operation', [nodeOf('no_operator', [tokNode('operator', token('operator'))])])
+}
+
 export function makeFactory(): SFactory {
-    const factory = new SFactory()
+    const factory = new SFactory(new ParseLogger())
     command_factory_register(factory)
     operand_factory_register(factory)
     type_factory_register(factory)
+    zone_factory_register(factory)
     return factory
 }
 

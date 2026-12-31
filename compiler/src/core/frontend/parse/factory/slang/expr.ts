@@ -73,73 +73,43 @@ const LambdaFactory:SlangASTFactory=(data, logger, build)=>{
     const body=generate<Stmt>(data,'stmt',build)!
     return new LambdaExpr(location(data),generic,param,ret_type,body)
 }
-const PostIncFactory:SlangASTFactory=(data, logger, build)=>{
-    const expr=generate<Expr>(data,'expr',build)!
+const PostfixFactory:SlangASTFactory=(data, logger, build)=>{
+    let expr=generate<Expr>(data,'primary',build)!
+    const fix_list=child_get<MatchResult>(data,'fix_list')
     const operation=!has_child(data,'no_operation')
-    return new IncPostfixExpr(location(data),expr,operation)
+    each_child(fix_list,(index,item)=>{
+        if(item.name=='inc')
+            expr=new IncPostfixExpr(location(data),expr,operation)
+        if(item.name=='dec')
+            expr=new DecPostfixExpr(location(data),expr,operation)
+        if(item.name=='index')
+            expr=new IndexPostfixExpr(location(data),expr,generate<Expr>(item,'index',build)!,operation)
+        if(item.name=='member')
+            expr=new MemberPostfixExpr(location(data),expr,token_get(item,'name')!)
+        if(item.name=='arg')
+            expr=new ArgPostfixExpr(location(data),expr,DoGenericData(item,build),DoParamData(item,build),operation)
+    })
+    return expr
 }
-const PostDecFactory:SlangASTFactory=(data, logger, build)=>{
-    const expr=generate<Expr>(data,'expr',build)!
+const PrefixFactory:SlangASTFactory=(data, logger, build)=>{
+    let expr=generate<Expr>(data,'primary',build)!
+    const prefix_list=child_get<MatchResult>(data,'prefix_list')
     const operation=!has_child(data,'no_operation')
-    return new DecPostfixExpr(location(data),expr,operation)
-}
-const IndexFactory:SlangASTFactory=(data, logger, build)=>{
-    const expr=generate<Expr>(data,'expr',build)!
-    const index=generate<Expr>(data,'index',build)!
-    const operation=!has_child(data,'no_operation')
-    return new IndexPostfixExpr(location(data),expr,index,operation)
-}
-const MemberFactory:SlangASTFactory=(data, logger, build)=>{
-    const expr=generate<Expr>(data,'expr',build)!
-    const member=token_get(data,'name')!
-    return new MemberPostfixExpr(location(data),expr,member)
-}
-const ArgFactory:SlangASTFactory=(data, logger, build)=>{
-    const expr=generate<Expr>(data,'expr',build)!
-    const generic=DoGenericData(data,build)
-    const param=DoParamData(data,build)
-    const operation=!has_child(data,'no_operation')
-    return new ArgPostfixExpr(location(data),expr,generic,param,operation)
-}
-const PreIncFactory:SlangASTFactory=(data, logger, build)=>{
-    const expr=generate<Expr>(data,'expr',build)!
-    const operation=!has_child(data,'no_operation')
-    return new IncPostfixExpr(location(data),expr,operation)
-}
-const PreDecFactory:SlangASTFactory=(data, logger, build)=>{
-    const expr=generate<Expr>(data,'expr',build)!
-    const operation=!has_child(data,'no_operation')
-    return new DecPostfixExpr(location(data),expr,operation)
-}
-const CastFactory:SlangASTFactory=(data, logger, build)=>{
-    const expr=generate<Expr>(data,'expr',build)!
-    const type=generate<Type>(data,'type',build)!
-    return new CastPrefixExpr(location(data),expr,type)
-}
-const NotFactory:SlangASTFactory=(data, logger, build)=>{
-    const expr=generate<Expr>(data,'expr',build)!
-    const operation=!has_child(data,'no_operation')
-    return new NotPrefixExpr(location(data),expr,operation)
-}
-const BitNotFactory:SlangASTFactory=(data, logger, build)=>{
-    const expr=generate<Expr>(data,'expr',build)!
-    const operation=!has_child(data,'no_operation')
-    return new BitNotPrefixExpr(location(data),expr,operation)
-}
-const PlusFactory:SlangASTFactory=(data, logger, build)=>{
-    const expr=generate<Expr>(data,'expr',build)!
-    const operation=!has_child(data,'no_operation')
-    return new PlusPrefixExpr(location(data),expr,operation)
-}
-const MinusFactory:SlangASTFactory=(data, logger, build)=>{
-    const expr=generate<Expr>(data,'expr',build)!
-    const operation=!has_child(data,'no_operation')
-    return new MinusPrefixExpr(location(data),expr,operation)
-}
-const NewFactory:SlangASTFactory=(data, logger, build)=>{
-    const expr=generate<Expr>(data,'expr',build)!
-    const operation=!has_child(data,'no_operation')
-    return new NewPrefixExpr(location(data),expr,operation)
+    each_child(prefix_list,(index,item)=>{
+        if(item.name=='not')
+            expr=new NotPrefixExpr(location(data),expr,operation)
+        if(item.name=='plus')
+            expr=new PlusPrefixExpr(location(data),expr,operation)
+        if(item.name=='minus')
+            expr=new MinusPrefixExpr(location(data),expr,operation)
+        if(item.name=='bit_not')
+            expr=new BitNotPrefixExpr(location(data),expr,operation)
+        if(item.name=='new')
+            expr=new NewPrefixExpr(location(data),expr,operation)
+        if(item.name=='cast')
+            expr=new CastPrefixExpr(location(data),expr,generate<Type>(item,'type',build)!)
+    })
+    return expr
 }
 const BinaryFactory:SlangASTFactory=(data, logger, build)=>{
     const left=generate<Expr>(data,'left',build)!
@@ -157,15 +127,6 @@ const TernaryFactory:SlangASTFactory=(data, logger, build)=>{
 export function expr_factory_register(factory:Factory){
     return factory.Register('ternary',TernaryFactory)
         .Register('binary',BinaryFactory)
-        .Register('new',NewFactory)
-        .Register('minus',MinusFactory)
-        .Register('plus',PlusFactory)
-        .Register('bit_not',BitNotFactory)
-        .Register('not',NotFactory)
-        .Register('cast_prefix',CastFactory)
-        .Register('arg',ArgFactory)
-        .Register('member',MemberFactory)
-        .Register('index',IndexFactory)
         .Register('lambda',LambdaFactory)
         .Register('array',ArrayFactory)
         .Register('parenthesized',ParenthesizedFactory)
@@ -174,8 +135,6 @@ export function expr_factory_register(factory:Factory){
         .Register('string',StringLiteralFactory)
         .Register('boolean',BooleanLiteralFactory)
         .Register('null',NullLiteralFactory)
-        .Register('inc_prefix',PreIncFactory)
-        .Register('dec_prefix',PreDecFactory)
-        .Register('inc_postfix',PostIncFactory)
-        .Register('dec_postfix',PostDecFactory)
+        .Register('postfix',PostfixFactory)
+        .Register('prefix',PrefixFactory)
 }

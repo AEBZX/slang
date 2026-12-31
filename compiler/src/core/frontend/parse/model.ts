@@ -21,6 +21,7 @@ export interface Grammar{
     match(tool:ParseStream):MatchResult
 }
 export interface ParseStream{
+    index:number
     now_line():SourceLocation
     now():Token
     next():Token

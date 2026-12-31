@@ -1,4 +1,4 @@
-import {Factory, SAsmASTFactory} from '../../model'
+import {Factory, MatchResult, SAsmASTFactory} from '../../model'
 import {
     AssignCommand,
     AwaitCommand,
@@ -15,7 +15,7 @@ import {
     RetCommand,
     UnlockCommand
 } from '../../../ast/sasm/command'
-import {generate, has_child, token_get} from '../util'
+import {child_get, generate, has_child, token_get} from '../util'
 import {Operand, Type} from '../../../ast/decl'
 import {location} from '../../utils/location'
 import {LiteralOperand, NullLiteralOperand} from '../../../ast/sasm/operand'
@@ -23,8 +23,10 @@ import {AutoType} from '../../../ast/type'
 
 const DeclFactory:SAsmASTFactory=(data, logger, build)=>{
     const type=generate<Type>(data,'type',build)!
+    const operand_data=child_get<MatchResult>(data,'operand')
+    const inner=child_get<MatchResult>(operand_data,'operand') ?? operand_data
     const operand=has_child(data,'operand')?
-        generate<LiteralOperand>(data,'operand',build)!
+        build(inner) as LiteralOperand
         :new NullLiteralOperand(location(data),'')
     const name=token_get(data,'name')!
     const operation=!has_child(data,'no_operation')
