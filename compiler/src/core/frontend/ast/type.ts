@@ -11,7 +11,11 @@ export class FixType extends Type{
 }
 export class ArrayType extends FixType{}
 export class PointerType extends FixType{}
-export class RefType extends FixType{}
+export class RefType extends FixType{
+    constructor(location:SourceLocation,element:Type,public real:boolean=false) {
+        super(location,element)
+    }
+}
 export class LambdaType extends Type{
     constructor(location:SourceLocation,public generic:Map<string,Type>,public params:Map<string,Type>,public ret:Type) {
         super(location)

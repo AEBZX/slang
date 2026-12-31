@@ -101,6 +101,7 @@ export function ParseDriver(input:LexResult):ParseResult{
             return i
         })
     }
+    logger.flush()
     return {
         slang_ast,
         sasm_ast,
