@@ -50,7 +50,6 @@ const PostfixExprGrammar=$.s('postfix',
 )
 const PrefixExprGrammar=$.s('prefix',
     $.c('no_operation',$.s('no_operator','operator')),
-    PostfixExprGrammar,
     $.r('fix_list',
         $.o('fix',
             $.s('inc','++'),
@@ -62,7 +61,8 @@ const PrefixExprGrammar=$.s('prefix',
             $.s('minus','-'),
             $.s('new','new')
         )
-    )
+    ),
+    $.a('prefix',PostfixExprGrammar)
 )
 const MulExprGrammar=$.o('binary',
     $.s('binary',$.c('no_operation',$.s('no_operator','operator')),$.a('left',PrefixExprGrammar),$.t('op','*'),$.a('right',PrefixExprGrammar)),

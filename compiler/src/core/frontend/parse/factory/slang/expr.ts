@@ -89,6 +89,7 @@ const PostfixFactory:SlangASTFactory=(data, logger, build)=>{
         if(item.name=='arg')
             expr=new ArgPostfixExpr(location(data),expr,DoGenericData(item,build),DoParamData(item,build),operation)
     })
+    expr.operation=operation
     return expr
 }
 const PrefixFactory:SlangASTFactory=(data, logger, build)=>{
@@ -113,6 +114,7 @@ const PrefixFactory:SlangASTFactory=(data, logger, build)=>{
         if(item.name=='cast')
             expr=new CastPrefixExpr(location(data),expr,generate<Type>(item,'type',build)!)
     })
+    expr.operation=operation
     return expr
 }
 const BinaryFactory:SlangASTFactory=(data, logger, build)=>{
