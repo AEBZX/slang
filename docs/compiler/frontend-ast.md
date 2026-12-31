@@ -38,7 +38,7 @@ export class Expr implements SlangASTNode{
 }
 ```
 
-**输入**：`location` —— 节点源码位置；`operation` —— 该表达式是否为操作（由文法可选的 `no_operation` 标记决定，工厂层默认传 `true`，命中 `operator` 关键字标记时传 `false`）。**输出**：`Expr` 实例。**行为**：表达式节点基类；构造时设置 `location` 与 `operation`；`type` 默认 `null`。本提交移除了旧预留字符串字段 `cast`。
+**输入**：`location` —— 节点源码位置；`operation` —— 该表达式是否为操作（由文法可选的 `no_operation` 标记决定，工厂层默认传 `true`，命中 `operator` 关键字标记时传 `false`）。**输出**：`Expr` 实例。**行为**：表达式节点基类；构造时设置 `location` 与 `operation`；`type` 默认 `null`。
 
 ### Type（类）
 
@@ -120,7 +120,7 @@ export class File implements SlangASTNode{
 }
 ```
 
-**输入**：`location`；`filename` —— 文件名；`link` —— 文件级 link 列表；`children` —— 顶层 `Module` 列表。**输出**：`File` 实例。**行为**：编译单元根节点；当前工厂构造 `File` 时 `filename` 恒传空字符串（见 `frontend-parse-factory.md` 的 FileFactory 一节）。
+**输入**：`location`；`filename` —— 文件名；`link` —— 文件级 link 列表；`children` —— 顶层 `Module` 列表。**输出**：`File` 实例。**行为**：编译单元根节点；工厂构造 `File` 时 `filename` 传空字符串，由驱动层回填；`children` 只保留 `Module` 节点（其它顶层块报 error 后过滤）。
 
 ### SAsmNode（接口）
 
@@ -170,7 +170,7 @@ export class Class extends Block{
 }
 ```
 
-**输入**：公共字段之外，`generic` 泛型表、`children` 成员、`extends_` 父类型、`implement_` 实现类型。**输出**：`Class` 实例。**行为**：类声明节点。`implement_` 已声明为公共字段（本轮补丁修复：此前参数未加 `public`，构造后即被丢弃），实例上可通过 `implement_` 访问。
+**输入**：公共字段之外，`generic` 泛型表、`children` 成员、`extends_` 父类型、`implement_` 实现类型。**输出**：`Class` 实例。**行为**：类声明节点；`extends_` 与 `implement_` 为由构造参数赋值的公共字段。
 
 ### Function（类）
 
@@ -206,7 +206,7 @@ export class Variable extends Block{
 }
 ```
 
-**输入**：`type` —— 声明的类型；`value` —— 初始化表达式（缺省初始化时工厂填 `NullLiteralExpr`）。**输出**：`Variable` 实例。**行为**：成员变量声明节点。参数属性 `type` 覆盖了 `Block`/`SlangASTNode` 上的同名语义回填位（见文末注意点）。
+**输入**：`type` —— 声明的类型；`value` —— 初始化表达式（缺省初始化时工厂填 `NullLiteralExpr`）。**输出**：`Variable` 实例。**行为**：成员变量声明节点；参数属性 `type` 存放声明的类型，覆盖基类 `SlangASTNode.type` 字段。
 
 ### Operation（类）
 
@@ -278,7 +278,7 @@ export class BooleanLiteralExpr extends LiteralExpr{}
 export class NullLiteralExpr extends LiteralExpr{}
 ```
 
-**输入**：继承 `LiteralExpr` 构造。**输出**：对应标记类实例。**行为**：字面量的空标记类；`NullLiteralExpr` 亦被工厂层复用为“缺省值”占位（无初始化的变量、无返回值的 return 等）。`BoolLiteralExpr` 已更名为 `BooleanLiteralExpr`；字符串字面量不产出独立节点，而是经工厂脱糖为字符码 `ArrayExpr`（详见 `frontend-parse-factory.md`）。
+**输入**：继承 `LiteralExpr` 构造。**输出**：对应标记类实例。**行为**：字面量的空标记类；`NullLiteralExpr` 同时被工厂层用作“缺省值”占位（无初始化的变量、无返回值的 return 等）。字符串字面量不产出独立节点，而是经工厂脱糖为字符码 `ArrayExpr`（详见 `frontend-parse-factory.md`）。
 
 ### IdentifierExpr（类）
 
@@ -335,7 +335,7 @@ export class IncPostfixExpr extends PostfixExpr{}
 export class DecPostfixExpr extends PostfixExpr{}
 ```
 
-**输入/输出/行为**：`expr++`、`expr--` 的空标记类，`operation` 由工厂传入。注意：前缀 `++x`/`--x` 的工厂当前也产出这两个节点（见工厂文档）。
+**输入/输出/行为**：`expr++`、`expr--` 的空标记类，`operation` 由工厂传入；前缀 `++x`/`--x` 经 `PrefixFactory` 同样产出这两个节点（见工厂文档）。
 
 #### MemberPostfixExpr（类）
 
@@ -371,7 +371,7 @@ export class ArgPostfixExpr extends PostfixExpr {
 }
 ```
 
-**输入**：`expr` 被调表达式、`generic` 显式泛型实参列表、`args` 调用实参列表、`operation` 操作标记。**输出**：`ArgPostfixExpr` 实例。**行为**：`expr<泛型>(实参)` 调用节点；本提交移除了旧占位字段 `call_target`、`add_this`。
+**输入**：`expr` 被调表达式、`generic` 显式泛型实参列表、`args` 调用实参列表、`operation` 操作标记。**输出**：`ArgPostfixExpr` 实例。**行为**：`expr<泛型>(实参)` 调用节点，字段为 `expr`、`generic`、`args` 与 `operation`。
 
 ### PrefixExpr（类）
 
@@ -404,7 +404,7 @@ export class DerefPrefixExpr extends PrefixExpr{}
 export class NewPrefixExpr extends PrefixExpr{}
 ```
 
-**输入/输出/行为**：`++x`、`--x`、`!x`、`-x`、`~x`、`+x`、取地址、解引用、new 的节点。除 `CastPrefixExpr`（`cast_type` 存目标类型，新文法形态为 `Type to expr`，`operation` 固定 `false`）外均为空标记类，`operation` 由工厂传入（前缀 `inc/dec` 由 `PrefixFactory` 复用 `IncPostfixExpr/DecPostfixExpr`，为既有行为）；`New` 有对应语法与工厂；`AddrOf`/`Deref` 仍无对应语法与工厂，仅预留类型。
+**输入/输出/行为**：`++x`、`--x`、`!x`、`-x`、`~x`、`+x`、取地址、解引用、new 的节点。除 `CastPrefixExpr`（`cast_type` 存目标类型，文法形态为 `type to expr`，`operation` 固定 `false`）外均为空标记类，`operation` 由工厂传入；`PrefixFactory` 对前缀 `inc/dec` 产出 `IncPostfixExpr`/`DecPostfixExpr` 节点。`NewPrefixExpr` 有对应文法与工厂；`AddrOfPrefixExpr`/`DerefPrefixExpr` 为无对应文法与工厂的节点定义。
 
 ### BinaryExpr（类）
 
@@ -446,7 +446,7 @@ export class VarDeclStmt extends Stmt{
 }
 ```
 
-**输入**：`name` 变量名、`type` 声明类型、`value` 初始化表达式（缺省时工厂填 `NullLiteralExpr`）、`operation` 操作标记。**输出**：`VarDeclStmt` 实例。**行为**：局部变量声明语句；也是 for 循环 init 位与 foreach 脱糖产物的载体；`operation` 由工厂按 `no_operation` 节点计算。
+**输入**：`name` 变量名、`type` 声明类型、`value` 初始化表达式（缺省时工厂填 `NullLiteralExpr`）、`operation` 操作标记。**输出**：`VarDeclStmt` 实例。**行为**：局部变量声明语句；也是 for 循环 init 位与 foreach 脱糖产物的载体；参数属性 `type` 存放声明的类型，`operation` 由工厂按 `no_operation` 节点计算。
 
 ### AssignStmt（类）
 
@@ -631,7 +631,7 @@ export class TryStmt extends Stmt{
 }
 ```
 
-**输入**：`try_body` try 体、`catch_name`/`catch_type`/`catch_body` 捕获的异常名/类型/处理体、`finally_body` finally 体。**输出**：`TryStmt` 实例。**行为**：try/catch/finally 节点；catch 与 finally 均为强制段（作者确认，提交 93bbd18 起），文法保证两段存在，工厂按键直接读取。
+**输入**：`try_body` try 体、`catch_name`/`catch_type`/`catch_body` 捕获的异常名/类型/处理体、`finally_body` finally 体。**输出**：`TryStmt` 实例。**行为**：try/catch/finally 节点；文法要求 catch 与 finally 两段都存在，工厂按键直接读取。
 
 ### LockStmt（类）
 
@@ -643,7 +643,7 @@ export class LockStmt extends Stmt{
 }
 ```
 
-**输入**：`expr` 锁对象表达式、`body` 持锁执行体。**输出**：`LockStmt` 实例。**行为**：`lock (expr) body` 语句节点（提交 93bbd18 新增；并发语义由后端阶段落地）。
+**输入**：`expr` 锁对象表达式、`body` 持锁执行体。**输出**：`LockStmt` 实例。**行为**：`lock (expr) body` 语句节点，字段为锁对象表达式与执行体。
 
 ### ListStmt（类）
 
@@ -663,9 +663,15 @@ export class ListStmt extends Stmt{
 
 ### Command / Operand（基类）
 
-`Command`/`Operand` 均实现 `SAsmASTNode`，携带 `location` 与 `type`（`Operand` 旧字段 `left_value` 已移除）。命令子类按助记符一一对应（Decl/Ret/Int/IntSet/IntGet/Await/Alloc/Delete/Push/Lock/Unlock 等），操作数子类见 operand.ts（字面量、一元/二元、类型转换、索引、调用等）。
+`Command`/`Operand` 均实现 `SAsmASTNode`，携带 `location` 与 `type`。命令子类按助记符一一对应（Decl/Ret/Int/IntSet/IntGet/Await/Alloc/Delete/Push/Lock/Unlock 等），操作数子类见 operand.ts（字面量、一元/二元、类型转换、索引、调用等）。
 
-### PushCommand / LockCommand / UnlockCommand（类，提交 93bbd18 新增）
+### SAsmFile / Define / Zone（类）
+
+- `SAsmFile`：构造参数 `location, filename, zones:Define[]`；`filename` 由驱动层回填，`zones` 存放文件的 `Define` 列表。
+- `Define`：构造参数 `location, implement:string[], generic:Map<string,Type>, params:Map<string,Type>, command:Zone[]`；`implement` 为点分名字链，`command` 字段存放该定义的 `Zone` 列表。
+- `Zone`：构造参数 `location, name:string, command:Command[]`；`command` 存放该 zone 内的命令列表。
+
+### PushCommand / LockCommand / UnlockCommand（类）
 
 ```ts
 export class PushCommand extends Command{
@@ -690,9 +696,9 @@ export class AssignCommand extends Command{
 }
 ```
 
-**行为**：`operation` 为本提交新增的操作标记；`DeclCommand` 的 `operand` 已公共可读（93bbd18 起）；`AssignCommand` 的左右操作数字段本轮由旧的 `name`/`operand` 更名为 `left`/`right`，与文法 `left/right` 及工厂语义一致。
+**行为**：两者均带布尔 `operation` 操作标记；`DeclCommand` 字段为 `name/type/operand/operation`，`AssignCommand` 字段为 `left/right/operation`。
 
-### PopOperand（类，提交 93bbd18 新增）
+### PopOperand（类）
 
 ```ts
 export class PopOperand extends CommandOperand{}
@@ -702,18 +708,8 @@ export class PopOperand extends CommandOperand{}
 
 ### 操作数 operation 字段
 
-`CommandOperand` 新增 `public operation:boolean` 构造参数，子类按需传递：
+`CommandOperand` 含 `public operation:boolean` 构造参数，子类传递方式如下：
 
-- **可通过文法标记切换**：`UnaryOperand` 及其子类（`AddrOf/DerefOf/Minus/Not/Plus/BitNot/PostInc/PostDec/PreInc/PreDec`）构造参数带 `operation`；`IndexOperand`、`CallOperand`、`BinaryOperand` 构造参数带 `operation`。`BinaryOperand` 自本提交起改为继承 `CommandOperand`。
-- **固定 `false`**：`AllocOperand`、`TypeCastOperand`、`MemberOperand`（文法未提供 `operator` 标记入口）。
+- **由文法标记传入**：`UnaryOperand` 及其子类（`AddrOf/DerefOf/Minus/Not/Plus/BitNot/PostInc/PostDec/PreInc/PreDec`）、`IndexOperand`、`CallOperand`、`BinaryOperand` 的构造参数包含 `operation`；`BinaryOperand` 继承 `CommandOperand`。
+- **固定 `false`**：`AllocOperand`、`TypeCastOperand`、`MemberOperand` 构造时向父类传 `false`（文法未提供 `no_operation` 入口）。
 - `LiteralOperand` 子类不携带 `operation` 字段。
-
-## 已知行为注意点
-
-1. **已修复**：Class 构造参数 `implement_` 已声明为公共属性字段，实现类型信息可经 `implement_` 访问（回归测试见 `factory/slang/test/class_implements.test.ts`）。
-2. **字段同名异义**：`Variable`、`VarDeclStmt` 的 `type` 参数属性覆盖了 `SlangASTNode` 约定的“语义类型回填位”；这两个节点上 `type` 表示声明类型。后续阶段若向 `type` 回填，会覆盖声明类型。
-3. **operation 已启用**：`Expr.operation` 与 SASM `CommandOperand`/`DeclCommand`/`AssignCommand` 的 `operation` 均为布尔字段，由文法可选 `no_operation` 节点（`operator` 关键字标记）驱动工厂写入；旧字符串 `cast`、`ArgPostfixExpr.call_target`/`add_this`、`Operand.left_value` 已移除。`AddrOfPrefixExpr`、`DerefPrefixExpr` 仍只有节点定义，语法与工厂均未实现。
-4. **value 存原文**：`LiteralExpr.value` 保存 token 原文——字符串字面量带引号，布尔字面量为 `'true'/'false'` 字符串，数值不转数字；转换责任在使用方。
-5. **NullLiteralExpr 双重身份**：既是 `null` 字面量节点，又被工厂用作“缺失初始化/返回值/分支”的占位，下游不能仅凭该节点类型断定源码里写过 `null`。
-6. **File.children 只装 Module**：类型标注为 `Module[]`，工厂层也只保留 Module（非模块成员报 error 后被过滤掉）。
-7. **SAsmFile.zones 实为 Define 列表**：`SAsmFile` 构造参数命名 `zones:Define[]`，工厂把 `file` 的 `defines` 结果填入该字段；`Define.command` 字段实际承载 `Zone[]`（命名沿用旧声明），读取时需注意层级。

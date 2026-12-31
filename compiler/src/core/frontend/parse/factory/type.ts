@@ -47,7 +47,9 @@ const CustomTypeFactory:ASTFactory=(data, logger, build)=>{
     return new CustomType(location(data),name,generic)
 }
 const FixTypeFactory:ASTFactory=(data, logger, build)=>{
-    let type=build(child_get(data,'type')) as Type
+    const base=build(child_get(data,'type'))
+    if(base==null)return null
+    let type=base as Type
     const fix_list=child_get<MatchResult>(data,'fix_list')
     each_child(fix_list,(index,item)=>{
         if(item.name=='reference')
@@ -66,6 +68,7 @@ export function type_factory_register(factory:Factory){
     return factory.Register('number_type',NumberTypeFactory)
         .Register('boolean_type',BooleanTypeFactory)
         .Register('void_type',VoidTypeFactory)
+        .Register('fix_type',FixTypeFactory)
         .Register('lambda_type',LambdaTypeFactory)
         .Register('custom_type',CustomTypeFactory)
         .Register('auto_type',AutoTypeFactory)

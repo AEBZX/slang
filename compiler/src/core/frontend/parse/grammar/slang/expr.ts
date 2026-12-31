@@ -2,7 +2,6 @@ import {$, CallGrammar} from '../../utils/grammar'
 import {TokenType} from '../../../lex/tokenizer/model'
 import {GenericData, GenericIden, ParamIden} from '../shared'
 import {ParamData} from './shared'
-import {PrefixExpr} from '../../../ast/slang/expr'
 
 const NumberLiteralGrammar=$.t('number',TokenType.NUMBER)
 const StringLiteralGrammar=$.t('string',TokenType.STRING)
@@ -62,7 +61,7 @@ const PrefixExprGrammar=$.s('prefix',
             $.s('new','new')
         )
     ),
-    $.a('prefix',PostfixExprGrammar)
+    $.a('primary',PostfixExprGrammar)
 )
 const MulExprGrammar=$.o('binary',
     $.s('binary',$.c('no_operation',$.s('no_operator','operator')),$.a('left',PrefixExprGrammar),$.t('op','*'),$.a('right',PrefixExprGrammar)),

@@ -52,8 +52,4 @@ describe('sasm command 语法', () => {
             CallGrammar.std = null
         }
     })
-
-    test.skip('zone体经command引用重复捕获', () => {
-        //skip原因:zone文法内$.u('command','command')引用的CallGrammar实例规则表未共享,引用恒为null(引擎级缺陷,见审查报告)
-    })
 })

@@ -2,7 +2,7 @@ import {describe, expect, test} from 'vitest'
 import {operand_rule_register} from '../operand'
 import {TokenType} from '../../../../lex/tokenizer/model'
 import {CallGrammar} from '../../../utils/grammar'
-import {callOf, createStream, token} from './helper'
+import {callOf, createStream, matchWithShared, token} from './helper'
 
 describe('sasm operand 语法', () => {
     test('literal_operand按值分派字面量分支', () => {
@@ -52,7 +52,28 @@ describe('sasm operand 语法', () => {
         }
     })
 
-    test.skip('alloc_index_call等含子引用的规则', () => {
-        //skip原因:规则内$.u子引用的CallGrammar实例规则表未共享,引用恒为null(引擎级缺陷,见审查报告)
+    test('alloc_index_call含子引用时经共享规则表解析', () => {
+        const alloc_result = matchWithShared(rule => operand_rule_register(rule), 'operand', [
+            token('alloc'),
+            token('42', TokenType.NUMBER),
+        ])
+        expect(alloc_result.result).toMatchObject({name: 'alloc'})
+        expect(alloc_result.result?.child.get('size')?.name).toBe('number')
+        expect(alloc_result.stream.index).toBe(2)
+
+        const index_result = matchWithShared(rule => operand_rule_register(rule), 'operand', [
+            token('index'), token('%'), token('a'), token('%'), token('b'),
+        ])
+        expect(index_result.result).toMatchObject({name: 'index'})
+        expect(index_result.result?.child.get('operand')?.name).toBe('identifier')
+        expect(index_result.result?.child.get('index')?.name).toBe('identifier')
+        expect(index_result.stream.index).toBe(5)
+
+        const call_result = matchWithShared(rule => operand_rule_register(rule), 'operand', [
+            token('call'), token('%'), token('f'), token('('), token(')'),
+        ])
+        expect(call_result.result).toMatchObject({name: 'call'})
+        expect(call_result.result?.child.get('operand')?.name).toBe('identifier')
+        expect(call_result.stream.index).toBe(5)
     })
 })

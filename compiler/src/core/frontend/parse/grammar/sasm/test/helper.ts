@@ -1,6 +1,6 @@
 import {vi} from 'vitest'
 import {CallGrammar} from '../../../utils/grammar'
-import {ParseStream} from '../../../model'
+import {MatchResult, ParseStream} from '../../../model'
 import {Token, TokenType} from '../../../../lex/tokenizer/model'
 import {Logger} from '../../../../../infrastructure/logger'
 
@@ -61,4 +61,21 @@ export function callOf(register: (rule: CallGrammar) => unknown, rule_name: stri
     const call = new CallGrammar(name, rule_name)
     register(call)
     return call
+}
+
+//模拟ParseDriver中的共享规则表,让$.u引用可解析,结束后恢复静态状态
+export function matchWithShared(
+    register: (rule: CallGrammar) => unknown,
+    rule_name: string,
+    tokens: Token[]
+): {result: MatchResult | null, stream: TestStream} {
+    const previous = CallGrammar.std
+    const call = callOf(register, rule_name)
+    CallGrammar.std = call
+    try {
+        const {stream} = createStream(tokens)
+        return {result: call.match(stream), stream}
+    } finally {
+        CallGrammar.std = previous
+    }
 }

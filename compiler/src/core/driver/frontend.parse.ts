@@ -28,7 +28,7 @@ function GrammarDriver(register:((data:CallGrammar)=>CallGrammar)[],FileGrammar:
     const previous=CallGrammar.std
     CallGrammar.std=std
     try{
-        let ret:Map<string,MatchResult>=new Map()
+        const ret:Map<string,MatchResult>=new Map()
         for(const [key,value] of files){
             const tool:ParseTool=new ParseTool(value,logger)
             ret.set(key,FileGrammar.match(tool))
@@ -42,7 +42,7 @@ function FactoryDriver(register:((data:Factory)=>Factory)[],files:Map<string,Mat
     let std:Factory=new SFactory(logger)
     for(const item of register)
         std=item(std)
-    let ret:(SlangFile|SAsmFile)[]=[]
+    const ret:(SlangFile|SAsmFile)[]=[]
     for(const [key,value] of files) {
         const data=std.Build(value) as SlangFile|SAsmFile
         data.filename=key
@@ -93,6 +93,13 @@ export function ParseDriver(input:LexResult):ParseResult{
             input_data.set(key,value.symbol)
         const files=GrammarDriver(slang_grammar_register,SlangFileGrammar,input_data,logger)
         slib_symbol=FactoryDriver(slang_factory_register,files,logger) as SlangFile[]
+        slib_symbol.map(i=>{
+            i.children=i.children.map(j=>{
+                j.lib_ref=true
+                return j
+            })
+            return i
+        })
     }
     return {
         slang_ast,

@@ -26,14 +26,14 @@ const FixTypeGrammar=$.s('fix_type',
         $.o('fix',
             $.s('pointer','*'),
             $.s('reference','&'),
-            $.s('array','[]')
+            $.s('array','[',']')
         )
     )
 )
 const AutoTypeGrammar=$.s('auto_type','auto')
 const TypeGrammar=$.o('type',
-    FixTypeGrammar,
-    AutoTypeGrammar
+    AutoTypeGrammar,
+    FixTypeGrammar
 )
 export function type_rule_register(rule:CallGrammar){
     return rule.set_rule('type',TypeGrammar)

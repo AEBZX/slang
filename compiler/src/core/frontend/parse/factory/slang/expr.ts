@@ -6,9 +6,9 @@ import {
     BitNotPrefixExpr,
     BooleanLiteralExpr,
     CastPrefixExpr,
-    DecPostfixExpr, DecPrefixExpr,
+    DecPostfixExpr,
     IdentifierExpr,
-    IncPostfixExpr, IncPrefixExpr,
+    IncPostfixExpr,
     IndexPostfixExpr,
     LambdaExpr,
     MemberPostfixExpr,
@@ -89,18 +89,21 @@ const PostfixFactory:SlangASTFactory=(data, logger, build)=>{
         if(item.name=='arg')
             expr=new ArgPostfixExpr(location(data),expr,DoGenericData(item,build),DoParamData(item,build),operation)
     })
-    expr.operation=operation
     return expr
 }
 const PrefixFactory:SlangASTFactory=(data, logger, build)=>{
     let expr=generate<Expr>(data,'primary',build)!
-    const prefix_list=child_get<MatchResult>(data,'prefix_list')
+    const fix_list=child_get<MatchResult>(data,'fix_list')
     const operation=!has_child(data,'no_operation')
-    each_child(prefix_list,(index,item)=>{
+    const fix_items:NonNullable<MatchResult>[]=[]
+    each_child(fix_list,(index,item)=>{
+        fix_items.push(item)
+    })
+    for(const item of fix_items.reverse()){
         if(item.name=='inc')
-            expr=new IncPrefixExpr(location(data),expr,operation)
+            expr=new IncPostfixExpr(location(data),expr,operation)
         if(item.name=='dec')
-            expr=new DecPrefixExpr(location(data),expr,operation)
+            expr=new DecPostfixExpr(location(data),expr,operation)
         if(item.name=='not')
             expr=new NotPrefixExpr(location(data),expr,operation)
         if(item.name=='plus')
@@ -113,8 +116,9 @@ const PrefixFactory:SlangASTFactory=(data, logger, build)=>{
             expr=new NewPrefixExpr(location(data),expr,operation)
         if(item.name=='cast')
             expr=new CastPrefixExpr(location(data),expr,generate<Type>(item,'type',build)!)
-    })
-    expr.operation=operation
+    }
+    if(fix_items.length==0&&!operation)
+        expr.operation=false
     return expr
 }
 const BinaryFactory:SlangASTFactory=(data, logger, build)=>{
