@@ -4,7 +4,7 @@
 - 职责：把词法驱动 `LexDriver` 的输出（三类 token 表）送入文法引擎与 AST 工厂，产出 `ParseResult`（Slang AST / SASM AST / slib 符号 AST）。
 - 依赖：`frontend/parse/utils/grammar.ts`（`CallGrammar`）、`frontend/parse/utils/tool.ts`（`ParseTool`）、`frontend/parse/utils/factory.ts`（`SFactory`）、`frontend/parse/grammar/*`、`frontend/parse/factory/*`。
 - 对应测试：`compiler/src/core/driver/test/frontend.parse.test.ts`。
-- 本文档对应已提交 HEAD（7416cfc）+ 本轮 `cr_workspace/fix.patch` 之后的状态。
+- 本文档对应已提交 HEAD（f67bcbb）+ 本轮 `cr_workspace/fix.patch` 之后的状态。
 
 ## 内部函数
 
@@ -44,4 +44,4 @@
 
 - `GrammarDriver` 的规则表共享依赖 `CallGrammar.std` 全局静态字段，解析期间生效、解析后恢复；并发解析同一进程不同线程/异步交错时仍不安全（引擎级设计项）。
 - `GrammarDriver` 现将 `ParseDriver` 创建的 `ParseLogger` 注入 `ParseTool`（各项 `ParseTool(value, logger)`），文法失配日志与工厂日志汇总到同一 `ParseLogger`；`ParseDriver` 自身未调用 `flush()`。
-- 表达式文法已在 `7416cfc` 中改为 `fix_list` 迭代形式，成员访问、后缀自增等后缀形式不再依赖左递归（由 `grammar/slang/test/expr.test.ts` 与 `frontend.parse.test.ts` 的表达式端到端用例覆盖）；`stmt`/`type` 等其它规则的左递归形式仍受活动保护限制，详见 `frontend-parse-model.md` 与 `frontend-parse-grammar.md`。表达式二元链仍有回溯开销。
+- 表达式与类型后缀文法已改为 `fix_list` 迭代形式（表达式 `postfix`/`prefix` 与类型 `fix_type`），成员访问、后缀自增、类型 `*`/`&`/`[]` 等后缀不再依赖左递归（由 `grammar/slang/test/expr.test.ts`、`grammar/slang/test/type.test.ts`、`factory/slang/test/type.test.ts` 与 `frontend.parse.test.ts` 的端到端用例覆盖）；`stmt`/`block` 等其它规则的左递归形式仍受活动保护限制，详见 `frontend-parse-model.md` 与 `frontend-parse-grammar.md`。表达式二元链仍有回溯开销。

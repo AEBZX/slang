@@ -3,7 +3,7 @@
 - 模块路径：`compiler/src/core/frontend/parse`（`model.ts` 与 `utils/`）
 - 职责：定义解析管线的公共数据契约（`MatchResult`/`Grammar`/`ParseStream`/`Factory`/`ASTFactory`），并提供组合子语法引擎、AST 工厂调度器、源码位置合并、解析日志器与 token 流游标。
 - 签名照抄自源码；`Token = { type, value, location }` 来自 `lex/tokenizer/model.ts`，`SourceLocation = { file, line:number[], text }` 来自 `core/infrastructure/logger.ts`。
-- 本文档对应已提交 HEAD（7416cfc）+ 本轮 `cr_workspace/fix.patch` 之后的状态；文中「已知缺陷」小节记录引擎级、需作者决策的问题。
+- 本文档对应已提交 HEAD（f67bcbb）+ 本轮 `cr_workspace/fix.patch` 之后的状态；文中「已知缺陷」小节记录引擎级、需作者决策的问题。
 
 ---
 
@@ -112,7 +112,7 @@ export type ParseResult={
 
 ### OrGrammar（$.o）
 
-**签名**：`$.o(name:string,...rules:Grammar[])`。**行为**：按序尝试备选，首个成功者即返回（不回溯择优）；返回前把命中结果 `alias` 覆写为自身 `name`。尝试前将直接子规则 `error` 置 false（抑制失配日志）。全部失配时恢复游标并返回 `null`。注意：备选顺序即优先级，长分支被短分支遮蔽时短分支胜出（见类型层缺陷）。
+**签名**：`$.o(name:string,...rules:Grammar[])`。**行为**：按序尝试备选，首个成功者即返回（不回溯择优）；返回前把命中结果 `alias` 覆写为自身 `name`。尝试前将直接子规则 `error` 置 false（抑制失配日志）。全部失配时恢复游标并返回 `null`。注意：备选顺序即优先级，短分支可能遮蔽长分支（如类型文法的 `auto_type` 必须排在 `fix_type` 之前）。
 
 ### OptionalGrammar（$.c）
 
@@ -133,9 +133,9 @@ export type ParseResult={
 **本轮变化与修复**：
 
 - 新增静态规则表 `CallGrammar.std`：`match` 在 `std!=null` 时改用 `std.rule_list`，文法内部经 `$.u` 的相互引用（`$.u('type','type')`、`$.u('children','block')`、`$.u('command','command')` 等）由此可解析。`ParseDriver` 的 `GrammarDriver` 在每阶段保存/恢复旧 `std`，避免污染外部。
-- 共享规则表会激活 `stmt`/`type` 等规则中的左递归。当前加入**左递归活动保护**：按 `ParseStream` 对象维护活动集合，键为 `` `${rule_name}:${tool.index}` ``；同一规则在同一位置重入时直接返回 `null`，并在 `finally` 中移除键，使解析失败后游标仍可回退到兜底分支，避免栈溢出。
-- **表达式侧已解除**：`7416cfc` 将 `postfix`/`prefix` 改写为 `fix_list` 迭代模式后，表达式不再通过 `$.u('expr','postfix')`/`$.u('expr','prefix')` 左递归；本轮修复进一步把 `prefix` 的 `fix_list` 放到操作数之前，成员访问/后缀自增/前缀一元运算可由共享规则表正常解析（由 `grammar/slang/test/expr.test.ts` 与 `driver/test/frontend.parse.test.ts` 覆盖）。
-- **未修复（需作者决策，作者将自行处理）**：`stmt`/`type` 等其它左递归产生式本身仍无法匹配左递归形式（如 `Foo*` 后缀、部分嵌套语句），只是不再无限递归；完整支持需要记忆化左递归算法或重写文法为迭代形式。`ParseStream` 类型因此新增 `index` 字段。
+- 共享规则表会激活 `stmt`/`block` 等规则中的左递归（类型层已改为 `fix_type` + `fix_list` 迭代，不再左递归）。当前加入**左递归活动保护**：按 `ParseStream` 对象维护活动集合，键为 `` `${rule_name}:${tool.index}` ``；同一规则在同一位置重入时直接返回 `null`，并在 `finally` 中移除键，使解析失败后游标仍可回退到兜底分支，避免栈溢出。
+- **表达式与类型侧已解除**：`7416cfc` 将 `postfix`/`prefix` 改写为 `fix_list` 迭代模式后，表达式不再通过 `$.u('expr','postfix')`/`$.u('expr','prefix')` 左递归；本轮修复进一步把 `prefix` 的 `fix_list` 放到操作数之前并恢复 `primary` 别名；类型侧保持 `fix_type` 基础类型 + `fix_list` 后缀重复结构并修复 `array` 的 `'[' ']'` 分离 token 与 `auto_type` 优先级。成员访问/后缀自增/前缀一元/类型后缀可由共享规则表正常解析（由 `grammar/slang/test/expr.test.ts`、`grammar/slang/test/type.test.ts` 与 `driver/test/frontend.parse.test.ts` 覆盖）。
+- **未修复（需作者决策，作者将自行处理）**：`stmt`/`block` 等其它左递归产生式本身仍无法匹配左递归形式（如部分嵌套语句/嵌套模块形式），只是不再无限递归；完整支持需要记忆化左递归算法或重写文法为迭代形式。`ParseStream` 类型因此新增 `index` 字段。
 
 ### AliasGrammar（$.a）
 
@@ -187,7 +187,7 @@ export type ParseResult={
 
 ## 已知行为注意点
 
-1. **CallGrammar 共享规则表 + 左递归活动保护**（引擎级，作者自行处理）：`CallGrammar.std` 使文法内 `$.u` 引用可用，但活动保护让左递归规则直接失败而不是展开，因此 `stmt`/`type` 的左侧自引用形式（指针/引用/数组后缀类型及部分嵌套语句）仍无法解析；需要记忆化左递归或迭代化改写。表达式 `postfix`/`prefix` 已改为 `fix_list` 迭代形式，不再受此限制。相关既有测试保持 `test.skip`。
+1. **CallGrammar 共享规则表 + 左递归活动保护**（引擎级，作者自行处理）：`CallGrammar.std` 使文法内 `$.u` 引用可用，但活动保护让左递归规则直接失败而不是展开，因此 `stmt`/`block` 的左侧自引用形式（部分嵌套语句/嵌套模块）仍无法解析；需要记忆化左递归或迭代化改写。表达式 `postfix`/`prefix` 与类型后缀 `fix_type`+`fix_list` 已改为迭代形式，不再受此限制。相关既有 `stmt`/`block` 测试保持 `test.skip`。
 2. **表达式文法回溯开销**：十层二元优先级每层对每个运算符备选都重新解析左操作数，且所有备选都带 `no_operation` 可选段；真实驱动解析表达式仍可能存在指数级回溯，嵌套表达式（例如下标中的子表达式）开销会相乘，属文法结构问题，建议后续合并运算符集合或缓存。本轮据此避免在单元测试中构造深层嵌套表达式用例。
 3. **ParseTool.logger 已支持注入共享**：`ParseTool` 构造可选注入 `ParseLogger`（缺省仍为独立 `new ParseLogger()`），`ParseDriver` 的 `GrammarDriver` 现把 driver 的 `ParseLogger` 注入 `ParseTool`，文法失配日志与工厂日志汇总到同一 logger。`ParseDriver` 本身仍未调用 `flush()`。
 4. 测试侧 `TestStream`（各 test/helper.ts）已实现与 `ParseTool` 一致的游标语义与 `index` 字段，且 `now_line` 对流末尾做了空位置兜底。

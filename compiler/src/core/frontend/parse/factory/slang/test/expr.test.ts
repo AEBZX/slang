@@ -145,6 +145,17 @@ describe('slang expr 工厂', () => {
         expect(result.operation).toBe(false)
     })
 
+    test('postfix与prefix不覆写基础表达式固定的operation标记', () => {
+        const plain_postfix = entry(postfixNode(ident('x'))) as IdentifierExpr
+        expect(plain_postfix.operation).toBe(false)
+        const plain_prefix = entry(prefixNode(ident('x'))) as IdentifierExpr
+        expect(plain_prefix.operation).toBe(false)
+        const member = entry(postfixNode(ident('a'), [
+            fixNode('member', [tokNode('name', token('b'))])
+        ])) as MemberPostfixExpr
+        expect(member.operation).toBe(false)
+    })
+
     test('prefix工厂无前缀操作时直接返回postfix子表达式', () => {
         const result = entry(prefixNode(ident('x')))
         expect(result).toBeInstanceOf(IdentifierExpr)

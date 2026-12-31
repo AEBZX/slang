@@ -3,7 +3,7 @@
 - 模块路径：`compiler/src/core/frontend/parse/factory`
 - 职责：把语法层产出的 `MatchResult` 树转换为 `ast/decl`+`ast/slang/*`（Slang）与 `ast/decl`+`sasm` 的 AST 节点。工厂按「语法名 → 工厂函数」向 `SFactory` 注册，Slang 与 SASM 分别由 `FileFactory` 入口。
 - 通用约定：工厂签名 `SlangASTFactory=(data,logger,build)`；子节点读取统一经 `util.ts` 的 `child_get/token_get/generate/has_child/each_child`；位置统一由 `location(data)` 合并；`build(result)` 按 `result.name` 分发（未注册名返回 `null`）。
-- 本文档对应已提交 HEAD（7416cfc）+ 本轮 `cr_workspace/fix.patch` 之后的状态。
+- 本文档对应已提交 HEAD（f67bcbb）+ 本轮 `cr_workspace/fix.patch` 之后的状态。
 
 ---
 
@@ -103,7 +103,7 @@
 - **ParenthesizedFactory**：`generate(data,'expr',build)` 后把节点位置覆写为括号整体位置。
 - **ArrayFactory**：`'array_data'` while 逐项直接 `build(item)`（项即表达式节点，保留元素自身位置）。
 - **LambdaFactory**：`DoGenericIden`+`DoParamIden`+`'type'`(返回)+`'stmt'`(体)；输出 `LambdaExpr(location, generic, param, ret, body)`。
-- **operation 标记**：`PostfixFactory` 读取文法 `postfix` 顶层的 `no_operation` 节点决定 `operation=!has_child(data,'no_operation')` 并传给每个后缀修正节点；`PrefixFactory` 同理读取 `prefix` 顶层 `no_operation`，构造前缀包装节点时传入 `operation`，`MemberPostfixExpr`/`CastPrefixExpr`/`TernaryExpr` 固定 `false`。**本轮修复**：当 `prefix` 无前缀修正符且带 `no_operation` 标记时，将 `expr.operation` 置为 `false`（如 `operator x++` 的 `no_operation` 由 `prefix` 顶层消费，内部 `postfix` 工厂看不到该标记，需要由 `PrefixFactory` 传播）。
+- **operation 标记**：`PostfixFactory` 读取文法 `postfix` 顶层的 `no_operation` 节点决定 `operation=!has_child(data,'no_operation')` 并传给每个后缀修正节点；`PrefixFactory` 同理读取 `prefix` 顶层 `no_operation`，构造前缀包装节点时传入 `operation`，`MemberPostfixExpr`/`CastPrefixExpr`/`TernaryExpr` 固定 `false`。**本轮修复**：移除 `f67bcbb` 在 `PostfixFactory`/`PrefixFactory` 末尾无条件执行的 `expr.operation=operation`——该语句会把字面量/标识符、成员访问与强转节点的固定 `false` 覆写为 `true`；改为仅当 `prefix` 无前缀修正符且带 `no_operation` 标记时，将内部 `postfix` 表达式 `operation` 置为 `false`（如 `operator x++` 的 `no_operation` 由 `prefix` 顶层消费，内部 `postfix` 工厂看不到该标记，需要由 `PrefixFactory` 传播）。新增用例 `postfix与prefix不覆写基础表达式固定的operation标记` 固定该行为。
 - **PostfixFactory**：按 `'primary'` 取基础表达式，读取 `'fix_list'` repeat 后从左到右逐个包裹：`inc/dec` → `IncPostfixExpr/DecPostfixExpr`；`index` → `IndexPostfixExpr`（经 `item` 内 `'index'` 取子表达式）；`member` → `MemberPostfixExpr`（取 `'name'` token）；`arg` → `ArgPostfixExpr`（组合 `DoGenericData`+`DoParamData`）。
 - **PrefixFactory（本轮修复）**：按 `'primary'` 取 `PostfixExprGrammar` 别名结果（工厂分发其 `name='postfix'`），读取 `'fix_list'` repeat（`7416cfc` 原稿误读 `'primary'`/`'prefix_list'`，且文法侧 `prefix` 需要 `primary` 别名），收集项后**逆序**包裹，保证 `!-x` 嵌套为 `NotPrefixExpr(MinusPrefixExpr(x))`；`not/plus/minus/bit_not/new` 分别产出对应前缀节点，`cast` 经 `'type'` 取类型产出 `CastPrefixExpr`；`inc/dec` 沿用既有行为复用 `IncPostfixExpr/DecPostfixExpr`（见文末注意点 4）。
 - **BinaryFactory/TernaryFactory**：按 `left/right/op` 与 `cond/left/right` 读取（文法经 `$.a` 别名捕获）。
@@ -169,18 +169,19 @@
 
 ### type_factory_register(factory:Factory)
 
-**行为**：注册 9 项：`'number_type'/'boolean_type'/'void_type'/'array_type'/'pointer_type'/'ref_type'/'lambda_type'/'custom_type'/'auto_type'`；本提交补上 `return` 使注册函数支持链式返回（此前返回 `undefined`）。
+**行为**：注册 7 项：`'number_type'/'boolean_type'/'void_type'/'fix_type'/'lambda_type'/'custom_type'/'auto_type'`；返回 `factory` 支持链式注册。
 
+- **FixTypeFactory**：读取 `'type'` 基础类型并 `build`，为 `null` 时返回 `null`；随后读取 `'fix_list'` repeat，按出现顺序把 `reference`→`RefType`、`pointer`→`PointerType`、`array`→`ArrayType` 由内向外包裹，输出 `FixType` 子类（字段 `element`）。例：`number*[]` 构建为 `ArrayType(PointerType(NumberType))`。
 - **LambdaTypeFactory**：`DoGenericIden`+`DoParamIden`+`'ret_type'`；输出 `LambdaType(location,generic,param,ret)`。
 - **CustomTypeFactory**：`custom_name` while 逐项拼接裸 token 值为名称；`GenericData` 实参直接 `build` 逐项（键取类型自身的 `CustomType.name`，非自定义类型退化为空串键）。
 - **AutoTypeFactory**：仅位置。
-- 包裹类型（pointer/ref/array）：`generate(data,'type')` 为内层，null 时返回 null，输出 `FixType` 子类（字段 `element`）。
+- **本轮修复**：类型文法产出 `fix_type` 节点，但 `FixTypeFactory` 此前未注册且 `array` 后缀写了不可匹配的 `'[]'` 单 token，导致类型构建恒为 `null`、SASM `decl` 类型为空；现注册 `fix_type` 并补 `null` 基础类型保护，不再注册旧 `pointer_type/ref_type/array_type` 工厂。
 
 ---
 
 ## 已知行为注意点
 
-1. 文法侧表达式已改为 `fix_list` 迭代形式，成员访问、后缀自增等后缀形式可经真实管线解析（由 `grammar/slang/test/expr.test.ts` 与 `driver/test/frontend.parse.test.ts` 覆盖）；`stmt`/`type` 等其它左递归形式仍受活动保护限制，工厂层对这些产生式的端到端可达性受限。表达式二元链回溯开销仍存在，详见 `frontend-parse-model.md` 与 `frontend-parse-grammar.md`。
+1. 文法侧表达式与类型后缀已改为 `fix_list` 迭代形式，成员访问、后缀自增、类型 `*`/`&`/`[]` 等后缀形式可经真实管线解析（由 `grammar/slang/test/expr.test.ts`、`grammar/slang/test/type.test.ts`、`factory/slang/test/type.test.ts` 与 `driver/test/frontend.parse.test.ts` 覆盖）；`stmt`/`block` 等其它左递归形式仍受活动保护限制，工厂层对这些产生式的端到端可达性受限。表达式二元链回溯开销仍存在，详见 `frontend-parse-model.md` 与 `frontend-parse-grammar.md`。
 2. Interface/Class 的 children 校验只报错不过滤，非法子节点仍混入 `children` 数组（仅 File 层过滤）。
 3. `OperandCommandFactory` 现由文法包装节点 `operand_command` 驱动；`AssignCommand` 字段已改为 `left`/`right`；`member` 文法/工厂已对齐（`member <operand> <name>`）。
 4. `PrefixFactory` 对前缀 `inc/dec` 修正符仍复用 `IncPostfixExpr/DecPostfixExpr` 而非 `IncPrefixExpr/DecPrefixExpr`，为 `fb269bc` 既有行为（测试与文档已固定），归作者决策。

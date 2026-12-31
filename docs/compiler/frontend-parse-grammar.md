@@ -61,7 +61,7 @@ export const SlangFileGrammar=$.s('file',$.r('link',LinkGrammar),$.r('children',
 - **二元链**：`Mul → Add → Shift → Relational → Equality → And → Xor → Or → LogicAnd → LogicOr` 十层，每层 `$.o('binary', 多个 $.s('binary', 可选no_operation, $.a('left',下层), $.t('op',符号), $.a('right',下层)), 下层)`。可选 `no_operation` 位于每个二元备选序列的首项；若作为 `$.o` 的独立分支，`OptionalGrammar` 恒真会抢先匹配空串并吞掉整条表达式链。
 - **三元**：`$.s('ternary', $.a('cond', LogicOr), '?', $.u('left','expr'), ':', $.u('right','expr'))`。
 - **后缀**：`PostfixExprGrammar = $.s('postfix', 可选no_operation, $.a('primary', PrimaryExprGrammar), $.r('fix_list', $.o('fix', inc '++' / dec '--' / index '[' expr ']' / member '.' name / arg GenericData ParamData)))`。`fix_list` 以 repeat 迭代消费后缀修正符，替代旧左递归 `$.u('expr','postfix')` 形态，`x++`、`a.b` 等后缀形式可由共享规则表正常解析。
-- **前缀**：`PrefixExprGrammar = $.s('prefix', 可选no_operation, $.r('fix_list', $.o('fix', inc '++' / dec '--' / cast type 'to' / not '!' / bit_not '~' / plus '+' / minus '-' / new 'new')), $.a('primary', PostfixExprGrammar))`。**本轮修复**：`7416cfc` 原稿把 `PostfixExprGrammar` 写在 `fix_list` 之前，导致前缀修正符（尤其 `+`/`-`）在操作数之后被 greedy 消费，`1+2` 被误解析为 `prefix` 而非 `binary`；现将 `fix_list` 前置到操作数之前，并给 `PostfixExprGrammar` 加 `primary` 别名供工厂读取。`cast` 分支为新文法采用的 `type to expr` 形态。
+- **前缀**：`PrefixExprGrammar = $.s('prefix', 可选no_operation, $.r('fix_list', $.o('fix', inc '++' / dec '--' / cast type 'to' / not '!' / bit_not '~' / plus '+' / minus '-' / new 'new')), $.a('primary', PostfixExprGrammar))`。**本轮复核与修复**：`7416cfc` 原稿把 `PostfixExprGrammar` 写在 `fix_list` 之前，导致前缀修正符（尤其 `+`/`-`）在操作数之后被 greedy 消费，`1+2` 被误解析为 `prefix` 而非 `binary`；`f67bcbb` 已把操作数移到 `fix_list` 之后但将别名误写为 `prefix`，与 `PrefixFactory` 按 `'primary'` 取操作数的契约不符（真实管线触发 `Cannot set properties of null`）。现统一为 `fix_list` 在前、操作数在后的顺序，并把 `PostfixExprGrammar` 别名恢复为 `primary` 供工厂读取。`cast` 分支为新文法采用的 `type to expr` 形态。
 - **primary**：`number/string/boolean/null/identifier/parenthesized/array/lambda`；`array = '[' $.w('array_data', $.u('expr','expr'), ',') ']'`；`lambda = GenericIden ParamIden '=>' $.u('type','type') $.u('stmt','stmt')`；`ternary` 无 `no_operation`。
 - **本轮修复（风格）**：移除 `7416cfc` 在 `grammar/slang/expr.ts` 中遗留的未使用导入 `PrefixExpr`。
 
@@ -98,12 +98,15 @@ export const SlangFileGrammar=$.s('file',$.r('link',LinkGrammar),$.r('children',
 
 ### TypeGrammar
 
-`$.o('type', number_type, boolean_type, void_type, pointer_type, ref_type, array_type, lambda_type, auto_type, custom_type)`：
+`$.o('type', AutoTypeGrammar, FixTypeGrammar)`：
 
-- `number/boolean/void/auto`：字面量 seq。
-- `pointer/ref/array`：`$.u('type','type') ('*'|'&'|'[]')` 后缀式——受左递归活动保护返回 `null`，且被基础类型分支遮蔽，仍无法解析 `T*`/`T&`/`T[]`（作者将自行处理左递归/后缀类型）。
+- `AutoTypeGrammar`：`auto` 字面量 seq；必须排在 `FixTypeGrammar` 前，否则 `auto` 会被 `custom_type` 的标识符链吞掉而解析为 `fix_type(custom_type("auto"))`。
+- `FixTypeGrammar = $.s('fix_type', $.o('type', number_type, boolean_type, void_type, lambda_type, custom_type), $.r('fix_list', $.o('fix', pointer '*', reference '&', array '[' ']')))`：基础类型放进 `type` 子结果，后缀指针/引用/数组作为可重复 `fix_list` 项按出现顺序收集，不再使用 `$.u('type','type')` 左递归，也不再有分支遮蔽问题。
+- `number/boolean/void`：字面量 seq。
+- `array` 后缀必须是分离的 `'['`、`']'` 两个 token（词法 `SYMBOL_LIST` 只定义了单独的 `[`、`]`，原 `'[]'` 单 token 永远无法匹配）；本轮已修复为 `'[', ']'`。
 - `lambda_type`：`GenericIden ParamIden '=>' $.u('type','ret_type')`。
-- `custom_type`：`$.w('custom_name', chain, ',') + GenericData`；`GenericData` 内 `$.u('type','type')` 实参经共享规则表对非左递归路径可用。
+- `custom_type`：`$.w('custom_name', chain, ',') + GenericData`；`GenericData` 内 `$.u('type','type')` 实参经共享规则表递归解析。
+- **本轮修复**：类型文法保持 `fix_type` 形态；补上 `fix_type` 工厂注册、修复 `array` 方括号 token、把 `AutoTypeGrammar` 提到 `FixTypeGrammar` 前，并同步更新类型语法与工厂测试（启用指针/数组/泛型实参用例）。
 
 ---
 
@@ -117,8 +120,8 @@ export const SlangFileGrammar=$.s('file',$.r('link',LinkGrammar),$.r('children',
 
 ## 已知行为注意点
 
-1. **其余左递归形式仍不可解析**（引擎级，作者将自行处理）：表达式中的 `postfix`/`prefix` 已由 `fix_list` 迭代形式替代，不再依赖左递归；但 `stmt`/`type` 等仍通过 `$.u` 在左侧重入，由活动保护直接返回 `null`，例如 `T*`/`T&`/`T[]` 后缀类型与部分嵌套语句形式仍无法匹配；需引入记忆化左递归或改写文法为迭代形式。既有 `stmt`/`block`/`type` 相关用例保持 `test.skip`。
-2. **类型后缀被基础类型分支遮蔽**：`pointer/ref/array` 排在 `number/boolean/void` 之后，基础类型输入恒命中前者，后缀操作符遗留。
+1. **其余左递归形式仍不可解析**（引擎级，作者将自行处理）：表达式与类型后缀已由 `fix_list` 迭代形式替代，不再依赖左递归；但 `stmt`/`block` 等仍通过 `$.u` 自引用，由活动保护直接返回 `null`（如部分嵌套语句/嵌套模块形式仍无法匹配）；需引入记忆化左递归或改写文法为迭代形式。既有 `stmt`/`block` 相关用例保持 `test.skip`，类型后缀/泛型实参用例已在本轮启用。
+2. **类型层顺序与词法约束**：`AutoTypeGrammar` 必须排在 `FixTypeGrammar` 前，否则 `auto` 被 `custom_type` 吞掉；数组后缀必须匹配分离的 `[`、`]` token，不能用 `'[]'` 单 token。本轮均已修复。
 3. **二元链回溯开销**：十层优先级 × 多运算符备选，每层重复解析左操作数；表达式解析仍可能指数级耗时，后续建议改为迭代/表驱动或加入通用 packrat 缓存。
 4. **`list` 仅匹配单条语句**；`try` 的 catch/finally 为强制段（作者确认）；裸 `try` 整句失配。
 5. **sasm `member` 新语法**：确定为 `member <operand> <name>`，对应 `MemberOperand(value,name)`；本轮新增产生式与工厂对齐。

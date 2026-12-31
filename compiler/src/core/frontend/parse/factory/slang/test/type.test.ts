@@ -18,6 +18,17 @@ function entry(data: MatchResult) {
     return buildDirect(data)
 }
 
+function fixNode(name: string): MatchResult {
+    return nodeOf(name, [])
+}
+
+function fixType(fixes: string[]): MatchResult {
+    return nodeOf('fix_type', [
+        aliasOf(numberType(), 'type'),
+        repeatOf('fix_list', fixes.map(name => fixNode(name)))
+    ])
+}
+
 describe('slang type 工厂', () => {
     test('基础类型工厂构建对应类型', () => {
         expect(entry(nodeOf('number_type', []))).toBeInstanceOf(NumberType)
@@ -26,14 +37,23 @@ describe('slang type 工厂', () => {
         expect(entry(nodeOf('auto_type', []))).toBeInstanceOf(AutoType)
     })
 
-    test('pointer_ref_array类型包裹内层类型', () => {
-        const pointer = entry(nodeOf('pointer_type', [aliasOf(numberType(), 'type')])) as PointerType
+    test('fix_type工厂按fix_list顺序包裹基础类型', () => {
+        const pointer = entry(fixType(['pointer'])) as PointerType
         expect(pointer).toBeInstanceOf(PointerType)
         expect(pointer.element).toBeInstanceOf(NumberType)
-        const ref = entry(nodeOf('ref_type', [aliasOf(numberType(), 'type')])) as RefType
+        const ref = entry(fixType(['reference'])) as RefType
+        expect(ref).toBeInstanceOf(RefType)
         expect(ref.element).toBeInstanceOf(NumberType)
-        const array = entry(nodeOf('array_type', [aliasOf(numberType(), 'type')])) as ArrayType
+        const array = entry(fixType(['array'])) as ArrayType
+        expect(array).toBeInstanceOf(ArrayType)
         expect(array.element).toBeInstanceOf(NumberType)
+        const chain = entry(fixType(['pointer', 'array'])) as ArrayType
+        expect(chain).toBeInstanceOf(ArrayType)
+        expect(chain.element).toBeInstanceOf(PointerType)
+    })
+
+    test('fix_type缺少基础类型时返回null', () => {
+        expect(entry(nodeOf('fix_type', [repeatOf('fix_list', [])]))).toBeNull()
     })
 
     test('lambda_type工厂构建参数映射与返回类型', () => {
