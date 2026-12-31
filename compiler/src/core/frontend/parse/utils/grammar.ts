@@ -1,6 +1,7 @@
 import {Token, TokenType} from '../../lex/tokenizer/model'
-import {ASTFactory, Grammar, GrammarParam, MatchResult, ParseStream} from '../model'
+import {Grammar, GrammarParam, MatchResult, ParseStream} from '../model'
 import {ToolError} from './tool'
+
 function match(data:GrammarParam,tool:ParseStream){
     if(typeof data=='object')
         return data.match(tool)
@@ -194,6 +195,7 @@ export class CallGrammar implements Grammar{
     rules: GrammarParam[]=[]
     error: boolean=true
     rule_list:Map<string,Grammar>
+    static std:CallGrammar|null
     constructor(public name:string,public rule_name:string) {
         this.rule_list=new Map()
     }
@@ -202,6 +204,7 @@ export class CallGrammar implements Grammar{
         return this
     }
     match(tool: ParseStream): MatchResult {
+        if(CallGrammar.std!=null)this.rule_list=CallGrammar.std.rule_list
         const rule=this.rule_list.get(this.rule_name)
         if(rule==undefined)return null
         let data=rule.match(tool)

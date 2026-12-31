@@ -1,11 +1,19 @@
 import {Factory, SAsmASTFactory} from '../../model'
 import {
-    AssignCommand, AwaitCommand,
-    DeclCommand, DeleteCommand, InCommand, IntCommand, IntSetCommand, JmpCommand, JzCommand,
+    AssignCommand,
+    AwaitCommand,
+    DeclCommand,
+    DeleteCommand,
+    InCommand,
+    IntCommand,
+    IntSetCommand,
+    JmpCommand,
+    JzCommand,
     LockCommand,
     OperandCommand,
     PushCommand,
-    RetCommand, UnlockCommand
+    RetCommand,
+    UnlockCommand
 } from '../../../ast/sasm/command'
 import {generate, has_child, token_get} from '../util'
 import {Operand, Type} from '../../../ast/decl'
@@ -19,18 +27,20 @@ const DeclFactory:SAsmASTFactory=(data, logger, build)=>{
         generate<LiteralOperand>(data,'operand',build)!
         :new NullLiteralOperand(location(data),'')
     const name=token_get(data,'name')!
+    const operation=!has_child(data,'no_operation')
     if(type instanceof AutoType&&operand instanceof NullLiteralOperand)
         logger.auto({
             level:'error',
             location:location(data),
             message:`变量${name}使用了auto类型,但是没初始化/赋值null,编译器无法占卜出你想要的类型`
         })
-    return new DeclCommand(location(data),name,type,operand)
+    return new DeclCommand(location(data),name,type,operand,operation)
 }
 const AssignFactory:SAsmASTFactory=(data, logger, build)=>{
     const left=generate<Operand>(data,'left',build)!
     const right=generate<Operand>(data,'right',build)!
-    return new AssignCommand(location(data),left,right)
+    const operation=!has_child(data,'no_operation')
+    return new AssignCommand(location(data),left,right,operation)
 }
 const OperandCommandFactory:SAsmASTFactory=(data, logger, build)=>{
     const operand=generate<Operand>(data,'operand',build)!

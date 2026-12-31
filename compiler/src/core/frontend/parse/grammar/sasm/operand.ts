@@ -18,29 +18,31 @@ const LiteralGrammar=$.o('literal',
     NullLiteralGrammar,
     IdentifierGrammar
 )
-const AddressOfGrammar=$.s('address','address',$.a('operand',LiteralGrammar))
-const DerefOfGrammar=$.s('deref','deref',$.a('operand',LiteralGrammar))
-const PlusGrammar=$.s('plus','plus',$.a('operand',LiteralGrammar))
-const MinusGrammar=$.s('minus','minus',$.a('operand',LiteralGrammar))
-const NotGrammar=$.s('not','not',$.a('operand',LiteralGrammar))
-const BitNotGrammar=$.s('bit_not','bit_not',$.a('operand',LiteralGrammar))
-const PostIncGrammar=$.s('post_inc','post_inc',$.a('operand',LiteralGrammar))
-const PostDecGrammar=$.s('post_dec','post_dec',$.a('operand',LiteralGrammar))
-const PreIncGrammar=$.s('pre_inc','pre_inc',$.a('operand',LiteralGrammar))
-const PreDecGrammar=$.s('pre_dec','pre_dec',$.a('operand',LiteralGrammar))
+const AddressOfGrammar=$.s('address',$.c('no_operation',$.s('no_operator','operator')),'address',$.a('operand',LiteralGrammar))
+const DerefOfGrammar=$.s('deref',$.c('no_operation',$.s('no_operator','operator')),'deref',$.a('operand',LiteralGrammar))
+const PlusGrammar=$.s('plus',$.c('no_operation',$.s('no_operator','operator')),'plus',$.a('operand',LiteralGrammar))
+const MinusGrammar=$.s('minus',$.c('no_operation',$.s('no_operator','operator')),'minus',$.a('operand',LiteralGrammar))
+const NotGrammar=$.s('not',$.c('no_operation',$.s('no_operator','operator')),'not',$.a('operand',LiteralGrammar))
+const BitNotGrammar=$.s('bit_not',$.c('no_operation',$.s('no_operator','operator')),'bit_not',$.a('operand',LiteralGrammar))
+const PostIncGrammar=$.s('post_inc',$.c('no_operation',$.s('no_operator','operator')),'post_inc',$.a('operand',LiteralGrammar))
+const PostDecGrammar=$.s('post_dec',$.c('no_operation',$.s('no_operator','operator')),'post_dec',$.a('operand',LiteralGrammar))
+const PreIncGrammar=$.s('pre_inc',$.c('no_operation',$.s('no_operator','operator')),'pre_inc',$.a('operand',LiteralGrammar))
+const PreDecGrammar=$.s('pre_dec',$.c('no_operation',$.s('no_operator','operator')),'pre_dec',$.a('operand',LiteralGrammar))
 const CastGrammar=$.s('cast','cast',$.u('type','type'),$.a('operand',LiteralGrammar))
 const PopGrammar=$.s('pop','pop')
 const OutGrammar=$.s('out','out')
 const IntGetGrammar=$.s('int_get','int_get')
 const AllocGrammar=$.s('alloc','alloc',$.u('size','literal_operand'))
-const IndexGrammar=$.s('index','index',$.a('operand',LiteralGrammar),$.u('index','operand'))
+const IndexGrammar=$.s('index',$.c('no_operation',$.s('no_operator','operator')),'index',$.a('operand',LiteralGrammar),$.u('index','operand'))
 const ArgGrammar=$.s('call',
+    $.c('no_operation',$.s('no_operator','operator')),
     'call',
     $.a('operand',LiteralGrammar),
     GenericData,
     ParamData
 )
 const BinaryGrammar=$.s('binary',
+    $.c('no_operation',$.s('no_operator','operator')),
     $.o('op',
         $.t('add','add'),
         $.t('sub','sub'),

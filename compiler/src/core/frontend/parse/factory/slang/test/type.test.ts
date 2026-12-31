@@ -1,9 +1,16 @@
 import {describe, expect, test} from 'vitest'
 import {MatchResult} from '../../../model'
-import {Type} from '../../../../ast/decl'
 import {
-    AnyType, ArrayType, AutoType, BooleanType, CustomType,
-    LambdaType, NumberType, PointerType, RefType, VoidType
+    AnyType,
+    ArrayType,
+    AutoType,
+    BooleanType,
+    CustomType,
+    LambdaType,
+    NumberType,
+    PointerType,
+    RefType,
+    VoidType
 } from '../../../../ast/type'
 import {aliasOf, buildDirect, nodeOf, numberType, repeatOf, token, tokNode} from './helper'
 

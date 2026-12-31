@@ -1,7 +1,7 @@
 import {describe, expect, test} from 'vitest'
 import {BreakStmt, GotoStmt, IfStmt, LabelStmt, ListStmt} from '../../../../ast/slang/stmt'
 import {IdentifierExpr} from '../../../../ast/slang/expr'
-import {aliasOf, bodyList, buildDirect, ident, nodeOf, tokNode, token} from './helper'
+import {aliasOf, bodyList, buildDirect, ident, nodeOf, token, tokNode} from './helper'
 
 describe('slang stmt 工厂', () => {
     test('label工厂提取标签名', () => {

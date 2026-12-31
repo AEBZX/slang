@@ -272,16 +272,16 @@ export class LiteralExpr extends PrimaryExpr{
 
 **输入**：`value` —— 字面量 token 原文（默认 `''`）。**输出**：`LiteralExpr` 实例。**行为**：字面量基类；`value` 存 token 原文，不做类型转换（字符串字面量带引号、布尔为 `'true'/'false'` 字符串）。
 
-### NumberLiteralExpr / StringLiteralExpr / BoolLiteralExpr / NullLiteralExpr（类）
+### NumberLiteralExpr / StringLiteralExpr / BooleanLiteralExpr / NullLiteralExpr（类）
 
 ```ts
 export class NumberLiteralExpr extends LiteralExpr{}
 export class StringLiteralExpr extends LiteralExpr{}
-export class BoolLiteralExpr extends LiteralExpr{}
+export class BooleanLiteralExpr extends LiteralExpr{}
 export class NullLiteralExpr extends LiteralExpr{}
 ```
 
-**输入**：继承 `LiteralExpr` 构造。**输出**：对应标记类实例。**行为**：四类字面量的空标记类；`NullLiteralExpr` 亦被工厂层复用为“缺省值”占位（无初始化的变量、无返回值的 return 等）。
+**输入**：继承 `LiteralExpr` 构造。**输出**：对应标记类实例。**行为**：四类字面量的空标记类；`NullLiteralExpr` 亦被工厂层复用为“缺省值”占位（无初始化的变量、无返回值的 return 等）。本提交把 `BoolLiteralExpr` 更名为 `BooleanLiteralExpr`；工厂层语义随本审查轮更新——`number` 的 `value` 存进制归一后的二进制串或 31 位分段，`string` 字面量不再产出 `StringLiteralExpr` 而是脱糖为字符码 `ArrayExpr`（详见 `frontend-parse-factory.md`）。
 
 ### IdentifierExpr（类）
 

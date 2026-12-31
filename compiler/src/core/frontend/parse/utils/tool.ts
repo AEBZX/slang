@@ -1,5 +1,5 @@
-import { Logger, SourceLocation } from '../../../infrastructure/logger'
-import { Token } from '../../lex/tokenizer/model'
+import {SourceLocation} from '../../../infrastructure/logger'
+import {Token} from '../../lex/tokenizer/model'
 import {ParseStream} from '../model'
 import {ParseError, ParseLogger} from './logger'
 

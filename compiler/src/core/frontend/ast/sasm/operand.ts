@@ -17,13 +17,13 @@ export class IdentifierOperand extends LiteralOperand{
 }
 //命令语义,如add a b
 export class CommandOperand extends Operand{
-    constructor(location:SourceLocation) {
+    constructor(location:SourceLocation,public operation:boolean) {
         super(location)
     }
 }
 export class UnaryOperand extends CommandOperand{
-    constructor(location:SourceLocation,public value:LiteralOperand) {
-        super(location)
+    constructor(location:SourceLocation,public value:LiteralOperand,public operation:boolean) {
+        super(location,operation)
     }
 }
 export class AddrOfOperand extends UnaryOperand{}
@@ -41,31 +41,31 @@ export class OutOperand extends CommandOperand{}
 export class IntGetOperand extends CommandOperand{}
 export class AllocOperand extends CommandOperand{
     constructor(location:SourceLocation,public size:LiteralOperand) {
-        super(location)
+        super(location,false)
     }
 }
 export class TypeCastOperand extends CommandOperand{
     constructor(location:SourceLocation,public value:LiteralOperand,public cast_type:Type) {
-        super(location)
+        super(location,false)
     }
 }
 export class IndexOperand extends CommandOperand{
-    constructor(location:SourceLocation,public value:LiteralOperand,public index:LiteralOperand) {
-        super(location)
+    constructor(location:SourceLocation,public value:LiteralOperand,public index:LiteralOperand,operation:boolean) {
+        super(location,operation)
     }
 }
 export class MemberOperand extends CommandOperand{
     constructor(location:SourceLocation,public value:Operand,public name:string) {
-        super(location)
+        super(location,false)
     }
 }
 export class CallOperand extends CommandOperand{
-    constructor(location:SourceLocation,public value:LiteralOperand,public generic:Type[],public args:LiteralOperand[]) {
-        super(location)
+    constructor(location:SourceLocation,public value:LiteralOperand,public generic:Type[],public args:LiteralOperand[],operation:boolean) {
+        super(location,operation)
     }
 }
-export class BinaryOperand extends Operand{
-    constructor(location:SourceLocation,public left:LiteralOperand,public right:LiteralOperand,public op:string) {
-        super(location)
+export class BinaryOperand extends CommandOperand{
+    constructor(location:SourceLocation,public left:LiteralOperand,public right:LiteralOperand,public op:string,operation:boolean) {
+        super(location,operation)
     }
 }

@@ -12,7 +12,7 @@ const DefineGrammar=$.s('define',
     ParamIden,
     '{',$.r('zones',ZoneGrammar),'}'
 )
-export const FileGrammar=$.s('file',$.r('defines',DefineGrammar))
+export const SAsmFileGrammar=$.s('file',$.r('defines',DefineGrammar))
 export function zone_rule_register(rule:CallGrammar){
-    return rule.set_rule('file',FileGrammar)
+    return rule.set_rule('file',SAsmFileGrammar)
 }

@@ -16,6 +16,7 @@ export function nodeOf(name: string, items: MatchResult[], alias: string = name)
     const token_map = new Map<string, Token>()
     const child_map = new Map<string, MatchResult>()
     for (const item of items) {
+        if (item == null) continue
         if (item.data != null) {
             token_map.set(item.name, item.data)
             if (item.alias != '') token_map.set(item.alias, item.data)
@@ -30,6 +31,7 @@ export function nodeOf(name: string, items: MatchResult[], alias: string = name)
 export function repeatOf(name: string, items: MatchResult[], alias: string = name): MatchResult {
     const child_map = new Map<string, MatchResult>()
     items.forEach((item, index) => {
+        if (item == null) return
         child_map.set('' + index, item)
         child_map.set(item.name, item)
         if (item.alias != '') child_map.set(item.alias, item)
@@ -42,6 +44,7 @@ export function numberType(): MatchResult {
 }
 
 export function aliasOf(item: MatchResult, alias: string): MatchResult {
+    if (item == null) return item
     item.alias = alias
     return item
 }

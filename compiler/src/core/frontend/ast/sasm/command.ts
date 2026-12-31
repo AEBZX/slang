@@ -2,12 +2,12 @@ import {Command, Operand, Type} from '../decl'
 import {SourceLocation} from '../../../infrastructure/logger'
 import {LiteralOperand} from './operand'
 export class DeclCommand extends Command{
-    constructor(location:SourceLocation,public name:string,public type:Type,public operand:LiteralOperand) {
+    constructor(location:SourceLocation,public name:string,public type:Type,public operand:LiteralOperand,public operation:boolean) {
         super(location)
     }
 }
 export class AssignCommand extends Command{
-    constructor(location:SourceLocation,public name:Operand,public operand:Operand) {
+    constructor(location:SourceLocation,public name:Operand,public operand:Operand,public operation:boolean) {
         super(location)
     }
 }

@@ -15,6 +15,6 @@ export interface MarcoData{
 export type Marco=Map<string,MarcoData>
 export interface SLibData{
     readonly lib:Buffer,
-    readonly symbol:string
+    readonly symbol:Token[],
     readonly mapping:Map<string,bigint>
 }

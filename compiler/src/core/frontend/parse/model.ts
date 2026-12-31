@@ -1,7 +1,8 @@
 import {Token, TokenType} from '../lex/tokenizer/model'
-import {Diagnostic, Logger, SourceLocation} from '../../infrastructure/logger'
-import {ASTNode, SAsmASTNode, SlangASTNode} from '../ast/decl'
+import {Logger, SourceLocation} from '../../infrastructure/logger'
+import {ASTNode, SAsmASTNode, SAsmFile, SlangASTNode, SlangFile} from '../ast/decl'
 import {ParseLogger} from './utils/logger'
+
 export type ASTFactory=(data:MatchResult,logger:ParseLogger,build:(result:MatchResult)=>ASTNode|null)=>ASTNode|null
 export type SlangASTFactory=(data:MatchResult,logger:ParseLogger,build:(result:MatchResult)=>ASTNode|null)=>SlangASTNode|null
 export type SAsmASTFactory=(data:MatchResult,logger:ParseLogger,build:(result:MatchResult)=>ASTNode|null)=>SAsmASTNode|null
@@ -33,4 +34,9 @@ export interface Factory{
     EntrySet(factory:ASTFactory):Factory
     Register(name:string,factory:ASTFactory):Factory
     Build(data:MatchResult):ASTNode|null
+}
+export type ParseResult={
+    readonly slang_ast:SlangFile[]
+    readonly sasm_ast:SAsmFile[]
+    readonly slib_symbol:SlangFile[]
 }

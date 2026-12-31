@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'vitest'
 import {$} from '../grammar'
-import {Grammar, ParseStream} from '../../model'
+import {Grammar} from '../../model'
 import {createStream, token} from './helper'
 import {TokenType} from '../../../lex/tokenizer/model'
 

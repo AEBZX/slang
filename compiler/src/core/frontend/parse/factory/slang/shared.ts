@@ -1,6 +1,6 @@
 import {ASTNode, Expr} from '../../../ast/decl'
 import {MatchResult} from '../../model'
-import {child_get, each_child, generate} from '../util'
+import {child_get, each_child} from '../util'
 
 export const DoParamData=(data:MatchResult,build:(result:MatchResult)=>ASTNode|null)=>{
     let ret:Expr[]=[]

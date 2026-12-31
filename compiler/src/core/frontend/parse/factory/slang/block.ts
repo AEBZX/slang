@@ -1,13 +1,11 @@
 import {Factory, MatchResult, SlangASTFactory} from '../../model'
-import {Token} from '../../../lex/tokenizer/model'
 import {Cast, Class, Enum, Function, Interface, Module, Operation, Using, Variable} from '../../../ast/slang/block'
 import {location} from '../../utils/location'
-import {Block, Expr, Link, Modifier, Stmt, Type,SlangFile} from '../../../ast/decl'
+import {Block, Expr, Link, Modifier, SlangFile, Stmt, Type} from '../../../ast/decl'
 import {NullLiteralExpr} from '../../../ast/slang/expr'
 import {AnyType, AutoType} from '../../../ast/type'
-import {SFactory} from '../../utils/factory'
 import {child_get, each_child, generate, has_child, token_get} from '../util'
-import {DoGenericData, DoGenericIden, DoParamIden} from '../shared'
+import {DoGenericIden, DoParamIden} from '../shared'
 
 const LinkFactory:SlangASTFactory=(data,logger,build)=>{
     const alias=token_get(data,'name')!

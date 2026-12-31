@@ -1,7 +1,7 @@
 import {Token} from '../../lex/tokenizer/model'
 import {MatchResult} from '../model'
-import {ASTNode, Type} from '../../ast/decl'
-import {AnyType} from '../../ast/type'
+import {ASTNode} from '../../ast/decl'
+
 export function child_get<T extends Token|MatchResult>(data:MatchResult,name:string):T|null{
     if(data==null)return null
     if(data.child.has(name))return data.child.get(name) as T
@@ -25,7 +25,7 @@ export function has_child(data:MatchResult,name:string):boolean{
     if(child==null)return false
     return !(child.child.size==0&&child.token.size==0&&child.data==null)
 }
-export function each_child(data:MatchResult,foreach:(index:number,child:MatchResult)=>void){
+export function each_child(data:MatchResult,foreach:(index:number,child:NonNullable<MatchResult>)=>void){
     const list=data?.child
     if(list==null)return
     for(let index=0;;index++){

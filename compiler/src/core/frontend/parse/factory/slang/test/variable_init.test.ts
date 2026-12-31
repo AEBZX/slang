@@ -3,7 +3,7 @@ import {Variable} from '../../../../ast/slang/block'
 import {VarDeclStmt} from '../../../../ast/slang/stmt'
 import {IdentifierExpr, NullLiteralExpr} from '../../../../ast/slang/expr'
 import {AutoType, NumberType} from '../../../../ast/type'
-import {aliasOf, buildDirect, ident, modifierMatch, nodeOf, numberType, tokNode, token} from './helper'
+import {aliasOf, buildDirect, ident, modifierMatch, nodeOf, numberType, token, tokNode} from './helper'
 
 function captureConsole() {
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {})

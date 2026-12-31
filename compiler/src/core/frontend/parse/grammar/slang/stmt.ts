@@ -2,10 +2,12 @@ import {$, CallGrammar} from '../../utils/grammar'
 import {TokenType} from '../../../lex/tokenizer/model'
 
 const VarDeclStmtGrammar=$.s('var_decl',
+    $.c('no_operation',$.s('no_operator','operator')),
     'var',$.t('name',TokenType.IDENTIFIER),':',$.u('type','type'),
     $.c('value','=',$.u('init','expr'))
 )
 const AssignStmtGrammar=$.s('assign',
+    $.c('no_operation',$.s('no_operator','operator')),
     $.u('left','expr'),
     $.o('op',
         $.t('op','='),

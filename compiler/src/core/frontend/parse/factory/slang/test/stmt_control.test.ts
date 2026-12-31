@@ -1,5 +1,14 @@
 import {describe, expect, test} from 'vitest'
-import {ForStmt, IfStmt, ListStmt, LockStmt, SwitchStmt, TryStmt, VarDeclStmt, WhileStmt} from '../../../../ast/slang/stmt'
+import {
+    ForStmt,
+    IfStmt,
+    ListStmt,
+    LockStmt,
+    SwitchStmt,
+    TryStmt,
+    VarDeclStmt,
+    WhileStmt
+} from '../../../../ast/slang/stmt'
 import {IdentifierExpr} from '../../../../ast/slang/expr'
 import {NumberType} from '../../../../ast/type'
 import {aliasOf, bodyList, buildDirect, ident, nodeOf, numberType, repeatOf, token, tokNode} from './helper'

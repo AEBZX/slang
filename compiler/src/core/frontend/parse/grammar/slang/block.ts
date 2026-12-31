@@ -71,8 +71,8 @@ const BlockGrammar=$.o('block',
     OperationGrammar,
     CastGrammar
 )
-export const FileGrammar=$.s('file',$.r('link',LinkGrammar),$.r('children',$.u('children','block')))
+export const SlangFileGrammar=$.s('file',$.r('link',LinkGrammar),$.r('children',$.u('children','block')))
 export function block_rule_register(rule:CallGrammar){
     return rule.set_rule('block',BlockGrammar)
-        .set_rule('file',FileGrammar)
+        .set_rule('file',SlangFileGrammar)
 }

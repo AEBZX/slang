@@ -13,9 +13,7 @@ export interface SlangASTNode extends ASTNode{
     type:Type|null
 }
 export class Expr implements SlangASTNode{
-    operation:string=''
-    cast:string=''
-    constructor(public location:SourceLocation) {
+    constructor(public location:SourceLocation,public operation:boolean) {
     }
     type: Type|null=null
 }
@@ -60,7 +58,6 @@ export interface SAsmASTNode extends ASTNode{
     readonly location:SourceLocation
 }
 export class Operand implements SAsmASTNode{
-    left_value:boolean=false
     constructor(public location:SourceLocation) {
     }
     type: Type | null=null

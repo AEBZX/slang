@@ -1,4 +1,5 @@
 const number_start=['0x','0o','0b']
+const DIGIT_CHARS='0123456789abcdef'
 function add(a: string, b: string): string {
     let i = a.length - 1
     let j = b.length - 1
@@ -33,17 +34,14 @@ function mul(a: string, b: string): string {
     }
     return arr.join('').replace(/^0+/, '') || '0'
 }
-function pow(a:string,b:number){
-    let ret='1'
-    for(let i=0;i<b;i++)
-        ret=mul(ret,a)
-    return ret
-}
 function to(str:string,num:number){
-    let ret:string='0'
-    let index=0
-    for(const i of str.split('.').reverse())
-        ret=add(ret,pow(''+num,index++)+i)
+    let ret='0'
+    let base='1'
+    for(let i=str.length-1;i>=0;i--){
+        const digit=DIGIT_CHARS.indexOf(str[i])
+        ret=add(ret,mul(''+digit,base))
+        base=mul(base,''+num)
+    }
     return ret
 }
 //转换为方便处理的标准形式
@@ -53,9 +51,9 @@ function to_decimal(str:string){
     if(number_start.includes(str_data))return '0'
     //是否是非10进制,如果不是那么按整数处理就行
     if(number_start.some(i=>str_data.startsWith(i))){
-        if(str_data.startsWith('0x'))return to(str_data.slice(8),16)+'.0'
-        if(str_data.startsWith('0b'))return to(str_data.slice(8),2)+'.0'
-        if(str_data.startsWith('0o'))return to(str_data.slice(8),8)+'.0'
+        if(str_data.startsWith('0x'))return to(str_data.slice(2),16)+'.0'
+        if(str_data.startsWith('0b'))return to(str_data.slice(2),2)+'.0'
+        if(str_data.startsWith('0o'))return to(str_data.slice(2),8)+'.0'
     }
     //考虑是number.的情况
     if(str.endsWith('.'))return str+'0'

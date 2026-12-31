@@ -1,16 +1,34 @@
 import {Factory, SAsmASTFactory} from '../../model'
 import {location} from '../../utils/location'
 import {
-    AddrOfOperand, BinaryOperand, BitNotOperand,
-    BooleanLiteralOperand, CallOperand, DerefOfOperand, IdentifierOperand,
-    IndexOperand, IntGetOperand, LiteralOperand, MemberOperand, MinusOperand, NotOperand,
+    AddrOfOperand,
+    AllocOperand,
+    BinaryOperand,
+    BitNotOperand,
+    BooleanLiteralOperand,
+    CallOperand,
+    DerefOfOperand,
+    IdentifierOperand,
+    IndexOperand,
+    IntGetOperand,
+    LiteralOperand,
+    MemberOperand,
+    MinusOperand,
+    NotOperand,
     NullLiteralOperand,
     NumberLiteralOperand,
-    OutOperand, PlusOperand, PopOperand, PostDecOperand, PostIncOperand, PreDecOperand, PreIncOperand,
-    StringLiteralOperand, TypeCastOperand
+    OutOperand,
+    PlusOperand,
+    PopOperand,
+    PostDecOperand,
+    PostIncOperand,
+    PreDecOperand,
+    PreIncOperand,
+    StringLiteralOperand,
+    TypeCastOperand
 } from '../../../ast/sasm/operand'
-import {generate, token_get} from '../util'
-import {Expr, Operand, Type} from '../../../ast/decl'
+import {generate, has_child, token_get} from '../util'
+import {Operand, Type} from '../../../ast/decl'
 import {DoParamData} from './shared'
 import {DoGenericData} from '../shared'
 
@@ -31,52 +49,66 @@ const IdentifierFactory:SAsmASTFactory=(data, logger, build)=>{
 }
 const AddressFactory:SAsmASTFactory=(data, logger, build)=>{
     const operand=generate<LiteralOperand>(data,'operand',build)!
-    return new AddrOfOperand(location(data),operand)
+    const operation=!has_child(data,'no_operation')
+    return new AddrOfOperand(location(data),operand,operation)
 }
 const DerefOfFactory:SAsmASTFactory=(data, logger, build)=>{
     const operand=generate<LiteralOperand>(data,'operand',build)!
-    return new DerefOfOperand(location(data),operand)
+    const operation=!has_child(data,'no_operation')
+    return new DerefOfOperand(location(data),operand,operation)
 }
 const PlusFactory:SAsmASTFactory=(data, logger, build)=>{
     const operand=generate<LiteralOperand>(data,'operand',build)!
-    return new PlusOperand(location(data),operand)
+    const operation=!has_child(data,'no_operation')
+    return new PlusOperand(location(data),operand,operation)
 }
 const MinusFactory:SAsmASTFactory= (data, logger, build)=>{
     const operand=generate<LiteralOperand>(data,'operand',build)!
-    return new MinusOperand(location(data),operand)
+    const operation=!has_child(data,'no_operation')
+    return new MinusOperand(location(data),operand,operation)
 }
 const NotFactory:SAsmASTFactory= (data, logger, build)=>{
     const operand=generate<LiteralOperand>(data,'operand',build)!
-    return new NotOperand(location(data),operand)
+    const operation=!has_child(data,'no_operation')
+    return new NotOperand(location(data),operand,operation)
 }
 const BitNotFactory:SAsmASTFactory= (data, logger, build)=>{
     const operand=generate<LiteralOperand>(data,'operand',build)!
-    return new BitNotOperand(location(data),operand)
+    const operation=!has_child(data,'no_operation')
+    return new BitNotOperand(location(data),operand,operation)
 }
 const PostIncFactory:SAsmASTFactory= (data, logger, build)=>{
     const operand=generate<LiteralOperand>(data,'operand',build)!
-    return new PostIncOperand(location(data),operand)
+    const operation=!has_child(data,'no_operation')
+    return new PostIncOperand(location(data),operand,operation)
 }
 const PostDecFactory:SAsmASTFactory= (data, logger, build)=>{
     const operand=generate<LiteralOperand>(data,'operand',build)!
-    return new PostDecOperand(location(data),operand)
+    const operation=!has_child(data,'no_operation')
+    return new PostDecOperand(location(data),operand,operation)
 }
 const PreIncFactory:SAsmASTFactory= (data, logger, build)=>{
     const operand=generate<LiteralOperand>(data,'operand',build)!
-    return new PreIncOperand(location(data),operand)
+    const operation=!has_child(data,'no_operation')
+    return new PreIncOperand(location(data),operand,operation)
 }
 const PreDecFactory:SAsmASTFactory= (data, logger, build)=>{
     const operand=generate<LiteralOperand>(data,'operand',build)!
-    return new PreDecOperand(location(data),operand)
+    const operation=!has_child(data,'no_operation')
+    return new PreDecOperand(location(data),operand,operation)
 }
 const PopFactory:SAsmASTFactory= (data, logger, build)=> {
-    return new PopOperand(location(data))
+    return new PopOperand(location(data),false)
 }
 const OutFactory:SAsmASTFactory= (data, logger, build)=> {
-    return new OutOperand(location(data))
+    return new OutOperand(location(data),false)
 }
 const IntGetFactory:SAsmASTFactory= (data, logger, build)=> {
-    return new IntGetOperand(location(data))
+    return new IntGetOperand(location(data),false)
+}
+const AllocFactory:SAsmASTFactory= (data, logger, build)=> {
+    const size=generate<LiteralOperand>(data,'size',build)!
+    return new AllocOperand(location(data),size)
 }
 const CastFactory:SAsmASTFactory= (data, logger, build)=> {
     const operand=generate<LiteralOperand>(data,'operand',build)!
@@ -86,7 +118,8 @@ const CastFactory:SAsmASTFactory= (data, logger, build)=> {
 const IndexFactory:SAsmASTFactory= (data, logger, build)=> {
     const operand=generate<LiteralOperand>(data,'operand',build)!
     const index=generate<LiteralOperand>(data,'index',build)!
-    return new IndexOperand(location(data),operand,index)
+    const operation=!has_child(data,'no_operation')
+    return new IndexOperand(location(data),operand,index,operation)
 }
 const MemberFactory:SAsmASTFactory= (data, logger, build)=> {
     const operand=generate<Operand>(data,'operand',build)!
@@ -97,22 +130,24 @@ const CallFactory:SAsmASTFactory= (data, logger, build)=> {
     const operand=generate<LiteralOperand>(data,'operand',build)!
     const generic=DoGenericData(data,build)
     const param=DoParamData(data,build)
-    return new CallOperand(location(data),operand,generic,param)
+    const operation=!has_child(data,'no_operation')
+    return new CallOperand(location(data),operand,generic,param,operation)
 }
 const BinaryFactory:SAsmASTFactory= (data, logger, build)=> {
     const left=generate<LiteralOperand>(data,'left',build)!
     const right=generate<LiteralOperand>(data,'right',build)!
     const op=token_get(data,'op')!
-    return new BinaryOperand(location(data),left,right,op)
+    const operation=!has_child(data,'no_operation')
+    return new BinaryOperand(location(data),left,right,op,operation)
 }
 export function operand_factory_register(factory:Factory){
     return factory.Register('number',NumberLiteralFactory)
         .Register('string',StringLiteralFactory)
         .Register('boolean',BooleanLiteralFactory)
-        .Register('null',NumberLiteralFactory)
+        .Register('null',NullLiteralFactory)
         .Register('identifier',IdentifierFactory)
         .Register('address',AddressFactory)
-        .Register('deref_of',DerefOfFactory)
+        .Register('deref',DerefOfFactory)
         .Register('plus',PlusFactory)
         .Register('minus',MinusFactory)
         .Register('not',NotFactory)
@@ -124,6 +159,7 @@ export function operand_factory_register(factory:Factory){
         .Register('pop',PopFactory)
         .Register('out',OutFactory)
         .Register('int_get',IntGetFactory)
+        .Register('alloc',AllocFactory)
         .Register('cast',CastFactory)
         .Register('index',IndexFactory)
         .Register('member',MemberFactory)

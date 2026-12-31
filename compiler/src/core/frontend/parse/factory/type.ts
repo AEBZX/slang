@@ -1,9 +1,10 @@
 import {ASTFactory, Factory, MatchResult} from '../model'
 import {location} from '../utils/location'
 import {
-    AnyType,
-    ArrayType, AutoType,
-    BooleanType, CustomType,
+    ArrayType,
+    AutoType,
+    BooleanType,
+    CustomType,
     LambdaType,
     NumberType,
     PointerType,
@@ -13,6 +14,7 @@ import {
 import {Type} from '../../ast/decl'
 import {child_get, each_child, generate, has_child} from './util'
 import {DoGenericIden, DoParamIden} from './shared'
+
 const NumberTypeFactory:ASTFactory=(data, logger, build)=>{
     return new NumberType(location(data))
 }
@@ -63,7 +65,7 @@ const AutoTypeFactory:ASTFactory=(data, logger, build)=>{
     return new AutoType(location(data))
 }
 export function type_factory_register(factory:Factory){
-    factory.Register('number_type',NumberTypeFactory)
+    return factory.Register('number_type',NumberTypeFactory)
         .Register('boolean_type',BooleanTypeFactory)
         .Register('void_type',VoidTypeFactory)
         .Register('array_type',ArrayTypeFactory)

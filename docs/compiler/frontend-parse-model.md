@@ -125,11 +125,11 @@ export interface Factory{
 
 ---
 
-## parse/utils/factory.ts —— SlangFactory
+## parse/utils/factory.ts —— SFactory
 
-### SlangFactory
+### SFactory
 
-**签名**：`new SlangFactory()`；`EntrySet(factory:SlangASTFactory)`；`Register(name,factory)`；`Build(data)`。**行为**：`Build` 自入口递归构建，内部 `build` 闭包按 `result.name` 查表分发，未注册返回 `null`；入口未设置时记错误日志并 `flush()`（`process.exit(114514)` 为刻意设计）。
+**签名**：`new SFactory()`；`EntrySet(factory:SlangASTFactory)`；`Register(name,factory)`；`Build(data)`。**行为**：`Build` 自入口递归构建，内部 `build` 闭包按 `result.name` 查表分发，未注册返回 `null`；入口未设置时记错误日志并 `flush()`（`process.exit(114514)` 为刻意设计）。`EntrySet/Register` 返回自身支持链式注册（本提交由 `SlangFactory` 更名，各 `*_factory_register` 签名改为 `Factory` 接口）。
 
 ---
 

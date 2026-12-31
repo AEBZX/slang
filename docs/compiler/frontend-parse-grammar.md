@@ -116,9 +116,9 @@ export const FileGrammar=$.s('file', $.r('link', LinkGrammar), $.r('children', $
 
 ## grammar/sasm —— SASM 产生式
 
-- `zone.ts`：`zone_rule_register` 注册 `file`（`DefineGrammar` repeat）。
-- `command.ts`：`command_rule_register` 注册 `command`；本提交新增 `push/lock/unlock` 命令产生式，`CommandGrammar` 从导出常量改为经注册函数登记。
-- `operand.ts`：`operand_rule_register` 注册 `operand`；本提交新增 `pop` 操作数，补上 `index/arg` 两个原本漏登记的产生式。
+- `zone.ts`：`zone_rule_register` 注册 `file`（`DefineGrammar` repeat）；`zone` 体改为 `$.r('body',...)` 重复捕获多条命令。
+- `command.ts`：`command_rule_register` 注册 `command`；本提交新增 `push/lock/unlock` 命令产生式，`CommandGrammar` 从导出常量改为经注册函数登记，新增 `in`、移除 `int_get/alloc` 命令形态；`ret/push/lock/int/jz/delete/in` 的操作数引用改挂 `literal_operand`（字面量收窄）。本审查轮修复：`int_set` 的标识捕获键改为 `catch`、`await` 的裸标识改为具名 `body` 捕获（此前无名/错名捕获使工厂读取恒空）。
+- `operand.ts`：`operand_rule_register` 注册 `operand` 与 `literal_operand`；本提交新增 `pop/out/int_get/alloc` 操作数与 `Literal` 组合（`$.o('literal',number/string/boolean/null/identifier)`），一元命令操作数内嵌收窄为字面量。
 
 ---
 

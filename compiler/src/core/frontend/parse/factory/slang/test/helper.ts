@@ -1,7 +1,8 @@
 import {MatchResult} from '../../../model'
-import {SlangFactory} from '../../../utils/factory'
+import {SlangASTNode} from '../../../../ast/decl'
+import {SFactory} from '../../../utils/factory'
 import {Token, TokenType} from '../../../../lex/tokenizer/model'
-import {BlockFactory} from '../block'
+import {block_factory_register} from '../block'
 import {expr_factory_register} from '../expr'
 import {stmt_factory_register} from '../stmt'
 import {type_factory_register} from '../../type'
@@ -21,6 +22,7 @@ export function nodeOf(name: string, items: MatchResult[], alias: string = name)
     const token_map = new Map<string, Token>()
     const child_map = new Map<string, MatchResult>()
     for (const item of items) {
+        if (item == null) continue
         if (item.data != null) {
             token_map.set(item.name, item.data)
             if (item.alias != '') token_map.set(item.alias, item.data)
@@ -36,6 +38,7 @@ export function nodeOf(name: string, items: MatchResult[], alias: string = name)
 export function repeatOf(name: string, items: MatchResult[], alias: string = name): MatchResult {
     const child_map = new Map<string, MatchResult>()
     items.forEach((item, index) => {
+        if (item == null) return
         child_map.set('' + index, item)
         child_map.set(item.name, item)
         if (item.alias != '') child_map.set(item.alias, item)
@@ -45,6 +48,7 @@ export function repeatOf(name: string, items: MatchResult[], alias: string = nam
 
 //给既有节点打别名,模拟AliasGrammar/CallGrammar的行为
 export function aliasOf(item: MatchResult, alias: string): MatchResult {
+    if (item == null) return item
     item.alias = alias
     return item
 }
@@ -72,9 +76,9 @@ export function bodyList(): MatchResult {
     return nodeOf('list', [])
 }
 
-export function makeFactory(): SlangFactory {
-    const factory = new SlangFactory()
-    BlockFactory(factory)
+export function makeFactory(): SFactory {
+    const factory = new SFactory()
+    block_factory_register(factory)
     expr_factory_register(factory)
     stmt_factory_register(factory)
     type_factory_register(factory)
@@ -83,6 +87,6 @@ export function makeFactory(): SlangFactory {
 
 export function buildDirect(data: MatchResult) {
     const factory = makeFactory()
-    factory.EntrySet((_data, _logger, build) => build(data))
+    factory.EntrySet((_data, _logger, build) => build(data) as SlangASTNode | null)
     return factory.Build(data)
 }

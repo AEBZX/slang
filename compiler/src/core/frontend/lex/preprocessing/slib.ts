@@ -1,6 +1,7 @@
 import {SLibData} from './model'
 import {code} from 'rolldown/filter'
 import {LexLogger} from '../util'
+import {lexer} from '../tokenizer/lexer'
 //slib只释放定义和映射表
 export const SLIB_START = 'SLIB'
 const SLIB_START_SIZE=Buffer.byteLength(SLIB_START,'utf8')
@@ -23,7 +24,7 @@ export function slibDecode(filename:string,slib:Buffer, logger:LexLogger):SLibDa
                 text:'is a buffer'
             }
         })
-        return {lib:Buffer.alloc(0),symbol:'',mapping: new Map()}
+        return {lib:Buffer.alloc(0),symbol:[],mapping: new Map()}
     }
     const HEADER=slib.toString('utf-8',0,Buffer.byteLength(SLIB_START,'utf8'))
     if(HEADER!==SLIB_START){
@@ -36,7 +37,7 @@ export function slibDecode(filename:string,slib:Buffer, logger:LexLogger):SLibDa
                 text:'is a buffer'
             }
         })
-        return {lib:Buffer.alloc(0),symbol:'',mapping: new Map()}
+        return {lib:Buffer.alloc(0),symbol:[],mapping: new Map()}
     }
     const mapping_length=slib.readUint32BE(SLIB_START_SIZE)
     const symbol_length=slib.readUint32BE(SLIB_START_SIZE+4)
@@ -44,7 +45,7 @@ export function slibDecode(filename:string,slib:Buffer, logger:LexLogger):SLibDa
     const symbol_start=mapping_start+mapping_length
     const code_start=symbol_start+symbol_length
     const mapping=slib.subarray(mapping_start,symbol_start).toString('utf-8')
-    const symbol=slib.subarray(symbol_start,code_start).toString('utf-8')
+    const symbol=lexer(filename,slib.subarray(symbol_start,code_start).toString('utf-8'))
     const code=slib.subarray(code_start,slib.length)
     return {
         lib:code,

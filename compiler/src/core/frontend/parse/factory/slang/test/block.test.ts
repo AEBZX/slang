@@ -1,8 +1,19 @@
 import {describe, expect, test, vi} from 'vitest'
 import {Link, Modifier, SlangFile} from '../../../../ast/decl'
 import {Class, Variable} from '../../../../ast/slang/block'
-import {AutoType, CustomType, NumberType} from '../../../../ast/type'
-import {aliasOf, buildDirect, customType, makeFactory, modifierMatch, nodeOf, numberType, repeatOf, token, tokNode} from './helper'
+import {AutoType, CustomType} from '../../../../ast/type'
+import {
+    aliasOf,
+    buildDirect,
+    customType,
+    makeFactory,
+    modifierMatch,
+    nodeOf,
+    numberType,
+    repeatOf,
+    token,
+    tokNode
+} from './helper'
 
 function captureConsole() {
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {})

@@ -1,21 +1,33 @@
 import {Factory, MatchResult, SlangASTFactory} from '../../model'
 import {
     ArgPostfixExpr,
-    ArrayExpr, BinaryExpr, BitNotPrefixExpr,
-    BooleanLiteralExpr, CastPrefixExpr, DecPostfixExpr,
-    IdentifierExpr, IncPostfixExpr, IndexPostfixExpr, LambdaExpr, MemberPostfixExpr, MinusPrefixExpr,
-    NewPrefixExpr, NotPrefixExpr,
+    ArrayExpr,
+    BinaryExpr,
+    BitNotPrefixExpr,
+    BooleanLiteralExpr,
+    CastPrefixExpr,
+    DecPostfixExpr,
+    IdentifierExpr,
+    IncPostfixExpr,
+    IndexPostfixExpr,
+    LambdaExpr,
+    MemberPostfixExpr,
+    MinusPrefixExpr,
+    NewPrefixExpr,
+    NotPrefixExpr,
     NullLiteralExpr,
-    NumberLiteralExpr, PlusPrefixExpr, TernaryExpr
+    NumberLiteralExpr,
+    PlusPrefixExpr,
+    TernaryExpr
 } from '../../../ast/slang/expr'
 import {location} from '../../utils/location'
-import {child_get, each_child, generate, token_get} from '../util'
+import {child_get, each_child, generate, has_child, token_get} from '../util'
 import {Expr, Stmt, Type} from '../../../ast/decl'
 import {DoGenericData, DoGenericIden, DoParamIden} from '../shared'
 import {DoParamData} from './shared'
-import {SFactory} from '../../utils/factory'
 import convert_string from '../../../../infrastructure/string'
 import convert_number from '../../../../infrastructure/number'
+
 const NumberLiteralFactory:SlangASTFactory=(data, logger, build)=>{
     const res=convert_number(data?.data?.value!)
     if(typeof res=='string')
@@ -63,16 +75,19 @@ const LambdaFactory:SlangASTFactory=(data, logger, build)=>{
 }
 const PostIncFactory:SlangASTFactory=(data, logger, build)=>{
     const expr=generate<Expr>(data,'expr',build)!
-    return new IncPostfixExpr(location(data),expr)
+    const operation=!has_child(data,'no_operation')
+    return new IncPostfixExpr(location(data),expr,operation)
 }
 const PostDecFactory:SlangASTFactory=(data, logger, build)=>{
     const expr=generate<Expr>(data,'expr',build)!
-    return new DecPostfixExpr(location(data),expr)
+    const operation=!has_child(data,'no_operation')
+    return new DecPostfixExpr(location(data),expr,operation)
 }
 const IndexFactory:SlangASTFactory=(data, logger, build)=>{
     const expr=generate<Expr>(data,'expr',build)!
     const index=generate<Expr>(data,'index',build)!
-    return new IndexPostfixExpr(location(data),expr,index)
+    const operation=!has_child(data,'no_operation')
+    return new IndexPostfixExpr(location(data),expr,index,operation)
 }
 const MemberFactory:SlangASTFactory=(data, logger, build)=>{
     const expr=generate<Expr>(data,'expr',build)!
@@ -83,15 +98,18 @@ const ArgFactory:SlangASTFactory=(data, logger, build)=>{
     const expr=generate<Expr>(data,'expr',build)!
     const generic=DoGenericData(data,build)
     const param=DoParamData(data,build)
-    return new ArgPostfixExpr(location(data),expr,generic,param)
+    const operation=!has_child(data,'no_operation')
+    return new ArgPostfixExpr(location(data),expr,generic,param,operation)
 }
 const PreIncFactory:SlangASTFactory=(data, logger, build)=>{
     const expr=generate<Expr>(data,'expr',build)!
-    return new IncPostfixExpr(location(data),expr)
+    const operation=!has_child(data,'no_operation')
+    return new IncPostfixExpr(location(data),expr,operation)
 }
 const PreDecFactory:SlangASTFactory=(data, logger, build)=>{
     const expr=generate<Expr>(data,'expr',build)!
-    return new DecPostfixExpr(location(data),expr)
+    const operation=!has_child(data,'no_operation')
+    return new DecPostfixExpr(location(data),expr,operation)
 }
 const CastFactory:SlangASTFactory=(data, logger, build)=>{
     const expr=generate<Expr>(data,'expr',build)!
@@ -100,29 +118,35 @@ const CastFactory:SlangASTFactory=(data, logger, build)=>{
 }
 const NotFactory:SlangASTFactory=(data, logger, build)=>{
     const expr=generate<Expr>(data,'expr',build)!
-    return new NotPrefixExpr(location(data),expr)
+    const operation=!has_child(data,'no_operation')
+    return new NotPrefixExpr(location(data),expr,operation)
 }
 const BitNotFactory:SlangASTFactory=(data, logger, build)=>{
     const expr=generate<Expr>(data,'expr',build)!
-    return new BitNotPrefixExpr(location(data),expr)
+    const operation=!has_child(data,'no_operation')
+    return new BitNotPrefixExpr(location(data),expr,operation)
 }
 const PlusFactory:SlangASTFactory=(data, logger, build)=>{
     const expr=generate<Expr>(data,'expr',build)!
-    return new PlusPrefixExpr(location(data),expr)
+    const operation=!has_child(data,'no_operation')
+    return new PlusPrefixExpr(location(data),expr,operation)
 }
 const MinusFactory:SlangASTFactory=(data, logger, build)=>{
     const expr=generate<Expr>(data,'expr',build)!
-    return new MinusPrefixExpr(location(data),expr)
+    const operation=!has_child(data,'no_operation')
+    return new MinusPrefixExpr(location(data),expr,operation)
 }
 const NewFactory:SlangASTFactory=(data, logger, build)=>{
     const expr=generate<Expr>(data,'expr',build)!
-    return new NewPrefixExpr(location(data),expr)
+    const operation=!has_child(data,'no_operation')
+    return new NewPrefixExpr(location(data),expr,operation)
 }
 const BinaryFactory:SlangASTFactory=(data, logger, build)=>{
     const left=generate<Expr>(data,'left',build)!
     const right=generate<Expr>(data,'right',build)!
     const op=token_get(data,'op')!
-    return new BinaryExpr(location(data),left,right,op)
+    const operation=!has_child(data,'no_operation')
+    return new BinaryExpr(location(data),left,right,op,operation)
 }
 const TernaryFactory:SlangASTFactory=(data, logger, build)=>{
     const cond=generate<Expr>(data,'cond',build)!

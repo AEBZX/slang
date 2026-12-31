@@ -1,6 +1,6 @@
-import {MatchResult, SAsmASTFactory} from '../../model'
+import {Factory, MatchResult, SAsmASTFactory} from '../../model'
 import {child_get, each_child, token_get} from '../util'
-import {Command, Define, Zone} from '../../../ast/decl'
+import {Command, Define, SAsmFile, Zone} from '../../../ast/decl'
 import {location} from '../../utils/location'
 import {DoGenericIden, DoParamIden} from '../shared'
 
@@ -27,4 +27,17 @@ const DefineFactory:SAsmASTFactory=(data, logger, build)=>{
         zone.push(build(item) as Zone)
     })
     return new Define(location(data),name,generic,param,zone)
+}
+const FileFactory:SAsmASTFactory=(data, logger, build)=>{
+    const define_list=child_get<MatchResult>(data,'define')
+    let define:Define[]=[]
+    each_child(define_list,(index,item)=>{
+        define.push(build(item) as Define)
+    })
+    return new SAsmFile(location(data),'',define)
+}
+export function zone_factory_register(factory:Factory){
+    return factory.Register('zone',ZoneFactory)
+        .Register('define',DefineFactory)
+        .EntrySet(FileFactory)
 }

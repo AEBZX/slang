@@ -1,12 +1,12 @@
 import {Expr, SlangASTNode, Stmt, Type} from '../decl'
 import {SourceLocation} from '../../../infrastructure/logger'
 export class VarDeclStmt extends Stmt{
-    constructor(location:SourceLocation,public name:string,public type:Type,public value:Expr) {
+    constructor(location:SourceLocation,public name:string,public type:Type,public value:Expr,public operation:boolean) {
         super(location)
     }
 }
 export class AssignStmt extends Stmt{
-    constructor(location:SourceLocation,public left:Expr,public right:Expr,public op:string) {
+    constructor(location:SourceLocation,public left:Expr,public right:Expr,public op:string,public operation:boolean) {
         super(location)
     }
 }

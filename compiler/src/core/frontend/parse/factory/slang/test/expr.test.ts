@@ -2,10 +2,20 @@ import {describe, expect, test} from 'vitest'
 import {MatchResult} from '../../../model'
 import {TokenType} from '../../../../lex/tokenizer/model'
 import {
-    ArgPostfixExpr, ArrayExpr, BinaryExpr, BoolLiteralExpr, CastPrefixExpr,
-    IdentifierExpr, IncPostfixExpr, IndexPostfixExpr, LambdaExpr,
-    MemberPostfixExpr, NewPrefixExpr, NullLiteralExpr, NumberLiteralExpr,
-    StringLiteralExpr, TernaryExpr
+    ArgPostfixExpr,
+    ArrayExpr,
+    BinaryExpr,
+    BooleanLiteralExpr,
+    CastPrefixExpr,
+    IdentifierExpr,
+    IncPostfixExpr,
+    IndexPostfixExpr,
+    LambdaExpr,
+    MemberPostfixExpr,
+    NewPrefixExpr,
+    NullLiteralExpr,
+    NumberLiteralExpr,
+    TernaryExpr
 } from '../../../../ast/slang/expr'
 import {NumberType} from '../../../../ast/type'
 import {aliasOf, buildDirect, ident, nodeOf, numberType, repeatOf, token, tokNode} from './helper'
@@ -21,9 +31,13 @@ describe('slang expr 工厂', () => {
         expect((result as NumberLiteralExpr).value).toBe('1')
     })
 
-    test('string与boolean字面量构建对应类型', () => {
-        expect(entry(tokNode('string', token('"abc"', TokenType.STRING)))).toBeInstanceOf(StringLiteralExpr)
-        expect(entry(tokNode('boolean', token('true')))).toBeInstanceOf(BoolLiteralExpr)
+    test('string字面量脱糖为字符数组且boolean构建BooleanLiteralExpr', () => {
+        const str_result = entry(tokNode('string', token('"abc"', TokenType.STRING)))
+        expect(str_result).toBeInstanceOf(ArrayExpr)
+        const chars = (str_result as ArrayExpr).elements
+        expect(chars).toHaveLength(3)
+        expect((chars[0] as NumberLiteralExpr).value).toBe('97')
+        expect(entry(tokNode('boolean', token('true')))).toBeInstanceOf(BooleanLiteralExpr)
     })
 
     test('null字面量工厂不携带值', () => {
