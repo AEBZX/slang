@@ -53,16 +53,17 @@ export const SlangFileGrammar=$.s('file',$.r('link',LinkGrammar),$.r('children',
 
 ### expr_rule_register(rule:CallGrammar)
 
-**输入**：根规则表。**输出**：登记后的 `CallGrammar`。**行为**：`set_rule('expr', ExprGrammar).set_rule('postfix', PostfixExprGrammar).set_rule('prefix', PrefixExprGrammar)`。
+**输入**：根规则表。**输出**：登记后的 `CallGrammar`。**行为**：仅 `set_rule('expr', ExprGrammar)`。`7416cfc` 将原先独立的 `postfix`/`prefix` 规则合并进表达式主链，不再单独注册 `postfix`/`prefix` 规则名。
 
 ### 结构要点
 
-- **`no_operation` 可选标记（本提交新增）**：可带操作标记的表达式产生式在序列最前插入 `$.c('no_operation', $.s('no_operator', 'operator'))`。源文本出现 `operator` 关键字时该可选节点非空，工厂据此把 `operation` 置 `false`；未出现时可选节点为空，工厂默认 `true`。
-- **二元链**：`Mul → Add → Shift → Relational → Equality → And → Xor → Or → LogicAnd → LogicOr` 十层，每层 `$.o('binary', 多个 $.s('binary', 可选no_operation, $.a('left',下层), $.t('op',符号), $.a('right',下层)), 下层)`。**本轮修复**：可选 `no_operation` 必须作为每个二元备选序列的首项，而不是 `$.o` 的独立分支——`OptionalGrammar` 恒真，作为 Or 分支会抢先匹配空串并吞掉整条表达式链，导致所有表达式退化为 `no_operation`（回归见 `grammar/slang/test/expr.test.ts`）。
+- **`no_operation` 可选标记**：可带操作标记的表达式产生式在序列最前插入 `$.c('no_operation', $.s('no_operator', 'operator'))`。源文本出现 `operator` 关键字时该可选节点非空，工厂据此把 `operation` 置 `false`；未出现时可选节点为空，工厂默认 `true`。
+- **二元链**：`Mul → Add → Shift → Relational → Equality → And → Xor → Or → LogicAnd → LogicOr` 十层，每层 `$.o('binary', 多个 $.s('binary', 可选no_operation, $.a('left',下层), $.t('op',符号), $.a('right',下层)), 下层)`。可选 `no_operation` 位于每个二元备选序列的首项；若作为 `$.o` 的独立分支，`OptionalGrammar` 恒真会抢先匹配空串并吞掉整条表达式链。
 - **三元**：`$.s('ternary', $.a('cond', LogicOr), '?', $.u('left','expr'), ':', $.u('right','expr'))`。
-- **前缀**：`inc_prefix/dec_prefix/cast_prefix/not/bit_not/plus/minus/new/postfix`；除 `cast_prefix` 外子表达式为 `$.u('expr','prefix')`，且带可选 `no_operation`（`cast_prefix` 无标记）。
-- **后缀**：`inc_postfix/dec_postfix/index/member/arg/postfix(=primary)`；除 `member` 外带可选 `no_operation`；子表达式为 `$.u('expr','postfix')`。共享规则表后由左递归活动保护阻止无限递归，但左递归形式（`x++`、`x.y`、`a[i]`、`a(...)`）仍无法匹配，既有测试保持 `test.skip`（作者将自行处理左递归）。
-- **primary**：`number/string/boolean/null/identifier/parenthesized/array/lambda`。`parenthesized` 带可选 `no_operation`；`array = '[' $.w('array_data', $.u('expr','expr'), ',') ']'`；`lambda = GenericIden ParamIden '=>' $.u('type','type') $.u('stmt','stmt')`；`ternary` 无 `no_operation`。
+- **后缀**：`PostfixExprGrammar = $.s('postfix', 可选no_operation, $.a('primary', PrimaryExprGrammar), $.r('fix_list', $.o('fix', inc '++' / dec '--' / index '[' expr ']' / member '.' name / arg GenericData ParamData)))`。`fix_list` 以 repeat 迭代消费后缀修正符，替代旧左递归 `$.u('expr','postfix')` 形态，`x++`、`a.b` 等后缀形式可由共享规则表正常解析。
+- **前缀**：`PrefixExprGrammar = $.s('prefix', 可选no_operation, $.r('fix_list', $.o('fix', inc '++' / dec '--' / cast type 'to' / not '!' / bit_not '~' / plus '+' / minus '-' / new 'new')), $.a('primary', PostfixExprGrammar))`。**本轮修复**：`7416cfc` 原稿把 `PostfixExprGrammar` 写在 `fix_list` 之前，导致前缀修正符（尤其 `+`/`-`）在操作数之后被 greedy 消费，`1+2` 被误解析为 `prefix` 而非 `binary`；现将 `fix_list` 前置到操作数之前，并给 `PostfixExprGrammar` 加 `primary` 别名供工厂读取。`cast` 分支为新文法采用的 `type to expr` 形态。
+- **primary**：`number/string/boolean/null/identifier/parenthesized/array/lambda`；`array = '[' $.w('array_data', $.u('expr','expr'), ',') ']'`；`lambda = GenericIden ParamIden '=>' $.u('type','type') $.u('stmt','stmt')`；`ternary` 无 `no_operation`。
+- **本轮修复（风格）**：移除 `7416cfc` 在 `grammar/slang/expr.ts` 中遗留的未使用导入 `PrefixExpr`。
 
 ---
 
@@ -116,7 +117,7 @@ export const SlangFileGrammar=$.s('file',$.r('link',LinkGrammar),$.r('children',
 
 ## 已知行为注意点
 
-1. **左递归形式仍不可解析**（引擎级，作者将自行处理）：`$.u` 共享规则表 + 活动保护仅阻止栈溢出，`postfix/prefix/stmt/type` 中重入同规则同位置的左递归分支直接返回 `null`，因此成员/下标/调用/前后缀自增、后缀类型仍无法匹配；需引入记忆化左递归或改写文法为迭代形式。
+1. **其余左递归形式仍不可解析**（引擎级，作者将自行处理）：表达式中的 `postfix`/`prefix` 已由 `fix_list` 迭代形式替代，不再依赖左递归；但 `stmt`/`type` 等仍通过 `$.u` 在左侧重入，由活动保护直接返回 `null`，例如 `T*`/`T&`/`T[]` 后缀类型与部分嵌套语句形式仍无法匹配；需引入记忆化左递归或改写文法为迭代形式。既有 `stmt`/`block`/`type` 相关用例保持 `test.skip`。
 2. **类型后缀被基础类型分支遮蔽**：`pointer/ref/array` 排在 `number/boolean/void` 之后，基础类型输入恒命中前者，后缀操作符遗留。
 3. **二元链回溯开销**：十层优先级 × 多运算符备选，每层重复解析左操作数；表达式解析仍可能指数级耗时，后续建议改为迭代/表驱动或加入通用 packrat 缓存。
 4. **`list` 仅匹配单条语句**；`try` 的 catch/finally 为强制段（作者确认）；裸 `try` 整句失配。

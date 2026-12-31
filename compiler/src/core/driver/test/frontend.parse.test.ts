@@ -1,7 +1,8 @@
 import {describe, expect, test} from 'vitest'
 import {ParseDriver} from '../frontend.parse'
 import {Define, SAsmFile, SlangFile, Zone} from '../../frontend/ast/decl'
-import {Module} from '../../frontend/ast/slang/block'
+import {Module, Variable} from '../../frontend/ast/slang/block'
+import {BinaryExpr, MinusPrefixExpr, NumberLiteralExpr} from '../../frontend/ast/slang/expr'
 import {AssignCommand, DeclCommand, OperandCommand} from '../../frontend/ast/sasm/command'
 import {IdentifierOperand, MemberOperand, NumberLiteralOperand} from '../../frontend/ast/sasm/operand'
 import {NumberType} from '../../frontend/ast/type'
@@ -37,6 +38,24 @@ describe('ParseDriver 集成测试', () => {
         expect(result.slang_ast[0].children).toHaveLength(1)
         expect(result.slang_ast[0].children[0]).toBeInstanceOf(Module)
         expect(result.slang_ast[0].children[0].name).toBe('m')
+    })
+
+    test('slang 表达式经fix_list文法与工厂端到端构建', () => {
+        const result = ParseDriver(lexOf(new Map<string, string|Buffer>([
+            ['main.sl', 'm:module{ a:number = operator -1 + 2 }']
+        ])))
+        const module = result.slang_ast[0].children[0]
+        expect(module.children).toHaveLength(1)
+        const variable = module.children[0]
+        expect(variable).toBeInstanceOf(Variable)
+        const value = (variable as Variable).value
+        expect(value).toBeInstanceOf(BinaryExpr)
+        const binary = value as BinaryExpr
+        expect(binary.op).toBe('+')
+        expect(binary.operation).toBe(false)
+        expect(binary.left).toBeInstanceOf(MinusPrefixExpr)
+        expect((binary.left as MinusPrefixExpr).expr).toBeInstanceOf(NumberLiteralExpr)
+        expect(binary.right).toBeInstanceOf(NumberLiteralExpr)
     })
 
     test('sasm define与zone命令解析为SAsmFile', () => {

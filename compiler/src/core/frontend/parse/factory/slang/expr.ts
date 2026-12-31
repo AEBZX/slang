@@ -6,9 +6,9 @@ import {
     BitNotPrefixExpr,
     BooleanLiteralExpr,
     CastPrefixExpr,
-    DecPostfixExpr,
+    DecPostfixExpr, DecPrefixExpr,
     IdentifierExpr,
-    IncPostfixExpr,
+    IncPostfixExpr, IncPrefixExpr,
     IndexPostfixExpr,
     LambdaExpr,
     MemberPostfixExpr,
@@ -96,6 +96,10 @@ const PrefixFactory:SlangASTFactory=(data, logger, build)=>{
     const prefix_list=child_get<MatchResult>(data,'prefix_list')
     const operation=!has_child(data,'no_operation')
     each_child(prefix_list,(index,item)=>{
+        if(item.name=='inc')
+            expr=new IncPrefixExpr(location(data),expr,operation)
+        if(item.name=='dec')
+            expr=new DecPrefixExpr(location(data),expr,operation)
         if(item.name=='not')
             expr=new NotPrefixExpr(location(data),expr,operation)
         if(item.name=='plus')

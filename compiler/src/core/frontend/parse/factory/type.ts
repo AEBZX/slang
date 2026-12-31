@@ -24,21 +24,6 @@ const BooleanTypeFactory:ASTFactory=(data, logger, build)=>{
 const VoidTypeFactory:ASTFactory=(data, logger, build)=>{
     return new VoidType(location(data))
 }
-const ArrayTypeFactory:ASTFactory=(data, logger, build)=>{
-    const element=generate<Type>(data,'type',build)
-    if(element==null)return null
-    return new ArrayType(location(data),element)
-}
-const PointerTypeFactory:ASTFactory=(data, logger, build)=>{
-    const element=generate<Type>(data,'type',build)
-    if(element==null)return null
-    return new PointerType(location(data),element)
-}
-const RefTypeFactory:ASTFactory=(data, logger, build)=>{
-    const element=generate<Type>(data,'type',build)
-    if(element==null)return null
-    return new RefType(location(data),element)
-}
 const LambdaTypeFactory:ASTFactory=(data, logger, build)=>{
     const generic=DoGenericIden(data,build)
     const param=DoParamIden(data,build)
@@ -61,6 +46,19 @@ const CustomTypeFactory:ASTFactory=(data, logger, build)=>{
     }
     return new CustomType(location(data),name,generic)
 }
+const FixTypeFactory:ASTFactory=(data, logger, build)=>{
+    let type=build(child_get(data,'type')) as Type
+    const fix_list=child_get<MatchResult>(data,'fix_list')
+    each_child(fix_list,(index,item)=>{
+        if(item.name=='reference')
+            type=new RefType(location(data),type)
+        if(item.name=='pointer')
+            type=new PointerType(location(data),type)
+        if(item.name=='array')
+            type=new ArrayType(location(data),type)
+    })
+    return type
+}
 const AutoTypeFactory:ASTFactory=(data, logger, build)=>{
     return new AutoType(location(data))
 }
@@ -68,9 +66,6 @@ export function type_factory_register(factory:Factory){
     return factory.Register('number_type',NumberTypeFactory)
         .Register('boolean_type',BooleanTypeFactory)
         .Register('void_type',VoidTypeFactory)
-        .Register('array_type',ArrayTypeFactory)
-        .Register('pointer_type',PointerTypeFactory)
-        .Register('ref_type',RefTypeFactory)
         .Register('lambda_type',LambdaTypeFactory)
         .Register('custom_type',CustomTypeFactory)
         .Register('auto_type',AutoTypeFactory)

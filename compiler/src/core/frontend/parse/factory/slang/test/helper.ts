@@ -62,6 +62,26 @@ export function noOperationNode(): MatchResult {
     return nodeOf('no_operation', [nodeOf('no_operator', [tokNode('operator', token('operator'))])])
 }
 
+export function fixNode(name: string, children: MatchResult[] = []): MatchResult {
+    return nodeOf(name, children)
+}
+
+export function postfixNode(primary: MatchResult, fixes: MatchResult[] = [], noOperation: boolean = false): MatchResult {
+    const items: MatchResult[] = []
+    if (noOperation) items.push(noOperationNode())
+    items.push(aliasOf(primary, 'primary'))
+    items.push(repeatOf('fix_list', fixes))
+    return nodeOf('postfix', items)
+}
+
+export function prefixNode(primary: MatchResult, fixes: MatchResult[] = [], noOperation: boolean = false): MatchResult {
+    const items: MatchResult[] = []
+    if (noOperation) items.push(noOperationNode())
+    items.push(repeatOf('fix_list', fixes))
+    items.push(aliasOf(primary, 'primary'))
+    return nodeOf('prefix', items)
+}
+
 export function numberType(): MatchResult {
     return nodeOf('number_type', [])
 }

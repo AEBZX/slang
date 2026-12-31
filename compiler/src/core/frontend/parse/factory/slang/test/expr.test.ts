@@ -5,20 +5,25 @@ import {
     ArgPostfixExpr,
     ArrayExpr,
     BinaryExpr,
+    BitNotPrefixExpr,
     BooleanLiteralExpr,
     CastPrefixExpr,
+    DecPostfixExpr,
     IdentifierExpr,
     IncPostfixExpr,
     IndexPostfixExpr,
     LambdaExpr,
     MemberPostfixExpr,
+    MinusPrefixExpr,
     NewPrefixExpr,
+    NotPrefixExpr,
     NullLiteralExpr,
     NumberLiteralExpr,
+    PlusPrefixExpr,
     TernaryExpr
 } from '../../../../ast/slang/expr'
 import {NumberType} from '../../../../ast/type'
-import {aliasOf, buildDirect, ident, noOperationNode, nodeOf, numberType, repeatOf, token, tokNode} from './helper'
+import {aliasOf, buildDirect, fixNode, ident, noOperationNode, nodeOf, numberType, postfixNode, prefixNode, repeatOf, token, tokNode} from './helper'
 
 function entry(data: MatchResult) {
     return buildDirect(data)
@@ -93,39 +98,72 @@ describe('slang expr 工厂', () => {
         expect(result.cond).toBeInstanceOf(IdentifierExpr)
     })
 
-    test('前后缀自增减工厂包裹子表达式', () => {
-        expect(entry(nodeOf('inc_postfix', [aliasOf(ident('x'), 'expr')]))).toBeInstanceOf(IncPostfixExpr)
-        expect(entry(nodeOf('inc_prefix', [aliasOf(ident('x'), 'expr')]))).toBeInstanceOf(IncPostfixExpr)
+    test('postfix工厂按fix_list构建自增减', () => {
+        expect(entry(postfixNode(ident('x'), [fixNode('inc')]))).toBeInstanceOf(IncPostfixExpr)
+        expect(entry(postfixNode(ident('x'), [fixNode('dec')]))).toBeInstanceOf(DecPostfixExpr)
     })
 
-    test('index与member提取子表达式与成员名', () => {
-        const indexResult = entry(nodeOf('index', [
-            aliasOf(ident('a'), 'expr'),
-            aliasOf(ident('i'), 'index')
+    test('postfix工厂构建index与member并保留成员名', () => {
+        const indexResult = entry(postfixNode(ident('a'), [
+            fixNode('index', [aliasOf(ident('i'), 'index')])
         ])) as IndexPostfixExpr
         expect(indexResult).toBeInstanceOf(IndexPostfixExpr)
         expect(indexResult.index).toBeInstanceOf(IdentifierExpr)
-        const memberResult = entry(nodeOf('member', [
-            aliasOf(ident('a'), 'expr'),
-            tokNode('name', token('b'))
+        const memberResult = entry(postfixNode(ident('a'), [
+            fixNode('member', [tokNode('name', token('b'))])
         ])) as MemberPostfixExpr
+        expect(memberResult).toBeInstanceOf(MemberPostfixExpr)
         expect(memberResult.member).toBe('b')
     })
 
-    test('arg工厂收集泛型与实参', () => {
+    test('postfix工厂按fix_list顺序从左到右嵌套', () => {
+        const result = entry(postfixNode(ident('a'), [
+            fixNode('index', [aliasOf(ident('i'), 'index')]),
+            fixNode('member', [tokNode('name', token('b'))])
+        ])) as MemberPostfixExpr
+        expect(result).toBeInstanceOf(MemberPostfixExpr)
+        expect(result.member).toBe('b')
+        expect(result.expr).toBeInstanceOf(IndexPostfixExpr)
+    })
+
+    test('postfix工厂arg收集泛型与实参', () => {
         const generic = nodeOf('generic', [repeatOf('generic_list', [aliasOf(numberType(), 'type')])])
         const param = nodeOf('param', [repeatOf('param_list', [aliasOf(ident('x'), 'param_item')])])
-        const data = nodeOf('arg', [
-            aliasOf(ident('f'), 'expr'),
-            aliasOf(generic, 'generic'),
-            aliasOf(param, 'param')
-        ])
-        const result = entry(data) as ArgPostfixExpr
+        const result = entry(postfixNode(ident('f'), [
+            fixNode('arg', [aliasOf(generic, 'generic'), aliasOf(param, 'param')])
+        ])) as ArgPostfixExpr
         expect(result).toBeInstanceOf(ArgPostfixExpr)
         expect(result.generic).toHaveLength(1)
         expect(result.generic[0]).toBeInstanceOf(NumberType)
         expect(result.args).toHaveLength(1)
         expect(result.args[0]).toBeInstanceOf(IdentifierExpr)
+    })
+
+    test('postfix的operation标记由no_operation节点决定', () => {
+        const result = entry(postfixNode(ident('x'), [fixNode('inc')], true)) as IncPostfixExpr
+        expect(result).toBeInstanceOf(IncPostfixExpr)
+        expect(result.operation).toBe(false)
+    })
+
+    test('prefix工厂无前缀操作时直接返回postfix子表达式', () => {
+        const result = entry(prefixNode(ident('x')))
+        expect(result).toBeInstanceOf(IdentifierExpr)
+        expect((result as IdentifierExpr).name).toBe('x')
+    })
+
+    test('prefix工厂按fix_list逆序包裹前缀操作', () => {
+        const result = entry(prefixNode(ident('x'), [
+            fixNode('not'),
+            fixNode('minus')
+        ])) as NotPrefixExpr
+        expect(result).toBeInstanceOf(NotPrefixExpr)
+        expect(result.expr).toBeInstanceOf(MinusPrefixExpr)
+        expect((result.expr as MinusPrefixExpr).expr).toBeInstanceOf(IdentifierExpr)
+    })
+
+    test('prefix工厂支持plus与bit_not', () => {
+        expect(entry(prefixNode(ident('x'), [fixNode('plus')]))).toBeInstanceOf(PlusPrefixExpr)
+        expect(entry(prefixNode(ident('x'), [fixNode('bit_not')]))).toBeInstanceOf(BitNotPrefixExpr)
     })
 
     test('array工厂收集元素表达式', () => {
@@ -136,15 +174,29 @@ describe('slang expr 工厂', () => {
         expect(result.elements).toHaveLength(2)
     })
 
-    test('cast_prefix工厂按类型包裹子表达式', () => {
-        const data = nodeOf('cast_prefix', [
-            aliasOf(numberType(), 'type'),
-            aliasOf(ident('x'), 'expr')
-        ])
-        const result = entry(data)
-        if (!(result instanceof CastPrefixExpr)) throw new Error('cast_prefix工厂未构建出CastPrefixExpr')
+    test('prefix工厂cast按类型包裹子表达式', () => {
+        const result = entry(prefixNode(ident('x'), [
+            fixNode('cast', [aliasOf(numberType(), 'type')])
+        ]))
+        if (!(result instanceof CastPrefixExpr)) throw new Error('prefix cast工厂未构建出CastPrefixExpr')
         expect(result.cast_type).toBeInstanceOf(NumberType)
         expect(result.expr).toBeInstanceOf(IdentifierExpr)
+        expect(result.operation).toBe(false)
+    })
+
+    test('prefix工厂inc与dec复用后缀节点', () => {
+        expect(entry(prefixNode(ident('x'), [fixNode('inc')]))).toBeInstanceOf(IncPostfixExpr)
+        expect(entry(prefixNode(ident('x'), [fixNode('dec')]))).toBeInstanceOf(DecPostfixExpr)
+    })
+
+    test('prefix的operation标记由no_operation节点决定且单操作数时传播到内部postfix表达式', () => {
+        const notResult = entry(prefixNode(ident('x'), [fixNode('not')], true)) as NotPrefixExpr
+        expect(notResult).toBeInstanceOf(NotPrefixExpr)
+        expect(notResult.operation).toBe(false)
+        const inner = postfixNode(ident('x'), [fixNode('inc')])
+        const postfixResult = entry(prefixNode(inner, [], true)) as IncPostfixExpr
+        expect(postfixResult).toBeInstanceOf(IncPostfixExpr)
+        expect(postfixResult.operation).toBe(false)
     })
 
     test('lambda工厂按generic在前param在后构建', () => {
@@ -169,7 +221,7 @@ describe('slang expr 工厂', () => {
         expect(result.params.get('a')).toBeInstanceOf(NumberType)
     })
 
-    test('new工厂构建NewPrefixExpr', () => {
-        expect(entry(nodeOf('new', [aliasOf(ident('A'), 'expr')]))).toBeInstanceOf(NewPrefixExpr)
+    test('prefix工厂new构建NewPrefixExpr', () => {
+        expect(entry(prefixNode(ident('A'), [fixNode('new')]))).toBeInstanceOf(NewPrefixExpr)
     })
 })

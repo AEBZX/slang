@@ -404,7 +404,7 @@ export class DerefPrefixExpr extends PrefixExpr{}
 export class NewPrefixExpr extends PrefixExpr{}
 ```
 
-**输入/输出/行为**：`++x`、`--x`、`!x`、`-x`、`~x`、`+x`、取地址、解引用、new 的节点。除 `CastPrefixExpr`（`cast_type` 存目标类型，表示 `Type(expr)`，`operation` 固定 `false`）外均为空标记类，`operation` 由工厂传入；`New` 有对应语法与工厂；`AddrOf`/`Deref` 仍无对应语法与工厂，仅预留类型。
+**输入/输出/行为**：`++x`、`--x`、`!x`、`-x`、`~x`、`+x`、取地址、解引用、new 的节点。除 `CastPrefixExpr`（`cast_type` 存目标类型，新文法形态为 `Type to expr`，`operation` 固定 `false`）外均为空标记类，`operation` 由工厂传入（前缀 `inc/dec` 由 `PrefixFactory` 复用 `IncPostfixExpr/DecPostfixExpr`，为既有行为）；`New` 有对应语法与工厂；`AddrOf`/`Deref` 仍无对应语法与工厂，仅预留类型。
 
 ### BinaryExpr（类）
 
