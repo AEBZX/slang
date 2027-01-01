@@ -7,7 +7,7 @@ import {TEST_LOCATION, makeSema} from '../utils/test/helper'
 import {cast_name, function_name, operation_name} from '../utils/identifier'
 
 describe('global_build 全局符号表构建', () => {
-    test('BuildSemaFactory挂载global_build并返回同一实例，同名函数按重载序号登记', () => {
+    test('GlobalBuildSemaFactory挂载global_build并返回同一实例，同名函数按重载序号登记', () => {
         const sema = GlobalBuildSemaFactory(makeSema())
         expect(sema.global_build).toBeDefined()
         const first = functionOf('run')

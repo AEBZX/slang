@@ -1,8 +1,8 @@
 import {
+    AwaitStmt,
     ForStmt,
     GotoStmt,
     IfStmt,
-    LabelStmt,
     ListStmt,
     LockStmt,
     SwitchStmt,
@@ -11,9 +11,12 @@ import {
 } from '../../../ast/slang/stmt'
 import {Sema} from '../../model'
 import {Stmt} from '../../../ast/decl'
-function GotoStmtFactory(node:GotoStmt,tool:Sema,build:(node:Stmt)=>void){
+function GotoStmtFactory(node:GotoStmt,tool:Sema){
     if(tool.label.lookup(node.label)==null)
         tool.logger.auto({message:`${node.label}不存在`,location:node.location,level:'error'})
+}
+function AwaitStmtFactory(node:AwaitStmt,tool:Sema,build:(node:Stmt)=>void){
+    build(node.stmt)
 }
 function IfStmtFactory(node:IfStmt,tool:Sema,build:(node:Stmt)=>void){
     build(node.then)
@@ -46,7 +49,9 @@ function ListFactory(node:ListStmt,tool:Sema,build:(node:Stmt)=>void){
 export function SlangCheck(node:Stmt,tool:Sema){
     const build=(node_:Stmt)=>{SlangCheck(node_,tool)}
     if(node instanceof GotoStmt)
-        GotoStmtFactory(node,tool,build)
+        GotoStmtFactory(node,tool)
+    if(node instanceof AwaitStmt)
+        AwaitStmtFactory(node,tool,build)
     if(node instanceof IfStmt)
         IfStmtFactory(node,tool,build)
     if(node instanceof WhileStmt)

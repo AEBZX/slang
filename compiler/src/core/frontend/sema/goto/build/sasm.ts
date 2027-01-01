@@ -1,4 +1,4 @@
-import {SAsmFile, Zone} from '../../../ast/decl'
+import {Zone} from '../../../ast/decl'
 import {Sema} from '../../model'
 
 export function SAsmBuild(node:Zone[],tool:Sema){

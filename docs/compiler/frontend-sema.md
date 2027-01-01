@@ -1,7 +1,7 @@
 # 编译器前端 · 语义分析（sema）
 
 - 模块路径：`compiler/src/core/frontend/sema`
-- 职责：定义语义分析模型接口（作用域、Sema 工具契约），并提供全局符号表构建、slib 声明标记、脱糖标识符生成、作用域栈、日志器与类型解析/比较工具实现。
+- 职责：定义语义分析模型接口（作用域、Sema 工具契约），并提供全局符号表构建、slib 声明标记、跳转标签构建与检查、脱糖标识符生成、作用域栈、日志器与类型解析/比较工具实现。
 - 文中签名均照抄源码；`SourceLocation`、`Diagnostic`、`Logger`、`LEVELS`、`SourceLocationToString` 来自 `core/infrastructure/logger.ts`，`map`、`merge` 来自 `core/infrastructure/map.ts`。
 
 ---
@@ -13,6 +13,7 @@
 ```ts
 export interface Scope<K,V>{
     lookup(name:K):V|null
+    force_lookup(name:K):V|null
     insert(name:K,data:V):void
     global_insert(name:K,data:V):void
     enter(split?:boolean):void
@@ -20,7 +21,7 @@ export interface Scope<K,V>{
 }
 ```
 
-**输入**：无（接口定义）；`K` 为键类型，`V` 为值类型。**输出**：作用域操作契约。**行为**：约定按名查找、当前作用域插入、全局表插入、进入与离开作用域的接口；`lookup` 在当前可见作用域中按键查找并返回对应值或 `null`，`insert` 把值写入当前作用域，`global_insert` 把值写入全局表，`enter` 创建并进入新的作用域（`split` 为真时形成阻挡外层局部作用域的边界），`leave` 退出当前作用域。
+**输入**：无（接口定义）；`K` 为键类型，`V` 为值类型。**输出**：作用域操作契约。**行为**：约定按名查找、强制按名查找、当前作用域插入、全局表插入、进入与离开作用域的接口；`lookup` 在当前可见作用域中按键查找并返回对应值或 `null`，`force_lookup` 在全局表与全部局部作用域中按键查找并返回对应值或 `null`，`insert` 把值写入当前作用域，`global_insert` 把值写入全局表，`enter` 创建并进入新的作用域（`split` 为真时形成阻挡外层局部作用域的边界），`leave` 退出当前作用域。
 
 ### Sema（接口）
 
@@ -29,6 +30,7 @@ export interface Sema{
     path:string[]
     logger:Logger
     symbol:Scope<string,ASTNode>
+    label:Scope<string,boolean>
     overload:Scope<string,number>
     implement:Scope<string,string[]>
     state:Map<string,boolean>
@@ -44,19 +46,20 @@ export interface Sema{
     slib_mark(ast:SlangFile[]):SlangFile[]
     //构建局部符号表和检查,operation,cast,function标准化
     decl_check(ast:ASTNode,tool:Sema):void
+    //表达式类型检查
     expr_check(ast:ASTNode,tool:Sema):ASTNode
-    goto_check(ast:ASTNode,tool:Sema):void
+    goto_check(ast:Stmt|(Zone[]),tool:Sema):void
 }
 ```
 
 **输入**：无（接口定义）。**输出**：语义分析工具契约。**行为**：
 
 - `path` 为限定名构建使用的路径栈；`logger` 输出诊断。
-- `symbol` 存放符号表中名称到 AST 节点的映射；`overload` 存放函数限定名到当前重载序号的映射；`implement` 存放类名到其父类/接口名列表的映射；`state` 存放布尔状态标记（如 `in_class`）；`static_operation`、`static_cast` 保存脱糖后的运算与转换标识，`static_cast_index` 为转换脱糖序号计数器。
+- `symbol` 存放符号表中名称到 AST 节点的映射；`label` 存放标签名称到布尔标记的映射；`overload` 存放函数限定名到当前重载序号的映射；`implement` 存放类名到其父类/接口名列表的映射；`state` 存放布尔状态标记（如 `in_class`）；`static_operation`、`static_cast` 保存脱糖后的运算与转换标识，`static_cast_index` 为转换脱糖序号计数器。
 - `real_type` 将类型解析为真实类型，`type_is` 判断两类型是否等价，`type_sub` 判断 `child` 是否为 `father` 的子类型；三者由 `UtilTypeSemaFactory` 挂载。
-- `global_build` 构建全局符号表并返回处理后的 AST 节点，由 `BuildSemaFactory` 挂载。
+- `global_build` 构建全局符号表并返回处理后的 AST 节点，由 `GlobalBuildSemaFactory` 挂载。
 - `slib_mark` 标记 slib 声明，由 `SlibMarkSemaFactory` 挂载。
-- `decl_check`、`expr_check`、`goto_check` 为声明检查、表达式检查与跳转检查的接口方法。
+- `decl_check`、`expr_check`、`goto_check` 为声明检查、表达式检查与跳转检查的接口方法；`goto_check` 接收 `Stmt` 或 `Zone[]`，由 `GotoCheckSemaFactory` 挂载。
 
 ### SemaFactory（类型别名）
 
@@ -72,17 +75,17 @@ export type SemaFactory=(node:ASTNode,tool:Sema)=>ASTNode
 
 ```ts
 function global_name(name:string,tool:Sema):string
-const FunctionFactory:SemaFactory
-const ClassInterfaceFactory:SemaFactory
-const VariableFactory:SemaFactory
-const EnumFactory:SemaFactory
-const CastFactory:SemaFactory
-const OperationFactory:SemaFactory
-const UsingFactory:SemaFactory
-const ModuleFactory:SemaFactory
-const FileFactory:SemaFactory
+function FunctionFactory(node:ASTNode, tool:Sema):ASTNode
+function ClassInterfaceFactory(node:ASTNode, tool:Sema):ASTNode
+function VariableFactory(node:ASTNode, tool:Sema):ASTNode
+function EnumFactory(node:ASTNode, tool:Sema):ASTNode
+function CastFactory(node:ASTNode, tool:Sema):ASTNode
+function OperationFactory(node:ASTNode, tool:Sema):ASTNode
+function UsingFactory(node:ASTNode, tool:Sema):ASTNode
+function ModuleFactory(node:ASTNode, tool:Sema):ASTNode
+function FileFactory(node:SlangFile, tool:Sema):ASTNode
 function build(node:ASTNode,tool:Sema):ASTNode
-export function BuildSemaFactory(factory:Sema):Sema
+export function GlobalBuildSemaFactory(factory:Sema):Sema
 ```
 
 ### global_name(name, tool)
@@ -123,15 +126,87 @@ export function BuildSemaFactory(factory:Sema):Sema
 
 ### FileFactory(node, tool)
 
-**输入**：AST 节点与语义分析工具。**输出**：处理后的节点。**行为**：节点不是 `SlangFile` 时原样返回。否则对 `node.children` 每个元素调用 `tool.global_build(item, tool)` 并把结果作为 `Module` 写回 `node.children`，返回该节点。
+**输入**：`SlangFile` 节点与语义分析工具。**输出**：处理后的节点。**行为**：对 `node.children` 每个元素调用 `tool.global_build(item, tool)` 并把结果作为 `Module` 写回 `node.children`，返回该节点。
 
 ### build(node, tool)
 
 **输入**：AST 节点与语义分析工具。**输出**：处理后的 AST 节点。**行为**：按以下顺序分派并返回对应工厂结果：`SlangFile` → `FileFactory`、`Module` → `ModuleFactory`、`Using` → `UsingFactory`、`Operation` → `OperationFactory`、`Cast` → `CastFactory`、`Enum` → `EnumFactory`、`Variable` → `VariableFactory`、`Class` 或 `Interface` → `ClassInterfaceFactory`、`Function` → `FunctionFactory`；其余节点原样返回。
 
-### BuildSemaFactory(factory)
+### GlobalBuildSemaFactory(factory)
 
 **输入**：`Sema` 对象。**输出**：同一 `factory` 对象。**行为**：把 `global_build` 挂载为 `build` 函数并返回 `factory`。
+
+---
+
+## sema/goto/build/slang.ts —— slang 标签构建
+
+```ts
+export function SlangBuild(node:Stmt,tool:Sema)
+```
+
+### SlangBuild(node, tool)
+
+**输入**：slang 语句 `node` 与语义分析工具 `tool`。**输出**：无。**行为**：递归遍历语句 `node`：
+
+- `LabelStmt`：若 `tool.label.lookup(node.label)` 非空，以 `error` 级别调用 `tool.logger.auto` 记录 `${node.label}已经存在了`；随后以 `node.label` 为键、`true` 为值插入 `tool.label`。
+- 递归访问 `IfStmt` 的 `then` 与 `otherwise`，`WhileStmt` 的 `body`，`ForStmt` 的 `step` 与 `body`，`SwitchStmt` 每个 `case_` 的 `stmt` 与 `default_`，`TryStmt` 的 `try_body`、`catch_body`、`finally_body`，`LockStmt` 的 `body`，`ListStmt` 的每个 `stmts`，以及 `AwaitStmt` 的 `stmt`。
+- 其他语句不产生操作。
+
+---
+
+## sema/goto/build/sasm.ts —— sasm 标签构建
+
+```ts
+export function SAsmBuild(node:Zone[],tool:Sema)
+```
+
+### SAsmBuild(node, tool)
+
+**输入**：sasm `Zone` 数组 `node` 与语义分析工具 `tool`。**输出**：无。**行为**：对数组中每个 `Zone`，以 `item.name` 为键、`true` 为值插入 `tool.label`。
+
+---
+
+## sema/goto/check/slang.ts —— slang 跳转检查
+
+```ts
+export function SlangCheck(node:Stmt,tool:Sema)
+```
+
+### SlangCheck(node, tool)
+
+**输入**：slang 语句 `node` 与语义分析工具 `tool`。**输出**：无。**行为**：递归遍历语句 `node`：
+
+- `GotoStmt`：若 `tool.label.lookup(node.label)` 为 `null`，以 `error` 级别调用 `tool.logger.auto` 记录 `${node.label}不存在`。
+- 递归访问 `IfStmt` 的 `then` 与 `otherwise`，`WhileStmt` 的 `body`，`ForStmt` 的 `step` 与 `body`，`SwitchStmt` 每个 `case_` 的 `stmt` 与 `default_`，`TryStmt` 的 `try_body`、`catch_body`、`finally_body`，`LockStmt` 的 `body`，`ListStmt` 的每个 `stmts`，以及 `AwaitStmt` 的 `stmt`。
+- 其他语句不产生操作。
+
+---
+
+## sema/goto/check/sasm.ts —— sasm 跳转检查
+
+```ts
+export function SAsmCheck(node:Zone[],tool:Sema)
+```
+
+### SAsmCheck(node, tool)
+
+**输入**：sasm `Zone` 数组 `node` 与语义分析工具 `tool`。**输出**：无。**行为**：遍历每个 `Zone` 的 `command`：
+
+- `JmpCommand`：若 `tool.label.lookup(command.label)` 为 `null`，以 `error` 级别调用 `tool.logger.auto` 记录 `${command.label}不存在`。
+- `JzCommand`：分别检查 `command.true_goto` 与 `command.false_goto`，对应标签在 `tool.label` 中查找为 `null` 时以 `error` 级别调用 `tool.logger.auto` 分别记录 `${command.true_goto}不存在` 与 `${command.false_goto}不存在`。
+- 其他命令不产生操作。
+
+---
+
+## sema/goto/index.ts —— 跳转检查挂载
+
+```ts
+export function GotoCheckSemaFactory(factory:Sema)
+```
+
+### GotoCheckSemaFactory(factory)
+
+**输入**：`Sema` 对象。**输出**：同一 `factory` 对象。**行为**：在 `factory` 上挂载 `goto_check` 方法：当 `node` 为数组时先对 `Zone[]` 调用 `SAsmBuild`，再调用 `SAsmCheck`；否则对 `Stmt` 调用 `SlangBuild`，再调用 `SlangCheck`。返回 `factory`。
 
 ---
 
@@ -212,6 +287,7 @@ export class SScope<K,V> implements Scope<K,V>{
     local:Map<K,V>[]
     split_index:number[]
     constructor()
+    force_lookup(name:K):V|null
     lookup(name:K):V|null
     insert(name:K,data:V):void
     global_insert(name:K,data:V):void
@@ -223,6 +299,7 @@ export class SScope<K,V> implements Scope<K,V>{
 **输入**：无（类定义）；泛型参数 `K` 为键类型、`V` 为值类型。**输出**：`Scope<K,V>` 的栈式实现。**行为**：
 
 - 构造时 `global` 为空映射，`local` 为仅含一个空映射的数组（根作用域），`split_index` 为 `[0]`（当前作用域允许查找的最小 `local` 下标）。
+- `force_lookup(name)`：先查 `global`，命中则返回对应值；否则从 `local` 末尾向下标递减到 `0`（含）逐层查找，命中则返回该层对应值，全部未命中返回 `null`；查找不改变 `local` 顺序。
 - `lookup(name)`：先查 `global`，命中则返回对应值；否则从 `local` 末尾向下标递减到 `split_index` 末项（含）逐层查找，命中则返回该层对应值，全部未命中返回 `null`；查找不改变 `local` 顺序。
 - `insert(name, data)`：把值写入 `local` 末尾（当前作用域）。
 - `global_insert(name, data)`：把值写入 `global`。

@@ -110,7 +110,7 @@ function real_type(type:Type,tool:Sema,generic:Map<string,Type>=new Map()):Type{
         return generic.get(type.name)!
     const block=tool.symbol.lookup(type.name)
     if(block==null){
-        tool.logger.auto({level:'error',message:`无法名称为${type.name}的泛型/类/接口/枚举/类型别名,编译器无法占卜真实类型`,location:type.location})
+        tool.logger.auto({level:'error',message:`不存在名称为${type.name}的泛型/类/接口/枚举/类型别名,编译器无法占卜真实类型`,location:type.location})
         return new AnyType(type.location)
     }
     //此时是泛型

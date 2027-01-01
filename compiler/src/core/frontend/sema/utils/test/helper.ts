@@ -37,6 +37,7 @@ export function makeSema(logger:Logger=new RecordingLogger()):Sema{
         path:[],
         logger,
         symbol:new SScope<string,ASTNode>(),
+        label:new SScope<string,boolean>(),
         overload:new SScope<string,number>(),
         implement:new SScope<string,string[]>(),
         state:new Map(),

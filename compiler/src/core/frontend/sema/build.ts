@@ -2,7 +2,7 @@
 构造全局符号表
 要求输入必须是public static
  */
-import {Sema, SemaFactory} from './model'
+import {Sema} from './model'
 import {Cast, Class, Enum, Function, Interface, Module, Operation, Using, Variable} from '../ast/slang/block'
 import {ASTNode, Block, SlangFile} from '../ast/decl'
 import {cast_name, function_name, operation_name} from './utils/identifier'

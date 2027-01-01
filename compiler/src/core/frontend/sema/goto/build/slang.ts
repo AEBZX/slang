@@ -1,11 +1,14 @@
-import {ForStmt, IfStmt, LabelStmt, ListStmt, LockStmt, SwitchStmt, TryStmt, WhileStmt} from '../../../ast/slang/stmt'
+import {AwaitStmt, ForStmt, IfStmt, LabelStmt, ListStmt, LockStmt, SwitchStmt, TryStmt, WhileStmt} from '../../../ast/slang/stmt'
 import {Sema} from '../../model'
 import {Stmt} from '../../../ast/decl'
 
-function LabelFactory(node:LabelStmt,tool:Sema,build:(node:Stmt)=>void){
+function LabelFactory(node:LabelStmt,tool:Sema){
     if(tool.label.lookup(node.label)!=null)
         tool.logger.auto({message:`${node.label}已经存在了`,location:node.location,level:'error'})
     tool.label.insert(node.label,true)
+}
+function AwaitStmtFactory(node:AwaitStmt,tool:Sema,build:(node:Stmt)=>void){
+    build(node.stmt)
 }
 function IfStmtFactory(node:IfStmt,tool:Sema,build:(node:Stmt)=>void){
     build(node.then)
@@ -38,7 +41,9 @@ function ListFactory(node:ListStmt,tool:Sema,build:(node:Stmt)=>void){
 export function SlangBuild(node:Stmt,tool:Sema){
     const build=(node_:Stmt)=>{SlangBuild(node_,tool)}
     if(node instanceof LabelStmt)
-        LabelFactory(node,tool,build)
+        LabelFactory(node,tool)
+    if(node instanceof AwaitStmt)
+        AwaitStmtFactory(node,tool,build)
     if(node instanceof IfStmt)
         IfStmtFactory(node,tool,build)
     if(node instanceof WhileStmt)

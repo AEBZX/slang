@@ -1,6 +1,5 @@
 import {Zone} from '../../../ast/decl'
 import {Sema} from '../../model'
-import {GotoStmt} from '../../../ast/slang/stmt'
 import {JmpCommand, JzCommand} from '../../../ast/sasm/command'
 
 export function SAsmCheck(node:Zone[],tool:Sema){

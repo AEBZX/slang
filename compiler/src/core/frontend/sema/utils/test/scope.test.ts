@@ -59,6 +59,30 @@ describe('SScope 作用域', () => {
         expect(scope.lookup('name')).toBe('global')
     })
 
+    test('force_lookup忽略split边界并查找全部局部作用域与全局表', () => {
+        const scope = new SScope<string, string>()
+        scope.insert('outer', 'outer_value')
+        scope.global_insert('shared', 'shared_value')
+        scope.enter(true)
+        scope.insert('local', 'local_value')
+        expect(scope.lookup('outer')).toBeNull()
+        expect(scope.force_lookup('outer')).toBe('outer_value')
+        expect(scope.force_lookup('local')).toBe('local_value')
+        expect(scope.force_lookup('shared')).toBe('shared_value')
+        expect(scope.force_lookup('missing')).toBeNull()
+    })
+
+    test('force_lookup不改变作用域栈顺序', () => {
+        const scope = new SScope<string, string>()
+        scope.insert('root', 'root_value')
+        scope.enter()
+        scope.insert('inner', 'inner_value')
+        expect(scope.force_lookup('root')).toBe('root_value')
+        scope.leave()
+        expect(scope.lookup('inner')).toBeNull()
+        expect(scope.lookup('root')).toBe('root_value')
+    })
+
     test('leave不会移除根作用域', () => {
         const scope = new SScope<string, string>()
         scope.insert('a', 'value')
