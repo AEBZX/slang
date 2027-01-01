@@ -28,7 +28,6 @@ describe('SScope 作用域', () => {
     test('lookup不改变作用域栈的压入顺序', () => {
         const scope = new SScope()
         const root = makeNode('root')
-        const inner = makeNode('inner')
         const inserted = makeNode('inserted')
         scope.insert('root', root)
         scope.enter()

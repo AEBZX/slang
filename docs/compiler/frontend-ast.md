@@ -286,13 +286,14 @@ export class Class extends Block{
 
 ```ts
 export class Function extends Block{
+    index:number=0
     constructor(location: SourceLocation,name:string,modifier:Modifier,public generic:Map<string,Type>,public param:Map<string,Type>,public ret:Type,public body:Stmt) {
         super(location,name,modifier)
     }
 }
 ```
 
-**输入**：`generic` 泛型表、`param` 参数名→类型表、`ret` 返回类型、`body` 函数体语句。**输出**：`Function` 实例。**行为**：函数声明节点。
+**输入**：`generic` 泛型表、`param` 参数名→类型表、`ret` 返回类型、`body` 函数体语句。**输出**：`Function` 实例。**行为**：函数声明节点；`index` 为可写数值字段，缺省值为 `0`。
 
 ### Enum（类）
 

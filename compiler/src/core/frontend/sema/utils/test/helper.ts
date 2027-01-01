@@ -38,7 +38,12 @@ export function makeSema(logger:Logger=new RecordingLogger(),scope:Scope=new SSc
         logger,
         real_type:()=>{throw new Error('real_type未初始化')},
         type_is:()=>{throw new Error('type_is未初始化')},
-        type_sub:()=>{throw new Error('type_sub未初始化')}
+        type_sub:()=>{throw new Error('type_sub未初始化')},
+        global_build:(ast)=>ast,
+        slib_mark:(ast)=>ast,
+        decl_check:()=>undefined,
+        expr_check:(ast)=>ast,
+        goto_check:()=>undefined
     }
     return UtilTypeSemaFactory(sema)
 }

@@ -82,7 +82,7 @@ function type_sub(a:Type,b:Type,tool:Sema){
         return type_sub(child.ret,father.ret,tool)
     }
     if(child instanceof ClassType&&father instanceof ClassType){
-        if(!tool.scope.implement(child.name,father.name))return false
+        if(!tool.implement.lookup(child.name)?.includes(father.name))return false
         //child的泛型都是father的子类型
         for(const [key,value] of child.generic)
             if(!father.generic.has(key)||!type_sub(value,father.generic.get(key)!,tool))
@@ -107,7 +107,7 @@ function real_type(type:Type,tool:Sema,generic:Map<string,Type>=new Map()):Type{
     if(generic_.has(type.name))return generic_.get(type.name)!
     const list_real_type=(list:Map<string,Type>,_generic:Map<string,Type>=new Map())=>
         map(list,(key,value)=>real_type(value,tool,merge(generic_,_generic)))
-    const block=tool.scope.lookup(type.name)
+    const block=tool.symbol.lookup(type.name)
     if(block==null){
         tool.logger.auto({level:'error',message:`无法名称为${type.name}的泛型/类/接口/枚举/类型别名,编译器无法占卜真实类型`,location:type.location})
         return new AnyType(type.location)

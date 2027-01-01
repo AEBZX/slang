@@ -18,7 +18,6 @@ export class Class extends Block{
     }
 }
 export class Function extends Block{
-    index:number=0
     constructor(location: SourceLocation,name:string,modifier:Modifier,public generic:Map<string,Type>,public param:Map<string,Type>,public ret:Type,public body:Stmt) {
         super(location,name,modifier)
     }
