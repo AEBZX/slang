@@ -9,6 +9,14 @@ export class SScope<K,V> implements Scope<K,V>{
         this.local=[new Map()]
         this.split_index=[0]
     }
+    force_lookup(name: K): V|null {
+        if(this.global.has(name))
+            return this.global.get(name)!
+        for(const item of this.local.reverse())
+            if(item.has(name))
+                return item.get(name)!
+        return null
+    }
     lookup(name: K): V | null {
         if(this.global.has(name))
             return this.global.get(name)!

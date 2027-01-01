@@ -1,7 +1,8 @@
-import {ASTNode, SlangFile, Type} from '../ast/decl'
+import {ASTNode, SlangFile, Stmt, Type, Zone} from '../ast/decl'
 import {Logger} from '../../infrastructure/logger'
 export interface Scope<K,V>{
     lookup(name:K):V|null
+    force_lookup(name:K):V|null
     insert(name:K,data:V):void
     global_insert(name:K,data:V):void
     enter(split?:boolean):void
@@ -11,6 +12,7 @@ export interface Sema{
     path:string[]
     logger:Logger
     symbol:Scope<string,ASTNode>
+    label:Scope<string,boolean>
     overload:Scope<string,number>
     implement:Scope<string,string[]>
     state:Map<string,boolean>
@@ -26,7 +28,8 @@ export interface Sema{
     slib_mark(ast:SlangFile[]):SlangFile[]
     //构建局部符号表和检查,operation,cast,function标准化
     decl_check(ast:ASTNode,tool:Sema):void
+    //表达式类型检查
     expr_check(ast:ASTNode,tool:Sema):ASTNode
-    goto_check(ast:ASTNode,tool:Sema):void
+    goto_check(ast:Stmt|(Zone[]),tool:Sema):void
 }
 export type SemaFactory=(node:ASTNode,tool:Sema)=>ASTNode

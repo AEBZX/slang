@@ -9,7 +9,7 @@ import {cast_name, function_name, operation_name} from './utils/identifier'
 function global_name(name:string,tool:Sema){
     return [...tool.path,name].join('.')
 }
-const FunctionFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
+function FunctionFactory(node:ASTNode, tool:Sema):ASTNode{
     if(!(node instanceof Function))return node
     const name=global_name(node.name,tool)
     let index:number=0
@@ -24,7 +24,7 @@ const FunctionFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
     tool.symbol.insert(function_name(name,index),node)
     return node
 }
-const ClassInterfaceFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
+function ClassInterfaceFactory(node:ASTNode, tool:Sema):ASTNode{
     if(!(node instanceof Class||node instanceof Interface))return node
     const name=global_name(node.name,tool)
     if(tool.symbol.lookup(name)!=null)
@@ -41,7 +41,7 @@ const ClassInterfaceFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
     }
     return node
 }
-const VariableFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
+function VariableFactory(node:ASTNode, tool:Sema):ASTNode{
     if(!(node instanceof Variable))return node
     if(!(node.modifier.public_&&node.modifier.static_))return node
     const name=global_name(node.name,tool)
@@ -50,7 +50,7 @@ const VariableFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
     tool.symbol.insert(name,node)
     return node
 }
-const EnumFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
+function EnumFactory(node:ASTNode, tool:Sema):ASTNode{
     if(!(node instanceof Enum))return node
     if(!node.modifier.public_)return node
     const name=global_name(node.name,tool)
@@ -60,19 +60,19 @@ const EnumFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
     return node
 }
 //operation,cast都做成普通函数扔给function
-const CastFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
+function CastFactory(node:ASTNode, tool:Sema):ASTNode{
     if(!(node instanceof Cast))return node
     const data=new Function(node.location,cast_name(tool.static_cast_index++),node.modifier,new Map(),node.param,node.cast,node.body)
     data.lib_ref=node.lib_ref
     return tool.global_build(data,tool)
 }
-const OperationFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
+function OperationFactory(node:ASTNode, tool:Sema):ASTNode{
     if(!(node instanceof Operation))return node
     const data=new Function(node.location,operation_name(node.op),node.modifier,new Map(),node.param,node.ret,node.body)
     data.lib_ref=node.lib_ref
     return tool.global_build(data,tool)
 }
-const UsingFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
+function UsingFactory(node:ASTNode, tool:Sema):ASTNode{
     if(!(node instanceof Using))return node
     const name=global_name(node.name,tool)
     if(tool.symbol.lookup(name)!=null)
@@ -80,7 +80,7 @@ const UsingFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
     tool.symbol.insert(name,node)
     return node
 }
-const ModuleFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
+function ModuleFactory(node:ASTNode, tool:Sema):ASTNode{
     if(!(node instanceof Module))return node
     const name=global_name(node.name,tool)
     tool.path.push(node.name)
@@ -101,8 +101,7 @@ const ModuleFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
     tool.symbol.insert(name,new Module(node.location,node.name,node.modifier,[...module.children,...node.children]))
     return node
 }
-const FileFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
-    if(!(node instanceof SlangFile))return node
+function FileFactory(node:SlangFile, tool:Sema):ASTNode{
     node.children=node.children.map(item=>tool.global_build(item,tool) as Module)
     return node
 }
@@ -127,7 +126,7 @@ function build(node:ASTNode,tool:Sema){
         return FunctionFactory(node,tool)
     return node
 }
-export function BuildSemaFactory(factory:Sema){
+export function GlobalBuildSemaFactory(factory:Sema){
     factory.global_build=build
     return factory
 }

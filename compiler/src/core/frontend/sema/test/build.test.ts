@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest'
-import {BuildSemaFactory} from '../build'
+import {GlobalBuildSemaFactory} from '../build'
 import {ASTNode} from '../../ast/decl'
 import {Function, Module} from '../../ast/slang/block'
 import {classOf, enumOf, functionOf, interfaceOf, modifierOf, moduleOf, operationOf, castOf, slangFileOf, usingOf, variableOf} from './helper'
@@ -8,7 +8,7 @@ import {cast_name, function_name, operation_name} from '../utils/identifier'
 
 describe('global_build 全局符号表构建', () => {
     test('BuildSemaFactory挂载global_build并返回同一实例，同名函数按重载序号登记', () => {
-        const sema = BuildSemaFactory(makeSema())
+        const sema = GlobalBuildSemaFactory(makeSema())
         expect(sema.global_build).toBeDefined()
         const first = functionOf('run')
         const second = functionOf('run')
@@ -20,7 +20,7 @@ describe('global_build 全局符号表构建', () => {
     })
 
     test('public static变量与public枚举按名登记，不满足修饰符的不登记', () => {
-        const sema = BuildSemaFactory(makeSema())
+        const sema = GlobalBuildSemaFactory(makeSema())
         const variable = variableOf('limit', modifierOf(true, true))
         const instance = variableOf('instance', modifierOf(true, null))
         const hidden = variableOf('hidden', modifierOf(false, true))
@@ -36,7 +36,7 @@ describe('global_build 全局符号表构建', () => {
     })
 
     test('类与接口及其成员按限定名登记并还原路径与in_class状态', () => {
-        const sema = BuildSemaFactory(makeSema())
+        const sema = GlobalBuildSemaFactory(makeSema())
         const method = functionOf('run')
         const count = variableOf('count')
         const widget = classOf('Widget', [method, count])
@@ -57,7 +57,7 @@ describe('global_build 全局符号表构建', () => {
     })
 
     test('模块、别名与文件按限定名递归登记', () => {
-        const sema = BuildSemaFactory(makeSema())
+        const sema = GlobalBuildSemaFactory(makeSema())
         const work = functionOf('work')
         const alias = usingOf('Alias')
         const nested = moduleOf('nested', [work, alias])
@@ -73,7 +73,7 @@ describe('global_build 全局符号表构建', () => {
     })
 
     test('同名模块合并子节点并更新符号表', () => {
-        const sema = BuildSemaFactory(makeSema())
+        const sema = GlobalBuildSemaFactory(makeSema())
         const first = moduleOf('api', [functionOf('a')])
         const second = moduleOf('api', [functionOf('b')])
         expect(sema.global_build(first, sema)).toBe(first)
@@ -87,7 +87,7 @@ describe('global_build 全局符号表构建', () => {
     })
 
     test('Operation与Cast标准化为Function并按脱糖名登记', () => {
-        const sema = BuildSemaFactory(makeSema())
+        const sema = GlobalBuildSemaFactory(makeSema())
         const operation = operationOf('plus')
         const operationResult = sema.global_build(operation, sema)
         expect(operationResult).toBeInstanceOf(Function)
@@ -110,7 +110,7 @@ describe('global_build 全局符号表构建', () => {
     })
 
     test('非目标节点原样返回且不修改路径', () => {
-        const sema = BuildSemaFactory(makeSema())
+        const sema = GlobalBuildSemaFactory(makeSema())
         const node: ASTNode = {location: TEST_LOCATION}
         expect(sema.global_build(node, sema)).toBe(node)
         expect(sema.path).toEqual([])
