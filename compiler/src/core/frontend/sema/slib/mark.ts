@@ -1,4 +1,4 @@
-import {Sema, SemaFactory} from '../model'
+import {Sema} from '../model'
 import {Block, SlangFile} from '../../ast/decl'
 import {Class, Enum, Interface, Module, Function, Variable, Operation, Cast, Using} from '../../ast/slang/block'
 function mark(ast:Block|SlangFile):Block|SlangFile{

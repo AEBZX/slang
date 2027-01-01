@@ -3,11 +3,15 @@ import {Scope, SymbolTable} from '../model'
 
 export class SScope implements Scope{
     table: SymbolTable[]
+    state:Map<string,boolean>
     implement_:Map<string,string[]>
-    index_max:number[]=[0]
+    index_max:number[]=[-1]
+    path:string[]
     constructor() {
-        this.table=[]
+        this.table=[new Map()]
+        this.state=new Map()
         this.implement_=new Map()
+        this.path=[]
     }
     implement_set(child: string, father: string): void {
         if(!this.implement_.has(child))this.implement_.set(child,[])
@@ -22,6 +26,9 @@ export class SScope implements Scope{
 
     }
     lookup(name: string,no_func:boolean=false): ASTNode | null {
+        //查询第一个符号表
+        if(this.table[0].has(name))
+            return this.table[0].get(name)!
         for(const [index,item] of this.table.reverse().entries()){
             if(index==this.index_max[this.index_max.length-1]&&!no_func)break
             if(item.has(name))
