@@ -107,10 +107,10 @@ export class Block implements SlangASTNode{
 
 **输入**：`location`；`name` —— 声明名；`modifier` —— 修饰符节点。**输出**：`Block` 实例。**行为**：块级（声明）节点基类，`ast/slang/block.ts` 中的所有声明类均继承它。
 
-### File（类）
+### SlangFile（类）
 
 ```ts
-export class File implements SlangASTNode{
+export class SlangFile implements SlangASTNode{
     type: Type | null
     location: SourceLocation
     constructor(location: SourceLocation,public filename:string,public link:Link[],public children:Module[]) {
@@ -120,15 +120,125 @@ export class File implements SlangASTNode{
 }
 ```
 
-**输入**：`location`；`filename` —— 文件名；`link` —— 文件级 link 列表；`children` —— 顶层 `Module` 列表。**输出**：`File` 实例。**行为**：编译单元根节点；工厂构造 `File` 时 `filename` 传空字符串，由驱动层回填；`children` 只保留 `Module` 节点（其它顶层块报 error 后过滤）。
+**输入**：`location`；`filename` —— 文件名；`link` —— 文件级 link 列表；`children` —— 顶层 `Module` 列表。**输出**：`SlangFile` 实例。**行为**：编译单元根节点；工厂构造 `SlangFile` 时 `filename` 传空字符串，由驱动层回填；`children` 只保留 `Module` 节点（其它顶层块报 error 后过滤）。
 
-### SAsmNode（接口）
+### SAsmASTNode（接口）
 
 ```ts
-export interface SAsmNode extends ASTNode{}
+export interface SAsmASTNode extends ASTNode{
+    type:Type|null
+    readonly location:SourceLocation
+}
 ```
 
-**输入**：无。**输出**：空标记接口。**行为**：为将来的汇编（Asm）节点预留的空扩展，无成员。
+**输入**：无（接口定义）。**输出**：在 `ASTNode` 基础上追加可变 `type` 字段并保留 `readonly location` 的接口。**行为**：SASM 节点的公共约定。
+
+---
+
+## ast/type.ts —— 类型节点
+
+本文件所有类型节点继承 `decl.Type`（因此自带 `location` 与默认 `null` 的 `type` 字段），仅承载类型数据。`SourceLocation` 同 `decl.ts`。`Variable`/`Function`/`Operation`/`Cast` 来自 `ast/slang/block.ts`。
+
+### NumberType / BooleanType / VoidType / AutoType / AnyType（类）
+
+```ts
+export class NumberType extends Type{}
+export class BooleanType extends Type{}
+export class VoidType extends Type{}
+export class AutoType extends Type{}
+export class AnyType extends Type{}
+```
+
+**输入**：继承 `Type` 构造，仅传 `location`。**输出**：对应类型节点实例。**行为**：基础/特殊类型的空标记类，无新增字段。
+
+### FixType（类）
+
+```ts
+export class FixType extends Type{
+    constructor(location:SourceLocation,public element:Type) {
+        super(location)
+    }
+}
+```
+
+**输入**：`location`；`element` —— 被修饰的元素类型。**输出**：`FixType` 实例。**行为**：后缀修饰类型的公共基类，保存 `element`；`ArrayType`、`PointerType`、`RefType` 继承它。
+
+### ArrayType / PointerType（类）
+
+```ts
+export class ArrayType extends FixType{}
+export class PointerType extends FixType{}
+```
+
+**输入**：继承 `FixType` 构造（`location, element`）。**输出**：数组/指针类型实例。**行为**：空标记子类，分别表示数组与指针修饰。
+
+### RefType（类）
+
+```ts
+export class RefType extends FixType{
+    constructor(location:SourceLocation,element:Type,public real:boolean=false) {
+        super(location,element)
+    }
+}
+```
+
+**输入**：`location`；`element` —— 被引用元素类型；`real` —— 引用标记，默认 `false`。**输出**：`RefType` 实例。**行为**：引用类型节点，保存 `element` 与 `real` 标记。
+
+### LambdaType（类）
+
+```ts
+export class LambdaType extends Type{
+    constructor(location:SourceLocation,public generic:Map<string,Type>,public params:Map<string,Type>,public ret:Type) {
+        super(location)
+    }
+}
+```
+
+**输入**：`location`；`generic` 泛型参数名到约束类型的映射；`params` 参数名到类型的映射；`ret` 返回类型。**输出**：`LambdaType` 实例。**行为**：lambda 类型节点，保存泛型表、参数表与返回类型。
+
+### CustomType（类）
+
+```ts
+export class CustomType extends Type{
+    constructor(location:SourceLocation,public name:string,public generic:Map<string,Type>) {
+        super(location)
+    }
+}
+```
+
+**输入**：`location`；`name` —— 自定义类型名；`generic` —— 泛型实参映射。**输出**：`CustomType` 实例。**行为**：自定义/具名类型的基类，保存名称与泛型映射。
+
+### ClassType（类）
+
+```ts
+export class ClassType extends CustomType{
+    constructor(location:SourceLocation,name:string,generic:Map<string,Type>,public fields:(Variable|Function|Operation|Cast)[],public this_:boolean=false) {
+        super(location,name,generic)
+    }
+}
+```
+
+**输入**：`location`、`name`、`generic`；`fields` —— 类成员节点列表；`this_` —— 类类型标记，默认 `false`。**输出**：`ClassType` 实例。**行为**：类类型节点，在 `CustomType` 基础上保存成员列表与 `this_` 标记。
+
+### UsingType（类）
+
+```ts
+export class UsingType extends CustomType{
+    constructor(location:SourceLocation,name:string,generic:Map<string,Type>,public target:Type) {
+        super(location,name,generic)
+    }
+}
+```
+
+**输入**：`location`、`name`、`generic`；`target` —— 别名指向的目标类型。**输出**：`UsingType` 实例。**行为**：类型别名类型节点，保存目标类型。
+
+### EnumType（类）
+
+```ts
+export class EnumType extends CustomType{}
+```
+
+**输入**：继承 `CustomType` 构造（`location, name, generic`）。**输出**：`EnumType` 实例。**行为**：枚举类型节点，无新增字段。
 
 ---
 

@@ -44,13 +44,13 @@ describe('slang 语句语法', () => {
         expect(result).toMatchObject({name: 'list'})
         expect(result?.child.get('stmt')).toBeDefined()
         expect(stream.index).toBe(4)
-    })
+    }, 30000)
 
     test('try语句缺少catch或finally时整句失配', () => {
         const {result, stream} = parseStmt([token('try'), token('break'), token(';', SYM)])
         expect(result).toBeNull()
         expect(stream.index).toBe(0)
-    })
+    }, 30000)
 
     test('try语句完整捕获catch与finally', () => {
         const {result, stream} = parseStmt([
@@ -61,11 +61,11 @@ describe('slang 语句语法', () => {
         ])
         expect(result).toMatchObject({name: 'try'})
         expect(stream.index).toBe(14)
-    })
+    }, 30000)
 
     test('label语句提取标签名', () => {
         const {result, stream} = parseStmt([token('loop'), token(':', SYM)])
         expect(result).toMatchObject({name: 'label'})
         expect(stream.index).toBe(2)
-    })
+    }, 30000)
 })

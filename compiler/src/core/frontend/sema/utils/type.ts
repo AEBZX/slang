@@ -82,6 +82,12 @@ function type_sub(a:Type,b:Type,tool:Sema){
         return type_sub(child.ret,father.ret,tool)
     }
     if(child instanceof ClassType&&father instanceof ClassType){
+        if(!tool.scope.implement(child.name,father.name))return false
+        //child的泛型都是father的子类型
+        for(const [key,value] of child.generic)
+            if(!father.generic.has(key)||!type_sub(value,father.generic.get(key)!,tool))
+                return false
+        return true
     }
     return false
 }
