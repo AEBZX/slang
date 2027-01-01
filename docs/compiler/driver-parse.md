@@ -14,7 +14,7 @@
 
 **输出**：文件名到匹配结果（失败为 `null`）的映射。
 
-**行为**：新建 `CallGrammar('std','std')` 并依次执行注册函数；保存旧 `CallGrammar.std`，将新规则表设为当前共享规则表，并在 `finally` 中恢复旧值。对每个文件构造 `ParseTool(value, logger)`，调用 `FileGrammar.match(tool)` 并把结果按文件名存入映射返回。
+**行为**：新建 `CallGrammar('std','std')` 并依次执行注册函数；保存旧 `CallGrammar.std`，将新规则表设为当前共享规则表，并在 `finally` 中恢复旧值。对每个文件构造 `ParseTool(value, logger)`，调用 `FileGrammar.match(tool)`；匹配结束后若 `tool.index` 小于该文件 token 数量，调用 `ToolError(tool,true)` 记录未消费 token 的错误；把结果按文件名存入映射返回。
 
 ### FactoryDriver(register, files, logger)
 
@@ -41,5 +41,5 @@
 ## 接口约束
 
 - 文法规则表通过 `CallGrammar.std` 静态字段在 `GrammarDriver` 执行期间共享，阶段结束时恢复为进入前的值。
-- `ParseDriver` 创建的 `ParseLogger` 同时注入各阶段的 `ParseTool` 与 `SFactory`，文法失配日志与工厂日志写入同一实例；`ParseDriver` 自身不调用 `flush()`。
+- `ParseDriver` 创建的 `ParseLogger` 同时注入各阶段的 `ParseTool` 与 `SFactory`，文法失配日志与工厂日志写入同一实例；三阶段解析与构建完成后调用 `logger.flush()`，若存在 `error` 日志则经 `process.exit(114514)` 退出。
 - 表达式与类型后缀分别由 `postfix`/`prefix` 与 `fix_type` 的 `fix_list` 重复结构匹配，`ParseDriver` 的文法注册表中同时登记 `type_rule_register`。

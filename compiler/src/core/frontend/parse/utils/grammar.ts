@@ -1,6 +1,6 @@
 import {Token, TokenType} from '../../lex/tokenizer/model'
 import {Grammar, GrammarParam, MatchResult, ParseStream} from '../model'
-import {ToolError} from './tool'
+import {SuppressError, ToolError} from './tool'
 
 function match(data:GrammarParam,tool:ParseStream){
     if(typeof data=='object')
@@ -78,19 +78,18 @@ export class OrGrammar implements Grammar{
     error:boolean=true
     match(tool: ParseStream): MatchResult {
         tool.backup()
-        //禁止报错
-        this.rules=this.rules.map(rule=>typeof rule=='object' ? (()=>{
-            rule.error=false
-            return rule
-        })() : rule)
-        for(const rule of this.rules){
-            const match=rule.match(tool)
-            if(match!=null){
-                tool.clean()
-                match.alias=this.name
-                return match
+        const data=SuppressError(tool,()=>{
+            for(const rule of this.rules){
+                const match=rule.match(tool)
+                if(match!=null){
+                    tool.clean()
+                    match.alias=this.name
+                    return match
+                }
             }
-        }
+            return null
+        })
+        if(data!=null)return data
         ToolError(tool,this.error)
         tool.restore()
         return null
@@ -102,8 +101,11 @@ export class OptionalGrammar extends SeqGrammar{
     }
     match(tool: ParseStream): MatchResult {
         tool.backup()
-        const match=super.match(tool)
-        if(match!=null)return match
+        const match=SuppressError(tool,()=>super.match(tool))
+        if(match!=null){
+            tool.clean()
+            return match
+        }
         tool.restore()
         return {
             name:this.name,
@@ -122,16 +124,18 @@ export class RepeatGrammar extends SeqGrammar{
         tool.backup()
         let index=0
         let child_list:Map<string,MatchResult> =new Map()
-        while(true){
-            const rule=this.rules[0]
-            let data=this.rules.length==1&&typeof rule=='object'
-                ?(rule as Grammar).match(tool)
-                :super.match(tool)
-            if(data==null)break
-            child_list.set(''+index++,data)
-            child_list.set(data.alias,data)
-            child_list.set(data.name,data)
-        }
+        SuppressError(tool,()=>{
+            while(true){
+                const rule=this.rules[0]
+                const data=this.rules.length==1&&typeof rule=='object'
+                    ?(rule as Grammar).match(tool)
+                    :super.match(tool)
+                if(data==null)break
+                child_list.set(''+index++,data)
+                child_list.set(data.alias,data)
+                child_list.set(data.name,data)
+            }
+        })
         tool.clean()
         return {
             name:this.name,
@@ -147,7 +151,7 @@ export class WhileGrammar implements Grammar{
     rules: GrammarParam[]=[]
     error: boolean=true
     match(tool: ParseStream): MatchResult {
-        let data=match(this.data,tool)
+        const data=SuppressError(tool,()=>match(this.data,tool))
         if(data==null)return {
             name:this.name,
             alias:this.name,
@@ -171,7 +175,7 @@ export class WhileGrammar implements Grammar{
         set(data)
         tool.backup()
         while(true){
-            if(!match(this.split,tool)){
+            if(!SuppressError(tool,()=>match(this.split,tool))){
                 tool.clean()
                 return {
                     name:this.name,
@@ -181,13 +185,13 @@ export class WhileGrammar implements Grammar{
                     child:child_list
                 }
             }
-            data=match(this.data,tool)
-            if(data==null){
+            const next=SuppressError(tool,()=>match(this.data,tool))
+            if(next==null){
                 tool.restore()
                 ToolError(tool,this.error)
                 return null
             }
-            set(data)
+            set(next)
         }
     }
 }

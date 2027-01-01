@@ -1,4 +1,4 @@
-import {ASTNode, SAsmFile, SlangFile, Type} from '../ast/decl'
+import {ASTNode, SlangFile, Type} from '../ast/decl'
 import {Logger} from '../../infrastructure/logger'
 export interface Scope<K,V>{
     lookup(name:K):V|null
@@ -29,4 +29,4 @@ export interface Sema{
     expr_check(ast:ASTNode,tool:Sema):ASTNode
     goto_check(ast:ASTNode,tool:Sema):void
 }
-export type SemaFactory =(node:ASTNode, tool:Sema)=>ASTNode
+export type SemaFactory=(node:ASTNode,tool:Sema)=>ASTNode

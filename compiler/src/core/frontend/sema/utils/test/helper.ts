@@ -4,7 +4,7 @@ import {AnyType, CustomType} from '../../../ast/type'
 import {Cast, Class, Function, Operation, Variable} from '../../../ast/slang/block'
 import {ListStmt} from '../../../ast/slang/stmt'
 import {NullLiteralExpr} from '../../../ast/slang/expr'
-import {Sema, Scope} from '../../model'
+import {Sema} from '../../model'
 import {SScope} from '../scope'
 import {UtilTypeSemaFactory} from '../type'
 
@@ -32,10 +32,17 @@ export class RecordingLogger implements Logger{
     }
 }
 
-export function makeSema(logger:Logger=new RecordingLogger(),scope:Scope=new SScope()):Sema{
+export function makeSema(logger:Logger=new RecordingLogger()):Sema{
     const sema:Sema={
-        scope,
+        path:[],
         logger,
+        symbol:new SScope<string,ASTNode>(),
+        overload:new SScope<string,number>(),
+        implement:new SScope<string,string[]>(),
+        state:new Map(),
+        static_operation:[],
+        static_cast:[],
+        static_cast_index:0,
         real_type:()=>{throw new Error('real_type未初始化')},
         type_is:()=>{throw new Error('type_is未初始化')},
         type_sub:()=>{throw new Error('type_sub未初始化')},

@@ -1,6 +1,6 @@
 import {Sema} from '../model'
 import {Block, SlangFile} from '../../ast/decl'
-import {Class, Enum, Interface, Module, Function, Variable, Operation, Cast, Using} from '../../ast/slang/block'
+import {Class, Interface, Module} from '../../ast/slang/block'
 function mark(ast:Block|SlangFile):Block|SlangFile{
     if(ast instanceof SlangFile){
         ast.children=ast.children.map(item=>mark(item)) as Module[]

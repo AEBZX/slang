@@ -63,14 +63,14 @@ describe('real_type 类型解析', () => {
     test('作用域中登记的类型节点作为泛型原样返回', () => {
         const sema = makeSema()
         const node = new AnyType(TEST_LOCATION)
-        sema.scope.insert('T', node)
+        sema.symbol.insert('T', node)
         expect(sema.real_type(customType('T'), sema)).toBe(node)
     })
 
     test('类型别名解析到目标类型', () => {
         const logger = new RecordingLogger()
         const sema = makeSema(logger)
-        sema.scope.insert('MyInt', new Using(TEST_LOCATION, 'MyInt', makeModifier(), new NumberType(TEST_LOCATION), new Map()))
+        sema.symbol.insert('MyInt', new Using(TEST_LOCATION, 'MyInt', makeModifier(), new NumberType(TEST_LOCATION), new Map()))
         const result = sema.real_type(customType('MyInt'), sema)
         expect(result).toBeInstanceOf(NumberType)
         expect(logger.errors()).toHaveLength(0)
@@ -79,7 +79,7 @@ describe('real_type 类型解析', () => {
     test('泛型类型别名按实参顺序替换参数', () => {
         const logger = new RecordingLogger()
         const sema = makeSema(logger)
-        sema.scope.insert('Vec', new Using(
+        sema.symbol.insert('Vec', new Using(
             TEST_LOCATION,
             'Vec',
             makeModifier(),
@@ -95,7 +95,7 @@ describe('real_type 类型解析', () => {
     test('枚举解析为EnumType且带泛型实参时报错', () => {
         const logger = new RecordingLogger()
         const sema = makeSema(logger)
-        sema.scope.insert('Color', new Enum(TEST_LOCATION, 'Color', makeModifier(), ['RED']))
+        sema.symbol.insert('Color', new Enum(TEST_LOCATION, 'Color', makeModifier(), ['RED']))
         const result = sema.real_type(customType('Color'), sema)
         expect(result).toBeInstanceOf(EnumType)
         expect((result as EnumType).name).toBe('Color')
@@ -110,7 +110,7 @@ describe('real_type 类型解析', () => {
         const logger = new RecordingLogger()
         const sema = makeSema(logger)
         const t = customType('T')
-        sema.scope.insert('Box', makeClass('Box', new Map<string, Type>([['T', new NumberType(TEST_LOCATION)]]), [
+        sema.symbol.insert('Box', makeClass('Box', new Map<string, Type>([['T', new NumberType(TEST_LOCATION)]]), [
             new Variable(TEST_LOCATION, 'value', makeModifier(), t, nullExpr()),
             new Function(TEST_LOCATION, 'get', makeModifier(), new Map(), new Map<string, Type>([['x', t]]), t, emptyBody()),
             new Operation(TEST_LOCATION, 'plus', makeModifier(), '+', new Map<string, Type>([['a', t]]), t, emptyBody()),
@@ -137,7 +137,7 @@ describe('real_type 类型解析', () => {
         const logger = new RecordingLogger()
         const sema = makeSema(logger)
         const u = customType('U')
-        sema.scope.insert('Holder', makeClass('Holder', new Map(), [
+        sema.symbol.insert('Holder', makeClass('Holder', new Map(), [
             new Function(
                 TEST_LOCATION,
                 'f',
@@ -210,10 +210,10 @@ describe('type_is 与 type_sub 类型关系', () => {
     test('类类型按同类型与实现关系判断等价与子类型', () => {
         const logger = new RecordingLogger()
         const sema = makeSema(logger)
-        sema.scope.insert('Animal', makeClass('Animal'))
-        sema.scope.insert('Dog', makeClass('Dog'))
-        sema.scope.insert('Cat', makeClass('Cat'))
-        sema.scope.implement_set('Dog', 'Animal')
+        sema.symbol.insert('Animal', makeClass('Animal'))
+        sema.symbol.insert('Dog', makeClass('Dog'))
+        sema.symbol.insert('Cat', makeClass('Cat'))
+        sema.implement.insert('Dog', ['Animal'])
         const dog = customType('Dog')
         const animal = customType('Animal')
         const cat = customType('Cat')
@@ -229,7 +229,7 @@ describe('type_is 与 type_sub 类型关系', () => {
     test('同类名泛型实参不同时type_is为false', () => {
         const logger = new RecordingLogger()
         const sema = makeSema(logger)
-        sema.scope.insert('Box', makeClass('Box', new Map<string, Type>([['T', new AnyType(TEST_LOCATION)]])))
+        sema.symbol.insert('Box', makeClass('Box', new Map<string, Type>([['T', new AnyType(TEST_LOCATION)]])))
         const number_box = customType('Box', genericArgs(new NumberType(TEST_LOCATION)))
         const boolean_box = customType('Box', genericArgs(new BooleanType(TEST_LOCATION)))
         expect(sema.type_is(number_box, customType('Box', genericArgs(new NumberType(TEST_LOCATION))), sema)).toBe(true)
@@ -239,8 +239,8 @@ describe('type_is 与 type_sub 类型关系', () => {
 
     test('枚举类型按名称比较', () => {
         const sema = makeSema()
-        sema.scope.insert('Color', new Enum(TEST_LOCATION, 'Color', makeModifier(), ['RED']))
-        sema.scope.insert('Size', new Enum(TEST_LOCATION, 'Size', makeModifier(), ['BIG']))
+        sema.symbol.insert('Color', new Enum(TEST_LOCATION, 'Color', makeModifier(), ['RED']))
+        sema.symbol.insert('Size', new Enum(TEST_LOCATION, 'Size', makeModifier(), ['BIG']))
         expect(sema.type_is(customType('Color'), customType('Color'), sema)).toBe(true)
         expect(sema.type_is(customType('Color'), customType('Size'), sema)).toBe(false)
     })

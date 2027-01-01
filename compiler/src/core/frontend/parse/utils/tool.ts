@@ -7,6 +7,7 @@ export class ParseTool implements ParseStream{
     token_list:Token[]
     index:number=0
     _backup:number[]=[]
+    error_suppressed:boolean=false
     logger:ParseLogger
     constructor(token_list:Token[], logger:ParseLogger=new ParseLogger()) {
         this.token_list=token_list
@@ -37,5 +38,14 @@ export class ParseTool implements ParseStream{
     }
 }
 export function ToolError(tool:ParseStream,error:boolean){
-    if(error)tool.logger.auto(ParseError(tool.now_line(),tool.now()?.value??''))
+    if(error&&!tool.error_suppressed)tool.logger.auto(ParseError(tool.now_line(),tool.now()?.value??''))
+}
+export function SuppressError<T>(tool:ParseStream,func:()=>T):T{
+    const previous=tool.error_suppressed??false
+    tool.error_suppressed=true
+    try{
+        return func()
+    }finally{
+        tool.error_suppressed=previous
+    }
 }

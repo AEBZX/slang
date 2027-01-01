@@ -4,11 +4,10 @@
  */
 import {Sema, SemaFactory} from './model'
 import {Cast, Class, Enum, Function, Interface, Module, Operation, Using, Variable} from '../ast/slang/block'
-import {ASTNode, SlangFile} from '../ast/decl'
-import {AnyType} from '../ast/type'
+import {ASTNode, Block, SlangFile} from '../ast/decl'
 import {cast_name, function_name, operation_name} from './utils/identifier'
 function global_name(name:string,tool:Sema){
-    return tool.path.join('.')+'.'+name
+    return [...tool.path,name].join('.')
 }
 const FunctionFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
     if(!(node instanceof Function))return node
@@ -31,15 +30,20 @@ const ClassInterfaceFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
     if(tool.symbol.lookup(name)!=null)
         tool.logger.auto({message:`${name}已经存在了`,location:node.location,level:'error'})
     tool.symbol.insert(name,node)
+    const previous_state=tool.state.get('in_class')??false
     tool.state.set('in_class',true)
     tool.path.push(node.name)
-    node.children=node.children.map(item=>tool.global_build(item,tool)) as any as (Cast|Function|Operation|Variable)[]
-    tool.state.set('in_class',false)
-    tool.path.pop()
+    try{
+        node.children=node.children.map(item=>tool.global_build(item,tool) as Cast|Function|Operation|Variable)
+    }finally{
+        tool.path.pop()
+        tool.state.set('in_class',previous_state)
+    }
     return node
 }
 const VariableFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
     if(!(node instanceof Variable))return node
+    if(!(node.modifier.public_&&node.modifier.static_))return node
     const name=global_name(node.name,tool)
     if(tool.symbol.lookup(name)!=null)
         tool.logger.auto({message:`${name}已经存在了`,location:node.location,level:'error'})
@@ -48,6 +52,7 @@ const VariableFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
 }
 const EnumFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
     if(!(node instanceof Enum))return node
+    if(!node.modifier.public_)return node
     const name=global_name(node.name,tool)
     if(tool.symbol.lookup(name)!=null)
         tool.logger.auto({message:`${name}已经存在了`,location:node.location,level:'error'})
@@ -69,29 +74,36 @@ const OperationFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
 }
 const UsingFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
     if(!(node instanceof Using))return node
-    if(tool.symbol.lookup(node.name)!=null)
-        tool.logger.auto({message:`${node.name}已经存在了`,location:node.location,level:'error'})
-    tool.symbol.insert(node.name,node)
+    const name=global_name(node.name,tool)
+    if(tool.symbol.lookup(name)!=null)
+        tool.logger.auto({message:`${name}已经存在了`,location:node.location,level:'error'})
+    tool.symbol.insert(name,node)
     return node
 }
 const ModuleFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
     if(!(node instanceof Module))return node
+    const name=global_name(node.name,tool)
     tool.path.push(node.name)
-    node.children=node.children.map(item=>tool.global_build(item,tool)) as any as (Cast|Function|Operation|Variable)[]
-    tool.path.pop()
-    if(tool.symbol.lookup(node.name)==null)
-        tool.symbol.insert(node.name,node)
-    const module=tool.symbol.lookup(node.name)!
-    if(!(module instanceof Module)){
-        tool.logger.auto({message:`${node.name}已经存在了`,location:node.location,level:'error'})
+    try{
+        node.children=node.children.map(item=>tool.global_build(item,tool) as Block)
+    }finally{
+        tool.path.pop()
+    }
+    const module=tool.symbol.lookup(name)
+    if(module==null){
+        tool.symbol.insert(name,node)
         return node
     }
-    tool.symbol.insert(node.name,new Module(node.location,node.name,node.modifier,[...module.children,...node.children]))
+    if(!(module instanceof Module)){
+        tool.logger.auto({message:`${name}已经存在了`,location:node.location,level:'error'})
+        return node
+    }
+    tool.symbol.insert(name,new Module(node.location,node.name,node.modifier,[...module.children,...node.children]))
     return node
 }
 const FileFactory:SemaFactory=(node:ASTNode, tool):ASTNode=>{
     if(!(node instanceof SlangFile))return node
-    node.children=node.children.map(item=>tool.global_build(item,tool)) as any as Module[]
+    node.children=node.children.map(item=>tool.global_build(item,tool) as Module)
     return node
 }
 function build(node:ASTNode,tool:Sema){

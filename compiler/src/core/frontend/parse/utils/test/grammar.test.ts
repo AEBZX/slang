@@ -65,6 +65,41 @@ describe('语法组合子测试', () => {
         expect(logger.auto).not.toHaveBeenCalled()
     })
 
+    test('OrGrammar备选分支内嵌套TokenGrammar失配时不记录错误', () => {
+        const {stream, logger} = createStream([token('b')])
+        const grammar = $.o('choice',
+            $.s('first', $.t('op', 'a')),
+            $.s('second', 'b')
+        )
+        const result = grammar.match(stream)
+        expect(result).toMatchObject({name: 'second'})
+        expect(stream.index).toBe(1)
+        expect(logger.auto).not.toHaveBeenCalled()
+    })
+
+    test('OptionalGrammar与RepeatGrammar试探失配时不记录错误', () => {
+        const optional = createStream([token('b')])
+        const optionalResult = $.c('opt', $.s('inner', $.t('tag', 'a'))).match(optional.stream)
+        expect(optionalResult?.name).toBe('opt')
+        expect(optionalResult?.child.size).toBe(0)
+        expect(optional.logger.auto).not.toHaveBeenCalled()
+        const repeat = createStream([token('a'), token('b')])
+        const repeatResult = $.r('items', $.s('item', $.t('tag', 'a'))).match(repeat.stream)
+        expect(repeatResult?.child.get('0')).toBeDefined()
+        expect(repeatResult?.child.get('1')).toBeUndefined()
+        expect(repeat.stream.index).toBe(1)
+        expect(repeat.logger.auto).not.toHaveBeenCalled()
+    })
+
+    test('WhileGrammar分隔符失配正常结束时不记录错误', () => {
+        const {stream, logger} = createStream([token('a')])
+        const grammar = $.w('list', makeRule('item', value => value === 'a'), $.t('split', ','))
+        const result = grammar.match(stream)
+        expect(result?.child.get('0')).toBeDefined()
+        expect(stream.index).toBe(1)
+        expect(logger.auto).not.toHaveBeenCalled()
+    })
+
     test('OptionalGrammar失配时应返回空结果', () => {
         const {stream} = createStream([token('x')])
         const result = $.c('opt', $.s('inner', 'a')).match(stream)

@@ -23,7 +23,9 @@ describe('infrastructure 数字转换', () => {
     test('带小数的十进制拆为整数与小数两组分段', () => {
         expect(convert_number('123.456')).toEqual([['1111011'], ['111001000']])
         expect(convert_number('0.5')).toEqual([['0'], ['101']])
-        expect(convert_number('0.50')).toEqual([['0'], ['110010']])
+        expect(convert_number('0.50')).toEqual([['0'], ['101']])
+        expect(convert_number('0.500')).toEqual([['0'], ['101']])
+        expect(convert_number('0.0')).toEqual([['0'], ['0']])
         expect(convert_number('5.')).toEqual([['101'], ['0']])
     })
 

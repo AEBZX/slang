@@ -56,6 +56,7 @@ export interface Grammar{
 ```ts
 export interface ParseStream{
     index:number
+    error_suppressed?:boolean
     now_line():SourceLocation
     now():Token
     next():Token
@@ -67,7 +68,7 @@ export interface ParseStream{
 }
 ```
 
-**输入**：无。**输出/行为**：token 流游标抽象——`index` 为当前游标位置（供 `CallGrammar` 活动保护按 `rule_name:index` 建键），`now/next/peek` 读游标及后继，`backup/restore/clean` 为备份栈的压栈/回退/弹栈不回退，`now_line` 取当前 token 位置，`logger` 供失配报错。实现见 `ParseTool`。
+**输入**：无。**输出/行为**：token 流游标抽象——`index` 为当前游标位置（供 `CallGrammar` 活动保护按 `rule_name:index` 建键），`error_suppressed` 为可选的错误日志抑制标记（为真时 `ToolError` 不记录日志），`now/next/peek` 读游标及后继，`backup/restore/clean` 为备份栈的压栈/回退/弹栈不回退，`now_line` 取当前 token 位置，`logger` 供失配报错。实现见 `ParseTool`。
 
 ### Factory（接口）
 
@@ -111,19 +112,19 @@ export type ParseResult={
 
 ### OrGrammar（$.o）
 
-**签名**：`$.o(name:string,...rules:Grammar[])`。**行为**：按声明顺序依次尝试备选，首个成功者即返回并把命中结果 `alias` 覆写为当前产生式的 `name`。尝试前将直接子规则 `error` 置 false（抑制失配日志）；全部失配时恢复游标、按自身 `error` 记录并返回 `null`。
+**签名**：`$.o(name:string,...rules:Grammar[])`。**行为**：按声明顺序依次尝试备选，首个成功者即返回并把命中结果 `alias` 覆写为当前产生式的 `name`。备选尝试期间通过 `SuppressError` 抑制错误日志（不修改子规则的 `error` 字段）；全部失配时恢复游标、按自身 `error` 经 `ToolError` 记录并返回 `null`。
 
 ### OptionalGrammar（$.c）
 
-**签名**：`$.c(name:string,...rules:GrammarParam[])`，继承 `SeqGrammar`。**行为**：整体失配时返回空节点 `{name, alias:name, data:null, 空映射}`（truthy）；因此「可选段恒存在」，消费方用 `has_child` 判空。
+**签名**：`$.c(name:string,...rules:GrammarParam[])`，继承 `SeqGrammar`。**行为**：匹配期间通过 `SuppressError` 抑制错误日志；成功时清理自身备份并返回匹配结果；整体失配时回滚游标并返回空节点 `{name, alias:name, data:null, 空映射}`（truthy）；因此「可选段恒存在」，消费方用 `has_child` 判空。
 
 ### RepeatGrammar（$.r）
 
-**签名**：`$.r(name:string,...rules:Grammar[])`，继承 `SeqGrammar`。**行为**：循环匹配至失配，迭代项以索引键 `'0'/'1'/...` 与名称/别名键登记；零次匹配返回空节点（truthy）。单对象规则时直接匹配该对象（迭代项为内层规则结果本身）。
+**签名**：`$.r(name:string,...rules:Grammar[])`，继承 `SeqGrammar`。**行为**：在错误抑制下循环匹配至失配，每轮尝试失败不记录日志；迭代项以索引键 `'0'/'1'/...` 与名称/别名键登记，循环结束清理备份；零次匹配返回空节点（truthy）。单对象规则时直接匹配该对象（迭代项为内层规则结果本身）。
 
 ### WhileGrammar（$.w）
 
-**签名**：`$.w(name:string,data:Grammar,split:GrammarParam)`。**行为**：`data (split data)*`；首项失配返回空节点，首项成功后循环消耗分隔符与后续项；复合项以索引键+名称/别名键登记进 `child`，裸 token 项只以 `'0'/'1'/...` 键登记进结果的 `token` 映射（不写名称/别名键）。分隔符后项失配则整体返回 `null`。
+**签名**：`$.w(name:string,data:Grammar,split:GrammarParam)`。**行为**：`data (split data)*`；首项与分隔符检查在错误抑制下进行，首项失配返回空节点，分隔符失配时清理备份并返回已收集结果；分隔符命中后的项在错误抑制下匹配，失配时回滚游标、按自身 `error` 经 `ToolError` 记录并返回 `null`，命中则登记后继续循环。复合项以索引键+名称/别名键登记进 `child`，裸 token 项只以 `'0'/'1'/...` 键登记进结果的 `token` 映射（不写名称/别名键）。
 
 ### CallGrammar（$.u）
 
@@ -155,17 +156,23 @@ export type ParseResult={
 
 ---
 
-## parse/utils/tool.ts —— ParseTool 与 ToolError
+## parse/utils/tool.ts —— ParseTool、ToolError 与 SuppressError
 
 ### ParseTool
 
 **签名**：`new ParseTool(token_list:Token[], logger:ParseLogger=new ParseLogger())`，实现 `ParseStream`。
 
-**行为**：`now` 返回 `token_list[index]`；`next` 返回当前 token 后令 `index` 自增；`peek` 返回下一个 token；`backup/restore/clean` 维护 `_backup` 索引栈；`now_line()` 返回 `this.now()?.location ?? {file:'',line:[],text:''}`；`logger` 为构造时注入的实例。
+**行为**：`now` 返回 `token_list[index]`；`next` 返回当前 token 后令 `index` 自增；`peek` 返回下一个 token；`backup/restore/clean` 维护 `_backup` 索引栈；`now_line()` 返回 `this.now()?.location ?? {file:'',line:[],text:''}`；`error_suppressed` 初始为 `false`；`logger` 为构造时注入的实例。
 
 ### ToolError(tool,error:boolean)
 
-**行为**：`error` 为真时经 `tool.logger.auto(ParseError(tool.now_line(), tool.now()?.value ?? ''))` 记录「无法解析的token」。
+**行为**：`error` 为真且 `tool.error_suppressed` 不为真时，经 `tool.logger.auto(ParseError(tool.now_line(), tool.now()?.value ?? ''))` 记录「无法解析的token」。
+
+### SuppressError(tool,func)
+
+**签名**：`export function SuppressError<T>(tool:ParseStream,func:()=>T):T`。
+
+**输入**：`tool` 为解析流，`func` 为待执行的匹配回调。**输出**：`func()` 的返回值。**行为**：保存 `tool.error_suppressed` 原值（缺省按 `false`），匹配期间将其置为 `true`，在 `finally` 中恢复原值；用于在被试探/回溯的分支中屏蔽失配错误日志。
 
 ---
 

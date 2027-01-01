@@ -82,15 +82,13 @@ function decimalStringToBinary(input: string) {
     }
     return bits.split('').reverse().join('')
 }
-function integerToStd(input:string,dec:boolean=false){
+function integerToStd(input:string){
     input=decimalStringToBinary(input)
-    //去除后导0
-    if(dec)input=input.replace(/0+$/,'')
     //length<31直接当数字返回
     if(input.length<31)return input
     //否则分成若干份
     const length=Math.ceil(input.length/31)
-    let ret:string[]=[]
+    const ret:string[]=[]
     for(let i=0;i<length;i++)
         ret.push(input.slice(i*31,i*31+31))
     return ret
@@ -104,7 +102,8 @@ export default function convert(number:string){
     if(number.includes('.')){
         const [integer,decimal]=number.split('.')
         const std_int=integerToStd(integer)
-        const std_dec=integerToStd(decimal,true)
+        const trimmed_decimal=decimal.replace(/0+$/,'')
+        const std_dec=integerToStd(trimmed_decimal==''?'0':trimmed_decimal)
         return [to_array(std_int),to_array(std_dec)]
     }
     const std=integerToStd(number)

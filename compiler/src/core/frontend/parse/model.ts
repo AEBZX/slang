@@ -22,6 +22,7 @@ export interface Grammar{
 }
 export interface ParseStream{
     index:number
+    error_suppressed?:boolean
     now_line():SourceLocation
     now():Token
     next():Token

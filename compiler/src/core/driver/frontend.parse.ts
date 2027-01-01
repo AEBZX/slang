@@ -2,7 +2,7 @@ import {LexResult} from '../frontend/lex/model'
 import {CallGrammar} from '../frontend/parse/utils/grammar'
 import {Factory, Grammar, MatchResult, ParseResult} from '../frontend/parse/model'
 import {Token} from '../frontend/lex/tokenizer/model'
-import {ParseTool} from '../frontend/parse/utils/tool'
+import {ParseTool, ToolError} from '../frontend/parse/utils/tool'
 import {ParseLogger} from '../frontend/parse/utils/logger'
 import {SAsmFile, SlangFile} from '../frontend/ast/decl'
 import {SFactory} from '../frontend/parse/utils/factory'
@@ -31,7 +31,9 @@ function GrammarDriver(register:((data:CallGrammar)=>CallGrammar)[],FileGrammar:
         const ret:Map<string,MatchResult>=new Map()
         for(const [key,value] of files){
             const tool:ParseTool=new ParseTool(value,logger)
-            ret.set(key,FileGrammar.match(tool))
+            const result=FileGrammar.match(tool)
+            if(tool.index<value.length)ToolError(tool,true)
+            ret.set(key,result)
         }
         return ret
     }finally{
