@@ -3,7 +3,7 @@ import {Sema} from '../model'
 import {
     AnyType,
     ArrayType,
-    BooleanType, ClassType, EnumType,
+    BooleanType, ClassType, CustomType, EnumType,
     FixType,
     LambdaType,
     NumberType,
@@ -11,8 +11,10 @@ import {
     RefType,
     VoidType
 } from '../../ast/type'
-import {Enum} from '../../ast/slang/block'
-
+import {Cast, Class, Enum, Function, Operation, Using, Variable} from '../../ast/slang/block'
+import {read} from 'node:fs'
+import {map, merge} from '../../../infrastructure/map'
+import {location} from '../../parse/utils/location'
 function type_is(a:Type,b:Type,tool:Sema){
     const _a=tool.real_type(a,tool)
     const _b=tool.real_type(b,tool)
@@ -82,4 +84,60 @@ function type_sub(a:Type,b:Type,tool:Sema){
     if(child instanceof ClassType&&father instanceof ClassType){
     }
     return false
+}
+function real_type(type:Type,tool:Sema,generic:Map<string,Type>=new Map()):Type{
+    if(!(type instanceof CustomType)){
+        if(type instanceof ArrayType)
+            return new ArrayType(type.location,real_type(type.element,tool,generic))
+        if(type instanceof PointerType)
+            return new PointerType(type.location,real_type(type.element,tool,generic))
+        if(type instanceof RefType)
+            return new RefType(type.location,real_type(type.element,tool,generic),type.real)
+        if(type instanceof LambdaType)
+            return new LambdaType(type.location,map(type.generic,(key,value)=>real_type(value,tool,generic)),map(type.params,(key,value)=>real_type(value,tool,generic)),real_type(type.ret,tool,generic))
+        return type
+    }
+    const generic_=map(type.generic,(key,value)=>real_type(value,tool,generic))
+    if(generic_.has(type.name))return generic_.get(type.name)!
+    const list_real_type=(list:Map<string,Type>,_generic:Map<string,Type>=new Map())=>
+        map(list,(key,value)=>real_type(value,tool,merge(generic_,_generic)))
+    const block=tool.scope.lookup(type.name)
+    if(block==null){
+        tool.logger.auto({level:'error',message:`无法名称为${type.name}的泛型/类/接口/枚举/类型别名,编译器无法占卜真实类型`,location:type.location})
+        return new AnyType(type.location)
+    }
+    //此时是泛型
+    if(block instanceof Type)
+        return block
+    if(block instanceof Enum){
+        if(type.generic.size!=0)
+            tool.logger.auto({level:'error',message:`枚举${type.name}不能写泛型`,location:type.location})
+        return new EnumType(type.location,type.name,type.generic)
+    }
+    if(block instanceof Using)
+        return real_type(block.using,tool,merge(generic_,list_real_type(block.generic)))
+    if(block instanceof Class){
+        const generic_data=list_real_type(block.generic)
+        //fields的泛型推导
+        const fields=
+            block.children.map(item=>{
+                if(item instanceof Cast)
+                    return new Cast(item.location,item.name,item.modifier,list_real_type(item.param,generic_data),real_type(item.cast,tool,merge(generic_,generic_data)),item.body)
+                if(item instanceof Operation)
+                    return new Operation(item.location,item.name,item.modifier,item.op,list_real_type(item.param,generic_data),real_type(item.ret,tool,merge(generic_,generic_data)),item.body)
+                if(item instanceof Function)
+                    return new Function(item.location,item.name,item.modifier,list_real_type(item.generic,generic_data),list_real_type(item.param,generic_data),real_type(item.ret,tool,generic),item.body)
+                if(item instanceof Variable)
+                    return new Variable(item.location,item.name,item.modifier,real_type(item.type,tool,generic),item.value)
+                return item
+            })!
+        return new ClassType(type.location,type.name,type.generic,fields)
+    }
+    return type
+}
+export function UtilTypeSemaFactory(factory:Sema){
+    factory.type_is=type_is
+    factory.type_sub=type_sub
+    factory.real_type=real_type
+    return factory
 }

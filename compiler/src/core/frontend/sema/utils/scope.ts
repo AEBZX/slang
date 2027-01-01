@@ -3,22 +3,42 @@ import {Scope, SymbolTable} from '../model'
 
 export class SScope implements Scope{
     table: SymbolTable[]
+    implement_:Map<string,string[]>
+    index_max:number[]=[0]
     constructor() {
         this.table=[]
+        this.implement_=new Map()
     }
-    lookup(name: string): ASTNode | null {
-        for(const item of this.table.reverse())
+    implement_set(child: string, father: string): void {
+        if(!this.implement_.has(child))this.implement_.set(child,[])
+        this.implement_.get(child)!.push(father)
+        //如果father implement grandfather那么child implement grandfather
+        if(this.implement_.has(father))
+            for(const grandfather of this.implement_.get(father)!)
+                this.implement(child,grandfather)
+    }
+    implement(child: string, father: string): boolean {
+        return this.implement_.get(child)!.includes(father);
+
+    }
+    lookup(name: string,no_func:boolean=false): ASTNode | null {
+        for(const [index,item] of this.table.reverse().entries()){
+            if(index==this.index_max[this.index_max.length-1]&&!no_func)break
             if(item.has(name))
                 return item.get(name)!
+        }
         return null
     }
     insert(name: string, node: ASTNode): void {
         this.table[this.table.length-1].set(name,node)
     }
-    enter(): void {
+    enter(func:boolean=false): void {
+        if(func)this.index_max.push(this.table.length-1)
         this.table.push(new Map())
     }
     leave(): void {
         this.table.pop()
+        if(this.table.length-1==this.index_max[this.index_max.length-1])
+            this.index_max.pop()
     }
 }

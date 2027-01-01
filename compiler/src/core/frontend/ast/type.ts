@@ -1,5 +1,6 @@
 import {Type} from './decl'
 import {SourceLocation} from '../../infrastructure/logger'
+import {Cast, Function, Operation, Variable} from './slang/block'
 
 export class NumberType extends Type{}
 export class BooleanType extends Type{}
@@ -28,7 +29,7 @@ export class CustomType extends Type{
 }
 export class AutoType extends Type{}
 export class ClassType extends CustomType{
-    constructor(location:SourceLocation,name:string,generic:Map<string,Type>,public fields:Map<string,Type>) {
+    constructor(location:SourceLocation,name:string,generic:Map<string,Type>,public fields:(Variable|Function|Operation|Cast)[],public this_:boolean=false) {
         super(location,name,generic)
     }
 }
@@ -37,6 +38,5 @@ export class UsingType extends CustomType{
         super(location,name,generic)
     }
 }
-export class GenericType extends CustomType{}
 export class EnumType extends CustomType{}
 export class AnyType extends Type{}
